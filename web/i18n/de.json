@@ -1057,6 +1057,7 @@
   "trash.note": "Dateien im Papierkorb zählen weiter zu deinem Speicher.",
   "trash.left": "Endgültig entfernt in {time}",
   "trash.restore": "Wiederherstellen",
+  "trash.restore_all": "Alle {n} wiederherstellen",
   "trash.confirm_one": "Diese Datei endgültig löschen?",
   "trash.none": "Der Papierkorb ist leer.",
   "Move this image to the trash? The link stops working now; you can restore it for 7 days.": "Dieses Bild in den Papierkorb legen? Der Link funktioniert sofort nicht mehr; 7 Tage lang kannst du es wiederherstellen.",

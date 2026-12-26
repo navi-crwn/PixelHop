@@ -1057,6 +1057,7 @@
   "trash.note": "Arquivos na lixeira continuam contando no seu armazenamento.",
   "trash.left": "Removido para sempre em {time}",
   "trash.restore": "Restaurar",
+  "trash.restore_all": "Restaurar todos ({n})",
   "trash.confirm_one": "Excluir este arquivo para sempre?",
   "trash.none": "A lixeira está vazia.",
   "Move this image to the trash? The link stops working now; you can restore it for 7 days.": "Mover esta imagem para a lixeira? O link deixa de funcionar agora; você pode restaurá-la por 7 dias.",

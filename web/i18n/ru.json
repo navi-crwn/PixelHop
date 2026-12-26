@@ -1057,6 +1057,7 @@
   "trash.note": "Файлы в корзине по-прежнему занимают ваше хранилище.",
   "trash.left": "Будет удалён навсегда через {time}",
   "trash.restore": "Восстановить",
+  "trash.restore_all": "Восстановить все ({n})",
   "trash.confirm_one": "Удалить этот файл навсегда?",
   "trash.none": "Корзина пуста.",
   "Move this image to the trash? The link stops working now; you can restore it for 7 days.": "Переместить это изображение в корзину? Ссылка перестанет работать сразу; восстановить можно в течение 7 дней.",

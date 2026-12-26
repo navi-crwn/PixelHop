@@ -1057,6 +1057,7 @@
   "trash.note": "File di sampah tetap dihitung dalam penyimpanan Anda.",
   "trash.left": "Dihapus permanen dalam {time}",
   "trash.restore": "Pulihkan",
+  "trash.restore_all": "Pulihkan semua ({n})",
   "trash.confirm_one": "Hapus file ini secara permanen?",
   "trash.none": "Sampah kosong.",
   "Move this image to the trash? The link stops working now; you can restore it for 7 days.": "Pindahkan gambar ini ke sampah? Tautannya langsung berhenti berfungsi; Anda dapat memulihkannya selama 7 hari.",

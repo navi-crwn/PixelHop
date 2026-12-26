@@ -157,6 +157,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /dashboard/trash/{id}/restore", a.member(a.trashRestore))
 	mux.HandleFunc("POST /dashboard/trash/{id}/delete", a.member(a.trashDelete))
 	mux.HandleFunc("POST /dashboard/trash/empty", a.member(a.trashEmpty))
+	mux.HandleFunc("POST /dashboard/trash/restore-all", a.member(a.trashRestoreAll))
 	mux.HandleFunc("GET /a/{id}/edit", a.member(a.editAlbum))
 	mux.HandleFunc("POST /settings/webhooks", a.member(a.createWebhook))
 	mux.HandleFunc("POST /settings/webhooks/{id}/delete", a.member(a.deleteWebhook))

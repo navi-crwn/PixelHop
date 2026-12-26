@@ -9,6 +9,7 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 - **Studio, "Open from My files".** When you are signed in, a new button next to "Open image" lets you search and pick a picture you already uploaded, instead of only files from your device.
 - **My files, selection actions.** With files ticked, Actions now has "Move to album…" (pick one of your albums, with a search box when you have many) and "Edit in studio" (for one picture). The Details view also gets the "Edit in studio" button the tiles already had.
 - **API.** GET /api/v1/images accepts kind (image, video or pdf) and not_album (leave out the files of one album).
+- **Trash, "Restore all".** A new button next to "Empty the trash" brings every file in the trash back in one go (it says how many). Before, you had to restore files one at a time.
 
 ### Changed
 - **Settings, Public profile (HOP ID accounts).** Your name, username, bio, website and profile setting are now shown as plain text with a lock note saying they are kept in your HOP ID, and the "Edit at HOP ID" button opens it in a new tab. Before, they looked like normal fields that silently refused typing.
