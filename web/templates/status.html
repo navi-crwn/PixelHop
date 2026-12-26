@@ -10,7 +10,7 @@
       <dt>{{$.L.T "status.database"}}</dt><dd>{{if .DBOK}}{{$.L.T "status.db_ok"}}{{else}}<b>{{$.L.T "status.db_err"}}</b>{{end}}</dd>
     </dl>
     {{end}}
-    <p>{{.L.H "status.watchdog"}}</p>
+    <p>{{hubLinks (.L.H "status.watchdog")}}</p>
   </div>
 </div>
 {{end}}

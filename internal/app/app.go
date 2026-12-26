@@ -53,6 +53,7 @@ type App struct {
 	quota         quotaLocks
 	space         func(string) (int64, int64)
 	famAnn        famAnnCache  // the hub's family announcement, kept five minutes
+	famReg        famRegCache  // the hub's app registry, for the family menus (family_registry.go)
 	annClient     *http.Client // replaced in tests
 	hubUp         func() bool  // is HEL.ink reachable (cached); replaced in tests
 }

@@ -26,8 +26,18 @@ func publicApps(t *testing.T) int {
 	return n
 }
 
+// seedFamily stands in for the hub's registry: every family app is installed at <slug>.example.com.
+func seedFamily(a *App) {
+	var apps []hubApp
+	for _, s := range []string{"linkhop", "biohop", "pixelhop", "notehop", "filehop", "payhop"} {
+		apps = append(apps, hubApp{Slug: s, URL: "https://" + s + ".example.com", Status: "active"})
+	}
+	a.setHubApps(append(apps, hubApp{Slug: "imperium", URL: "https://imperium.example.com", Status: "active", Hidden: true}))
+}
+
 func TestHopFamilyTypography(t *testing.T) {
-	h := newTestApp(t)
+	a, h := ssoApp(t)
+	seedFamily(a)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
 	if rec.Code != 200 {
@@ -49,7 +59,7 @@ func TestHopFamilyTypography(t *testing.T) {
 	if strings.Contains(footer, "apps/pixelhop/mark.svg") {
 		t.Error("the footer family list should not link PixelHop to itself")
 	}
-	if !strings.Contains(body, `href="https://pixel.hel.ink" aria-current="true"`) || len(hopFamily("")) != publicApps(t) {
+	if !strings.Contains(body, `href="https://p.example.com" aria-current="true"`) || len(a.familyApps(true)) != publicApps(t) {
 		t.Error("the switcher must list every public app in the manifest and identify PixelHop")
 	}
 	csp := rec.Header().Get("Content-Security-Policy")

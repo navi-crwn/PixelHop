@@ -9,6 +9,7 @@ import (
 // the sidebar, settings-type controls in the top bar (no second list of apps), and an evenly spread footer.
 func TestDashboardShell(t *testing.T) {
 	a, h := ssoApp(t)
+	seedFamily(a)
 	user, _ := member(t, a, "mira@example.com")
 	cookie := sessionFor(t, a, user.ID)
 

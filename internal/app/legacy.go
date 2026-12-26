@@ -50,16 +50,13 @@ var legacyPages = map[string]string{
 	"/member/rembg":    "/tools#rembg",
 }
 
-// linkhopQR is where the studio's old QR tool went: LinkHop's QR page.
-const linkhopQR = "https://link.hel.ink/qr"
-
 // qrMoved answers the studio's old /qr address. A copy connected to HEL.ink points at LinkHop's QR
 // page; a stand-alone copy has no LinkHop to send people to and goes to its own studio. Temporary
 // (302), so a browser does not remember a guess that depends on how this copy is set up.
 func (a *App) qrMoved(w http.ResponseWriter, r *http.Request) {
 	to := "/tools"
-	if a.cfg.HelinkURL != "" {
-		to = linkhopQR
+	if l := a.linkhopURL(); l != "" {
+		to = l + "/qr" // this family's LinkHop, as the hub lists it; never the public hel.ink one
 	}
 	http.Redirect(w, r, to, http.StatusFound)
 }
