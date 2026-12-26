@@ -3,8 +3,14 @@
   <div class="back-row"><a class="back" href="/dashboard/albums"><span aria-hidden="true">&larr;</span> {{$.L.T "nav.my_albums"}}</a></div>
   <div class="page-head"><div><h1>{{$.L.T "album.edit"}}</h1><p class="muted" style="margin:4px 0 0"><a href="/a/{{$al.ID}}">{{.Link}}/a/{{$al.ID}}</a></p></div>
     <div class="btn-row"><a class="btn" href="/a/{{$al.ID}}">{{$.L.T "albumedit.view"}}</a><button class="btn primary" type="button" id="ae-save"><svg><use href="#i-check"/></svg>{{$.L.T "common.save"}}</button></div></div>
-  <div class="grid-2" style="align-items:start">
-    <div class="card">
+  {{$tab := $d.Tab}}
+  <nav class="set-tabs" id="ae-tabs" aria-label="{{$.L.T "album.edit"}}">
+    <a href="?tab=details" data-aetab="details"{{if eq $tab "details"}} aria-current="true"{{end}}>{{$.L.T "albumedit.tab_details"}}</a>
+    <a href="?tab=files" data-aetab="files"{{if eq $tab "files"}} aria-current="true"{{end}}>{{$.L.T "albumedit.tab_files" "n" (len $d.Images)}}</a>
+    <a href="?tab=add#add" data-aetab="add"{{if eq $tab "add"}} aria-current="true"{{end}}>{{$.L.T "albumedit.add_h"}}</a>
+  </nav>
+  <div class="ae-panel" data-aepanel="details"{{if ne $tab "details"}} hidden{{end}}>
+    <div class="card ae-details">
       <div class="field"><label for="ae-title">{{$.L.T "albumedit.title"}}</label><input type="text" id="ae-title" value="{{$al.Title}}" maxlength="120" placeholder="{{$.L.T "albumedit.title_ph"}}"></div>
       <div class="field"><label for="ae-desc">{{$.L.T "albumedit.desc"}}</label><textarea id="ae-desc" maxlength="1000" rows="3">{{$al.Description}}</textarea></div>
       <div class="field"><label for="ae-note">{{$.L.T "albumedit.admin_note"}}</label><textarea id="ae-note" maxlength="1000" rows="2">{{$al.AdminNote}}</textarea><p class="small muted" style="margin:4px 0 0">{{$.L.T "albumedit.admin_note_hint"}}</p></div>
@@ -12,25 +18,29 @@
       <div class="field"><label for="ae-warning-reason">{{.L.T "Reason (optional)"}}</label><input type="text" id="ae-warning-reason" maxlength="255" value="{{$al.WarningReason}}" data-reason-for="ae-warning" placeholder="{{$.L.T "albumedit.reason_ph"}}"></div>
       <button class="btn sm danger" type="button" id="ae-delete" data-album="{{$al.Title}}"><svg><use href="#i-trash"/></svg>{{$.L.T "albumedit.delete"}}</button>
     </div>
+  </div>
+  <div class="ae-panel" data-aepanel="files"{{if ne $tab "files"}} hidden{{end}}>
+    <h2>{{$.L.T "albumedit.images"}} <span class="muted small">{{$.L.T "albumedit.drag_hint"}}</span></h2>
+    <div class="order-grid" id="ae-order">
+      {{range $d.Images}}
+      <div class="order-item {{if eq .ID $al.CoverID}}is-cover{{end}}" draggable="true" data-id="{{.ID}}">
+        <img src="{{thumb .}}" alt="" loading="lazy">
+        <div class="order-actions">
+          <button type="button" class="icon-btn" data-act="left" aria-label="{{$.L.T "albumedit.left"}}">‹</button>
+          <button type="button" class="icon-btn" data-act="cover" aria-label="{{$.L.T "albumedit.cover"}}">★</button>
+          <button type="button" class="icon-btn" data-act="remove" aria-label="{{$.L.T "albumedit.remove"}}">✕</button>
+          <button type="button" class="icon-btn" data-act="right" aria-label="{{$.L.T "albumedit.right"}}">›</button>
+        </div>
+      </div>
+      {{else}}<p class="muted">{{$.L.T "albumedit.none"}}</p>{{end}}
+  </div>
+  </div>
+  <div class="ae-panel" data-aepanel="add"{{if ne $tab "add"}} hidden{{end}}>
     <div class="card">
       <h2 id="add">{{$.L.T "albumedit.add_h"}}</h2>
       {{template "filepicker" (withL .L (list "check" $al.ID))}}
       <button class="btn sm" type="button" id="ae-add" style="margin-top:10px" disabled><svg><use href="#i-upload"/></svg>{{$.L.T "albumedit.add"}} <span id="ae-add-n"></span></button>
     </div>
-  </div>
-  <h2 style="margin-top:24px">{{$.L.T "albumedit.images"}} <span class="muted small">{{$.L.T "albumedit.drag_hint"}}</span></h2>
-  <div class="order-grid" id="ae-order">
-    {{range $d.Images}}
-    <div class="order-item {{if eq .ID $al.CoverID}}is-cover{{end}}" draggable="true" data-id="{{.ID}}">
-      <img src="{{thumb .}}" alt="" loading="lazy">
-      <div class="order-actions">
-        <button type="button" class="icon-btn" data-act="left" aria-label="{{$.L.T "albumedit.left"}}">‹</button>
-        <button type="button" class="icon-btn" data-act="cover" aria-label="{{$.L.T "albumedit.cover"}}">★</button>
-        <button type="button" class="icon-btn" data-act="remove" aria-label="{{$.L.T "albumedit.remove"}}">✕</button>
-        <button type="button" class="icon-btn" data-act="right" aria-label="{{$.L.T "albumedit.right"}}">›</button>
-      </div>
-    </div>
-    {{else}}<p class="muted">{{$.L.T "albumedit.none"}}</p>{{end}}
   </div>
 </div>
 {{end}}

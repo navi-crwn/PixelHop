@@ -422,6 +422,8 @@
   "album.all_links_as": "或把所有链接复制为：",
   "album.direct": "直链",
   "albumedit.view": "查看相册",
+  "albumedit.tab_details": "详情",
+  "albumedit.tab_files": "此相册中的文件（{n}）",
   "common.save": "保存",
   "albumedit.title": "标题",
   "albumedit.title_ph": "巴厘岛之旅",

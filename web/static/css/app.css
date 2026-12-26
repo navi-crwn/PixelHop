@@ -954,3 +954,8 @@ table.files .tag-chip { background: var(--panel-2); color: var(--muted); border:
 .gallery.small .tile .cap .tile-tags { top: 6px; left: 6px; right: 6px; }
 .gallery.small .tile .cap .tag-chip { font-size: .62rem; padding: 0 5px; }
 .gallery.small .tile .cap .tag-chip:nth-child(n+2) { display: none; }
+
+/* Album editor: Details, Files and Add from my images are tabs (the set-tabs look of Settings). */
+.ae-panel[hidden] { display: none !important; }
+.ae-details { max-width: 720px; }
+.ae-panel > h2:first-child { margin-top: 0; }

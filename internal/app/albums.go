@@ -230,5 +230,18 @@ func (a *App) editAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	in, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 200})
 	// The "add files" picker pages through the rest of the owner's files itself (/api/v1/images?not_album=).
-	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in})
+	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in, "Tab": albumEditTab(r.URL.Query().Get("tab"), len(in))})
+}
+
+// albumEditTab is the album editor tab to show: ?tab= when it is one of details, files and add, else
+// details, or add for an album with no files yet (there is nothing else to do with it).
+func albumEditTab(tab string, files int) string {
+	switch tab {
+	case "details", "files", "add":
+		return tab
+	}
+	if files == 0 {
+		return "add"
+	}
+	return "details"
 }

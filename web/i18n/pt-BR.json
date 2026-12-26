@@ -422,6 +422,8 @@
   "album.all_links_as": "ou todos os links como:",
   "album.direct": "Direto",
   "albumedit.view": "Ver álbum",
+  "albumedit.tab_details": "Detalhes",
+  "albumedit.tab_files": "Arquivos deste álbum ({n})",
   "common.save": "Salvar",
   "albumedit.title": "Título",
   "albumedit.title_ph": "Viagem ao Bromo",
