@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// "Part of Hop Easy Link" is the last line of the dashboard sidebar and appears once on a dashboard
+// "Part of HEL.ink" is the last line of the dashboard sidebar and appears once on a dashboard
 // screen; the public footer keeps its own line.
 func TestPartOfLivesInTheSidebarFoot(t *testing.T) {
 	a, h := ssoApp(t)

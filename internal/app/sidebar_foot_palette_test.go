@@ -10,7 +10,7 @@ import (
 	"github.com/navi-crwn/pixelhop/web"
 )
 
-// The sidebar foot is one list going down in a fixed order, then "Part of Hop Easy Link"; above it the family
+// The sidebar foot is one list going down in a fixed order, then "Part of HEL.ink"; above it the family
 // colour picker. The palette only applies on the dashboard shell, and classic is "no attribute".
 func TestSidebarFootAndPalettePicker(t *testing.T) {
 	a, h := ssoApp(t)
