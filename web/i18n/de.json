@@ -1210,5 +1210,12 @@
   "dash.move_go": "Hierher verschieben",
   "dash.move_pick": "Wähle zuerst ein Album.",
   "dash.moved": "{n} Dateien ins Album verschoben",
-  "dash.studio_one": "Markiere genau ein Bild, um es im Studio zu öffnen."
+  "dash.studio_one": "Markiere genau ein Bild, um es im Studio zu öffnen.",
+  "view.tab_direct": "Link zur Datei",
+  "view.tab_md": "Für Markdown",
+  "view.tab_html": "Für Websites",
+  "view.tab_bb": "Für Foren",
+  "view.tab_thumb": "Kleine Vorschau",
+  "view.photo_info": "Versteckte Fotodaten",
+  "view.info_removed": "Standort- und Kameradaten entfernt"
 }

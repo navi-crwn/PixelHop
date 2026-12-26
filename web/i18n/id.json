@@ -1210,5 +1210,12 @@
   "dash.move_go": "Pindahkan ke sini",
   "dash.move_pick": "Pilih album dulu.",
   "dash.moved": "{n} file dipindahkan ke album",
-  "dash.studio_one": "Centang tepat satu gambar untuk membukanya di studio."
+  "dash.studio_one": "Centang tepat satu gambar untuk membukanya di studio.",
+  "view.tab_direct": "Link file",
+  "view.tab_md": "Untuk Markdown",
+  "view.tab_html": "Untuk situs web",
+  "view.tab_bb": "Untuk forum",
+  "view.tab_thumb": "Pratinjau kecil",
+  "view.photo_info": "Info tersembunyi foto",
+  "view.info_removed": "Info lokasi & kamera sudah dihapus"
 }

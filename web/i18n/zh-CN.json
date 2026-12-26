@@ -1210,5 +1210,12 @@
   "dash.move_go": "移到这里",
   "dash.move_pick": "请先选择一个相册。",
   "dash.moved": "已将 {n} 个文件移到相册",
-  "dash.studio_one": "请只勾选一张图片以在工作室中打开。"
+  "dash.studio_one": "请只勾选一张图片以在工作室中打开。",
+  "view.tab_direct": "文件链接",
+  "view.tab_md": "用于 Markdown",
+  "view.tab_html": "用于网站",
+  "view.tab_bb": "用于论坛",
+  "view.tab_thumb": "小预览图",
+  "view.photo_info": "照片隐藏信息",
+  "view.info_removed": "已移除位置和相机信息"
 }

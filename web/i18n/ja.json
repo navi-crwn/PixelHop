@@ -1210,5 +1210,12 @@
   "dash.move_go": "ここへ移動",
   "dash.move_pick": "先にアルバムを選んでください。",
   "dash.moved": "{n} 件のファイルをアルバムへ移動しました",
-  "dash.studio_one": "スタジオで開くには画像を1枚だけ選んでください。"
+  "dash.studio_one": "スタジオで開くには画像を1枚だけ選んでください。",
+  "view.tab_direct": "ファイルへのリンク",
+  "view.tab_md": "Markdown 用",
+  "view.tab_html": "ウェブサイト用",
+  "view.tab_bb": "掲示板用",
+  "view.tab_thumb": "小さいプレビュー",
+  "view.photo_info": "写真の隠れた情報",
+  "view.info_removed": "位置情報とカメラ情報を削除済み"
 }
