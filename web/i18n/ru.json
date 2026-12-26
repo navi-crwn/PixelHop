@@ -422,6 +422,8 @@
   "album.all_links_as": "или все ссылки в виде:",
   "album.direct": "Прямая",
   "albumedit.view": "Открыть альбом",
+  "albumedit.tab_details": "Описание",
+  "albumedit.tab_files": "Файлы в альбоме ({n})",
   "common.save": "Сохранить",
   "albumedit.title": "Название",
   "albumedit.title_ph": "Поездка на Бромо",

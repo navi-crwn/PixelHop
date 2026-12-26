@@ -422,6 +422,8 @@
   "album.all_links_as": "またはすべてのリンクを次の形式で:",
   "album.direct": "直接",
   "albumedit.view": "アルバムを表示",
+  "albumedit.tab_details": "詳細",
+  "albumedit.tab_files": "このアルバムのファイル（{n}）",
   "common.save": "保存",
   "albumedit.title": "タイトル",
   "albumedit.title_ph": "ブロモ山への旅",
