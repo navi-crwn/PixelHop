@@ -10,16 +10,25 @@ import (
 
 // stripJPEG drops EXIF/XMP (APP1), IPTC (APP13) and comments. ICC colour
 // profiles (APP2) and Adobe markers (APP14) are kept so colours stay right.
+// stripJPEG returns the stripped file, or the original bytes when its structure can't be parsed
+// (Process never stores those: see stripJPEGOK).
 func stripJPEG(b []byte) []byte {
+	if out, ok := stripJPEGOK(b); ok {
+		return out
+	}
+	return b
+}
+
+func stripJPEGOK(b []byte) ([]byte, bool) {
 	if len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 {
-		return b
+		return b, false
 	}
 	out := make([]byte, 0, len(b))
 	out = append(out, 0xFF, 0xD8)
 	i := 2
 	for i+4 <= len(b) {
 		if b[i] != 0xFF {
-			return b // not where a marker should be: leave the file alone
+			return b, false // not where a marker should be: leave the file alone
 		}
 		m := b[i+1]
 		if m == 0xFF { // fill byte
@@ -27,7 +36,7 @@ func stripJPEG(b []byte) []byte {
 			continue
 		}
 		if m == 0xDA || m == 0xD9 { // start of scan / end: copy the rest verbatim
-			return append(out, b[i:]...)
+			return append(out, b[i:]...), true
 		}
 		if m >= 0xD0 && m <= 0xD7 || m == 0x01 { // markers without a length
 			out = append(out, b[i:i+2]...)
@@ -37,14 +46,14 @@ func stripJPEG(b []byte) []byte {
 		n := int(binary.BigEndian.Uint16(b[i+2:]))
 		end := i + 2 + n
 		if n < 2 || end > len(b) {
-			return b
+			return b, false
 		}
 		if m != 0xE1 && m != 0xED && m != 0xFE {
 			out = append(out, b[i:end]...)
 		}
 		i = end
 	}
-	return b
+	return b, false
 }
 
 // jpegOrientation reads the EXIF orientation tag (1 when absent).
@@ -100,10 +109,19 @@ func tiffOrientation(t []byte) int {
 }
 
 // stripPNG drops text, EXIF and timestamp chunks.
+// stripPNG returns the stripped file, or the original bytes when its structure can't be parsed
+// (Process never stores those: see stripPNGOK).
 func stripPNG(b []byte) []byte {
+	if out, ok := stripPNGOK(b); ok {
+		return out
+	}
+	return b
+}
+
+func stripPNGOK(b []byte) ([]byte, bool) {
 	const sig = 8
 	if len(b) < sig {
-		return b
+		return b, false
 	}
 	out := make([]byte, 0, len(b))
 	out = append(out, b[:sig]...)
@@ -112,7 +130,7 @@ func stripPNG(b []byte) []byte {
 		n := int(binary.BigEndian.Uint32(b[i:]))
 		end := i + 12 + n
 		if n < 0 || end > len(b) {
-			return b
+			return b, false
 		}
 		switch string(b[i+4 : i+8]) {
 		case "eXIf", "tEXt", "zTXt", "iTXt", "tIME":
@@ -122,16 +140,25 @@ func stripPNG(b []byte) []byte {
 		i = end
 	}
 	if i != len(b) {
-		return b
+		return b, false
 	}
-	return out
+	return out, true
 }
 
 // stripWebP drops EXIF and XMP chunks from extended (VP8X) WebP files and
 // clears their flags.
+// stripWebP returns the stripped file, or the original bytes when its structure can't be parsed
+// (Process never stores those: see stripWebPOK).
 func stripWebP(b []byte) []byte {
+	if out, ok := stripWebPOK(b); ok {
+		return out
+	}
+	return b
+}
+
+func stripWebPOK(b []byte) ([]byte, bool) {
 	if len(b) < 21 || string(b[12:16]) != "VP8X" {
-		return b // simple WebP files can't carry metadata
+		return b, true // simple WebP files can't carry metadata
 	}
 	out := make([]byte, 12, len(b))
 	copy(out, b[:12])
@@ -143,7 +170,7 @@ func stripWebP(b []byte) []byte {
 			if i+8+n == len(b) { // missing pad byte on the last chunk
 				end = len(b)
 			} else {
-				return b
+				return b, false
 			}
 		}
 		switch string(b[i : i+4]) {
@@ -158,7 +185,7 @@ func stripWebP(b []byte) []byte {
 		i = end
 	}
 	binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8))
-	return out
+	return out, true
 }
 
 // Container recognises formats Go can't decode but the AI service can turn
