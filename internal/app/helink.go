@@ -327,12 +327,11 @@ func (a *App) linkHelinkUser(ctx context.Context, t *helinkTicket) (*db.User, er
 	if errors.Is(err, db.ErrNotFound) {
 		u = &db.User{Email: t.Email, Name: trim(netsafe.ScrubNoteKeys(t.Name), 60), AvatarURL: t.Avatar, QuotaBytes: a.cfg.DefaultQuota,
 			HelinkID: sql.NullString{String: t.Sub, Valid: true}}
+		// The hub's roles decide when the ticket carries them: "first account is admin" only applies to an
+		// older hub that sends no roles, so a fresh install can't hand admin to whoever signs in first.
 		if role, ok := roleFromHop(t.Roles); ok {
 			u.Role = role
-		} else if t.Admin {
-			u.Role = "admin"
-		}
-		if a.db.CountUsers(ctx) == 0 {
+		} else if t.Admin || a.db.CountUsers(ctx) == 0 {
 			u.Role = "admin"
 		}
 		if err := a.db.InsertUser(ctx, u); err != nil {
