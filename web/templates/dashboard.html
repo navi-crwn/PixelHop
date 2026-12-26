@@ -111,6 +111,8 @@
               <button type="button" id="copy-selected"><svg width="16" height="16"><use href="#i-link"/></svg>{{$.L.T "dash.copy_links"}}</button>
               <button type="button" id="zip-selected"><svg width="16" height="16"><use href="#i-down"/></svg>ZIP</button>
               <button type="button" id="album-selected"><svg width="16" height="16"><use href="#i-album"/></svg>{{$.L.T "dash.make_album"}}</button>
+              {{if $d.Albums}}<button type="button" id="move-selected"><svg width="16" height="16"><use href="#i-album"/></svg>{{$.L.T "dash.move_album"}}</button>{{end}}
+              <button type="button" id="studio-selected"><svg width="16" height="16"><use href="#i-adjust"/></svg>{{$.L.T "Edit in studio"}}</button>
               <button type="button" id="list-selected"><svg width="16" height="16"><use href="#i-users"/></svg>{{$.L.T "dash.show_profile"}}</button>
               <button type="button" id="unlist-selected">{{$.L.T "dash.hide_profile"}}</button>
               <button type="button" id="delete-selected" style="color:var(--red)"><svg width="16" height="16"><use href="#i-trash"/></svg>{{$.L.T "view.delete"}} <span id="sel-count">0</span></button>
@@ -118,6 +120,18 @@
           </div>
         </span>
         <form method="post" action="/dashboard/download" id="zip-form" hidden></form>
+        {{if $d.Albums}}<dialog id="move-dialog" aria-labelledby="move-h">
+          <form method="dialog" id="move-form">
+            <h2 id="move-h">{{$.L.T "dash.move_album"}}</h2>
+            <p class="muted small">{{$.L.T "dash.move_hint"}}</p>
+            {{if gt (len $d.Albums) 6}}<input type="search" id="move-q" placeholder="{{$.L.T "dash.move_search"}}" aria-label="{{$.L.T "dash.move_search"}}" style="width:100%;margin-bottom:8px">{{end}}
+            <div class="radios move-list">{{range $d.Albums}}<label data-name="{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}"><input type="radio" name="move-to" value="{{.ID}}"> {{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}} <span class="muted small">({{.Count}})</span></label>{{end}}</div>
+            <div class="btn-row dialog-actions">
+              <button class="btn ghost" value="cancel" formnovalidate>{{$.L.T "common.cancel"}}</button>
+              <button class="btn primary" value="move" id="move-go">{{$.L.T "dash.move_go"}}</button>
+            </div>
+          </form>
+        </dialog>{{end}}
       </div>
     </div>
 
@@ -183,7 +197,7 @@
         <tbody>
         {{range $d.Images}}
         <tr class="tile" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}">
-          <td class="w-chk"><input class="tick" type="checkbox" value="{{.ID}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}"></td>
+          <td class="w-chk"><input class="tick" type="checkbox" value="{{.ID}}" data-kind="{{.Kind}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}"></td>
           <td class="w-thumb"><a href="/{{.ID}}" tabindex="-1"><img src="{{thumb .}}" alt="" loading="lazy" width="40" height="40" style="background:{{.Color}}"></a></td>
           <td class="name"><a href="/{{.ID}}" title="{{.OrigName}}">{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</a>{{if .OrigName}}<small class="muted">{{.OrigName}}</small>{{end}}</td>
           <td class="num nw">{{bytes .Size}}</td>
@@ -193,7 +207,7 @@
           <td class="cut">{{if .AlbumID.Valid}}<a href="/a/{{.AlbumID.String}}">{{$d.AlbumTitle .AlbumID.String}}</a>{{else}}<span class="muted">—</span>{{end}}</td>
           <td class="nw">{{if .Hidden}}<span class="pill bad">{{$.L.T "dash.hidden"}}</span>{{else if .Private}}<span class="pill warn">{{$.L.T "dash.only_you"}}</span>{{else if .Locked}}<span class="pill warn">{{$.L.T "form.password"}}</span>{{else if .Listed}}<span class="pill acc">{{$.L.T "dash.profile_badge"}}</span>{{else}}<span class="muted">{{$.L.T "lib.link_only"}}</span>{{end}}{{if .ExpiresAt}} <span class="pill warn">{{$.L.Until .ExpiresAt}}</span>{{end}}</td>
           <td class="num nw">{{.Views}}</td>
-          <td class="w-act nw"><span class="qa-row">{{template "lib-quick" (withL $.L .)}}</span></td>
+          <td class="w-act nw"><span class="qa-row">{{template "lib-quick" (withL $.L .)}}{{if eq .Kind "image"}}<a class="qa" href="/tools?src={{.ID}}" title="{{$.L.T "Edit in studio"}}" aria-label="{{$.L.T "Edit in studio"}}"><svg width="14" height="14"><use href="#i-adjust"/></svg></a>{{end}}</span></td>
         </tr>
         {{end}}
         </tbody>
@@ -209,7 +223,7 @@
         {{if .Hidden}}<span class="pill bad badge">{{$.L.T "dash.hidden"}}</span>{{end}}
         {{if .Locked}}<span class="pill warn badge" style="left:auto;right:8px" title="{{if .Private}}{{$.L.T "dash.only_you"}}{{else}}{{$.L.T "form.password"}}{{end}}"><svg width="11" height="11"><use href="#i-lock"/></svg></span>{{end}}
         {{if .Listed}}<span class="pill acc badge" style="top:auto;bottom:8px" title="{{$.L.T "dash.listed_title"}}"><svg width="11" height="11"><use href="#i-users"/></svg>{{$.L.T "dash.profile_badge"}}</span>{{end}}
-        <input class="tick" type="checkbox" value="{{.ID}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}">
+        <input class="tick" type="checkbox" value="{{.ID}}" data-kind="{{.Kind}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}">
         {{if eq .Kind "image"}}<a class="tile-edit" href="/tools?src={{.ID}}" title="{{$.L.T "Edit in studio"}}" aria-label="{{$.L.T "Edit in studio"}}"><svg width="15" height="15"><use href="#i-edit"/></svg></a>{{end}}
         <div class="tile-quick">{{template "lib-quick" (withL $.L .)}}</div>
         <div class="cap"><span>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</span>{{if ne $d.Lib.View "small"}}<span class="tile-meta">{{bytes .Size}}{{if eq $d.Lib.View "large"}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}{{end}}</span>{{end}}<span><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-eye"/></svg> {{.Views}}</span></div>

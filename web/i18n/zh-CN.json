@@ -1198,5 +1198,17 @@
   "settings.public_profile": "公开主页",
   "settings.ro_on": "开启：你分享的内容会显示你的名字和照片",
   "settings.ro_off": "关闭",
-  "albumedit.reason_ph": "请先选择警告类型，例如“医疗照片”"
+  "albumedit.reason_ph": "请先选择警告类型，例如“医疗照片”",
+  "picker.search": "按名称搜索我的文件",
+  "picker.none": "没有找到文件。",
+  "picker.pos": "第 {page} / {pages} 页 · 共 {total} 个文件",
+  "tools.open_mine": "从我的文件打开",
+  "tools.open_mine_sub": "选择一张你已上传的图片。原文件保持不变：编辑结果可以下载，或作为新文件上传。",
+  "dash.move_album": "移到相册…",
+  "dash.move_hint": "一个文件同一时间只能在一个相册中：已在其他相册的文件会移到你选择的相册。",
+  "dash.move_search": "查找相册",
+  "dash.move_go": "移到这里",
+  "dash.move_pick": "请先选择一个相册。",
+  "dash.moved": "已将 {n} 个文件移到相册",
+  "dash.studio_one": "请只勾选一张图片以在工作室中打开。"
 }

@@ -1198,5 +1198,17 @@
   "settings.public_profile": "Perfil público",
   "settings.ro_on": "Activado: tu nombre y foto aparecen en lo que compartes",
   "settings.ro_off": "Desactivado",
-  "albumedit.reason_ph": "Elige primero un aviso, p. ej. «fotos médicas»"
+  "albumedit.reason_ph": "Elige primero un aviso, p. ej. «fotos médicas»",
+  "picker.search": "Buscar mis archivos por nombre",
+  "picker.none": "No se encontraron archivos.",
+  "picker.pos": "Página {page} de {pages} · {total} archivos",
+  "tools.open_mine": "Abrir desde Mis archivos",
+  "tools.open_mine_sub": "Elige una imagen que ya subiste. El original no cambia: descargas tus cambios o los subes como un archivo nuevo.",
+  "dash.move_album": "Mover a un álbum…",
+  "dash.move_hint": "Un archivo solo puede estar en un álbum: los que ya estén en otro se mueven al que elijas.",
+  "dash.move_search": "Buscar un álbum",
+  "dash.move_go": "Mover aquí",
+  "dash.move_pick": "Elige primero un álbum.",
+  "dash.moved": "{n} archivos movidos al álbum",
+  "dash.studio_one": "Marca exactamente una imagen para abrirla en el estudio."
 }

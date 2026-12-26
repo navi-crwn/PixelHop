@@ -151,7 +151,12 @@ func (a *App) apiImages(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	ims, total, err := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Search: q.Get("q"), Sort: q.Get("sort"), Limit: limit, Offset: (page - 1) * limit})
+	kind := q.Get("kind")
+	if kind != "image" && kind != "video" && kind != "pdf" {
+		kind = ""
+	}
+	ims, total, err := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Search: q.Get("q"), Sort: q.Get("sort"), Kind: kind,
+		NotAlbum: q.Get("not_album"), Limit: limit, Offset: (page - 1) * limit})
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't list images"))
 		return

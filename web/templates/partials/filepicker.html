@@ -1,0 +1,14 @@
+{{/* A searchable, paged list of the signed-in person's own files, filled by app.js from /api/v1/images.
+     Call with (withL .L (list mode notAlbum)): mode "check" ticks files (album editor), "link" opens one in the studio. */}}
+{{define "filepicker"}}{{$L := .L}}{{$mode := index .O 0}}{{$not := index .O 1}}
+<div class="fpick" {{if eq $mode "check"}}id="ae-picker" {{end}}data-fpick data-mode="{{$mode}}" data-kind="{{if eq $mode "link"}}image{{end}}" data-not-album="{{$not}}">
+  <input type="search" class="fpick-q" placeholder="{{$L.T "picker.search"}}" aria-label="{{$L.T "picker.search"}}">
+  <div class="pick-grid fpick-grid" aria-live="polite"></div>
+  <p class="small muted fpick-empty hide">{{$L.T "picker.none"}}</p>
+  <div class="fpick-pager">
+    <button class="btn sm ghost" type="button" data-fp="prev" disabled>‹ {{$L.T "dash.prev"}}</button>
+    <span class="small muted fpick-pos"></span>
+    <button class="btn sm ghost" type="button" data-fp="next" disabled>{{$L.T "dash.next"}} ›</button>
+  </div>
+</div>
+{{end}}

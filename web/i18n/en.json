@@ -1198,5 +1198,17 @@
   "settings.public_profile": "Public profile",
   "settings.ro_on": "On: your name and photo show on what you share",
   "settings.ro_off": "Off",
-  "albumedit.reason_ph": "Pick a warning first, e.g. \"medical photos\""
+  "albumedit.reason_ph": "Pick a warning first, e.g. \"medical photos\"",
+  "picker.search": "Search my files by name",
+  "picker.none": "No files found.",
+  "picker.pos": "Page {page} of {pages} · {total} files",
+  "tools.open_mine": "Open from My files",
+  "tools.open_mine_sub": "Pick a picture you already uploaded. The original stays as it is: you download your edits or upload them as a new file.",
+  "dash.move_album": "Move to album…",
+  "dash.move_hint": "A file is in one album at a time: files already in another album move to the one you pick.",
+  "dash.move_search": "Find an album",
+  "dash.move_go": "Move here",
+  "dash.move_pick": "Pick an album first.",
+  "dash.moved": "{n} files moved to the album",
+  "dash.studio_one": "Tick exactly one picture to open it in the studio."
 }
