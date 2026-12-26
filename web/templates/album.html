@@ -66,6 +66,22 @@
   </div>
   {{end}}
 
+  {{if not $d.Images}}
+  <div class="card empty-album" style="max-width:560px;margin:24px auto;text-align:center;padding:32px 24px">
+    <svg width="40" height="40" aria-hidden="true" style="opacity:.6"><use href="#i-album"/></svg>
+    {{if $d.Owner}}
+    <h2 style="margin:12px 0 6px">{{$.L.T "album.empty_owner_title"}}</h2>
+    <p class="muted" style="margin:0 0 18px">{{$.L.T "album.empty_owner_text"}}</p>
+    <div class="btn-row" style="justify-content:center">
+      {{if $d.Album.ID}}<a class="btn primary" href="/a/{{$d.Album.ID}}/edit#add"><svg><use href="#i-image"/></svg>{{$.L.T "album.add_files"}}</a>{{end}}
+      <a class="btn" href="/dashboard"><svg><use href="#i-upload"/></svg>{{$.L.T "album.upload_new"}}</a>
+    </div>
+    {{else}}
+    <h2 style="margin:12px 0 6px">{{$.L.T "album.empty_title"}}</h2>
+    <p class="muted" style="margin:0">{{$.L.T "album.empty_text"}}</p>
+    {{end}}
+  </div>
+  {{else}}
   <div data-copy-all-root data-report-title="{{$d.Album.Title}}" data-report-note="{{if $d.Owner}}{{$d.Album.AdminNote}}{{end}}" data-report-link="{{$d.Link}}">
   <div class="copy-all" data-copy-all-scope>
   <button class="btn sm primary" type="button" data-copy-all="report"><svg><use href="#i-copy"/></svg>{{$.L.T "upload.copy_chat"}}</button>
@@ -80,5 +96,6 @@
     {{range $d.Images}}<a href="/{{.ID}}" style="background:{{.Color}}" data-link data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" data-title="{{.Title}}">{{if and $d.GatePassed (not .HasWarning)}}<img src="{{thumb .}}" alt="{{.Title}}" loading="lazy" width="{{.Width}}" height="{{.Height}}">{{else}}<div style="min-height:180px;background:linear-gradient(135deg,#334155,#64748b)">{{$.L.T "Content warning"}}</div>{{end}}{{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}</a>{{end}}
   </div>
   </div>
+  {{end}}
 </div>
 {{end}}

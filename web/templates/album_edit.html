@@ -13,7 +13,7 @@
       <button class="btn sm danger" type="button" id="ae-delete" data-album="{{$al.Title}}"><svg><use href="#i-trash"/></svg>{{$.L.T "albumedit.delete"}}</button>
     </div>
     <div class="card">
-      <h2>{{$.L.T "albumedit.add_h"}}</h2>
+      <h2 id="add">{{$.L.T "albumedit.add_h"}}</h2>
       {{if $d.Others}}
       <div class="pick-grid" id="ae-others">{{range $d.Others}}<label class="pick"><input type="checkbox" value="{{.ID}}"><img src="{{thumb .}}" alt="" loading="lazy"></label>{{end}}</div>
       <button class="btn sm" type="button" id="ae-add" style="margin-top:10px"><svg><use href="#i-upload"/></svg>{{$.L.T "albumedit.add"}}</button>

@@ -4,6 +4,9 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+### Fixed
+- **Empty albums.** Opening an album that has no files no longer shows the "image may have expired" error page. You, the owner, now see "No files in this album yet" with buttons to add files you already uploaded or upload new ones; visitors see a short "This album has no files yet" page. Why: an empty album is not a broken link, and the empty card on My albums led nowhere.
+
 ## [3.14.0] - 2026-11-16 - Send feedback from PixelHop
 
 ### Added

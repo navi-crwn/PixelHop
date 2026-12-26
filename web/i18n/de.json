@@ -1187,5 +1187,11 @@
   "lib.open": "In neuem Tab öffnen",
   "lib.copy_link": "Link kopieren (Alt: Direktlink)",
   "lib.download": "Herunterladen",
-  "lib.link_only": "Jeder mit dem Link"
+  "lib.link_only": "Jeder mit dem Link",
+  "album.empty_owner_title": "Noch keine Dateien in diesem Album",
+  "album.empty_owner_text": "Füge bereits hochgeladene Dateien hinzu oder lade neue hoch. Nur du siehst diesen Hinweis.",
+  "album.add_files": "Dateien hinzufügen",
+  "album.upload_new": "Neue Dateien hochladen",
+  "album.empty_title": "Dieses Album hat noch keine Dateien",
+  "album.empty_text": "Der Besitzer hat noch nichts hinzugefügt, das du sehen kannst. Schau später wieder vorbei."
 }

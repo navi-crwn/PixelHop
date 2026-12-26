@@ -1187,5 +1187,11 @@
   "lib.open": "Buka di tab baru",
   "lib.copy_link": "Salin tautan (Alt: tautan langsung)",
   "lib.download": "Unduh",
-  "lib.link_only": "Siapa pun dengan tautan"
+  "lib.link_only": "Siapa pun dengan tautan",
+  "album.empty_owner_title": "Album ini belum berisi file",
+  "album.empty_owner_text": "Tambahkan file yang sudah kamu unggah, atau unggah file baru. Pesan ini hanya terlihat olehmu.",
+  "album.add_files": "Tambah file",
+  "album.upload_new": "Unggah file baru",
+  "album.empty_title": "Album ini belum berisi file",
+  "album.empty_text": "Pemiliknya belum menambahkan file yang bisa kamu lihat. Coba lagi nanti."
 }

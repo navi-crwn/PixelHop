@@ -1187,5 +1187,11 @@
   "lib.open": "Ouvrir dans un nouvel onglet",
   "lib.copy_link": "Copier le lien (Alt : lien direct)",
   "lib.download": "Télécharger",
-  "lib.link_only": "Toute personne ayant le lien"
+  "lib.link_only": "Toute personne ayant le lien",
+  "album.empty_owner_title": "Cet album ne contient encore aucun fichier",
+  "album.empty_owner_text": "Ajoutez des fichiers déjà envoyés ou envoyez-en de nouveaux. Vous seul voyez ce message.",
+  "album.add_files": "Ajouter des fichiers",
+  "album.upload_new": "Envoyer de nouveaux fichiers",
+  "album.empty_title": "Cet album n'a encore aucun fichier",
+  "album.empty_text": "Le propriétaire n'a encore rien ajouté que vous puissiez voir. Revenez plus tard."
 }

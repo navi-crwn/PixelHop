@@ -1187,5 +1187,11 @@
   "lib.open": "Open in a new tab",
   "lib.copy_link": "Copy link (Alt: direct link)",
   "lib.download": "Download",
-  "lib.link_only": "Anyone with the link"
+  "lib.link_only": "Anyone with the link",
+  "album.empty_owner_title": "No files in this album yet",
+  "album.empty_owner_text": "Add files you already uploaded, or upload new ones. Only you see this message.",
+  "album.add_files": "Add files",
+  "album.upload_new": "Upload new files",
+  "album.empty_title": "This album has no files yet",
+  "album.empty_text": "The owner hasn't added anything you can see. Check back later."
 }
