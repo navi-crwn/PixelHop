@@ -1197,5 +1197,6 @@
   "settings.not_set": "未設定",
   "settings.public_profile": "公開プロフィール",
   "settings.ro_on": "オン：共有したファイルに名前と写真が表示されます",
-  "settings.ro_off": "オフ"
+  "settings.ro_off": "オフ",
+  "albumedit.reason_ph": "先に警告を選んでください（例：「医療写真」）"
 }

@@ -1197,5 +1197,6 @@
   "settings.not_set": "未设置",
   "settings.public_profile": "公开主页",
   "settings.ro_on": "开启：你分享的内容会显示你的名字和照片",
-  "settings.ro_off": "关闭"
+  "settings.ro_off": "关闭",
+  "albumedit.reason_ph": "请先选择警告类型，例如“医疗照片”"
 }

@@ -1197,5 +1197,6 @@
   "settings.not_set": "Sin definir",
   "settings.public_profile": "Perfil público",
   "settings.ro_on": "Activado: tu nombre y foto aparecen en lo que compartes",
-  "settings.ro_off": "Desactivado"
+  "settings.ro_off": "Desactivado",
+  "albumedit.reason_ph": "Elige primero un aviso, p. ej. «fotos médicas»"
 }

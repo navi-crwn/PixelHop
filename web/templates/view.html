@@ -158,7 +158,7 @@
         <label><input type="radio" name="content_warning" value="adult" {{if eq $im.ContentWarning "adult"}}checked{{end}}> {{.L.T "Adult 18+"}}</label>
       </div>
     </div>
-    <div class="field"><label for="e-warning-reason">{{.L.T "Reason (optional)"}}</label><input type="text" id="e-warning-reason" value="{{$im.WarningReason}}" maxlength="255"></div>
+    <div class="field"><label for="e-warning-reason">{{.L.T "Reason (optional)"}}</label><input type="text" id="e-warning-reason" value="{{$im.WarningReason}}" maxlength="255" data-reason-for="content_warning" placeholder="{{$.L.T "albumedit.reason_ph"}}"></div>
     {{if $im.UserID.Valid}}<label class="check"><input type="checkbox" id="e-listed" {{if $im.Listed}}checked{{end}}> {{$.L.T "view.show_profile"}} <span class="small muted">{{$.L.T "view.show_profile_hint"}}</span></label>{{end}}
     <div class="btn-row dialog-actions">
       <button class="btn ghost" value="cancel" formnovalidate>{{$.L.T "common.cancel"}}</button>
