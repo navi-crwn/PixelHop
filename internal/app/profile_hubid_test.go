@@ -43,7 +43,7 @@ func TestHubMemberProfileIsReadOnly(t *testing.T) {
 			t.Errorf("the page still offers %s", gone)
 		}
 	}
-	// Shown as text with a lock note, not as inputs that look editable but refuse typing (PX2-04).
+	// Shown as text with a lock note, not as inputs that look editable but refuse typing.
 	_, card, _ := strings.Cut(body, `id="profile"`)
 	card, _, _ = strings.Cut(card, `data-setpanel="sessions"`)
 	if !strings.Contains(card, `<dd class="ro-bio">hub bio</dd>`) || !strings.Contains(card, `<dd>Helena</dd>`) || !strings.Contains(card, `class="ro-note"`) {

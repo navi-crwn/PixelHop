@@ -9,7 +9,7 @@ import (
 )
 
 // The album editor's "Reason (optional)" is a normal styled text field (it had no type, so none of the
-// form styles applied and it ran wider than the form) that follows the content warning picker (PX2-05).
+// form styles applied and it ran wider than the form) that follows the content warning picker.
 func TestAlbumEditReasonField(t *testing.T) {
 	a, h := ssoApp(t)
 	u, _ := member(t, a, "reason@example.com")
