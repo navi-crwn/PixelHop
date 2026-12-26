@@ -199,7 +199,7 @@
         <tr class="tile" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}">
           <td class="w-chk"><input class="tick" type="checkbox" value="{{.ID}}" data-kind="{{.Kind}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}"></td>
           <td class="w-thumb"><a href="/{{.ID}}" tabindex="-1"><img src="{{thumb .}}" alt="" loading="lazy" width="40" height="40" style="background:{{.Color}}"></a></td>
-          <td class="name"><a href="/{{.ID}}" title="{{.OrigName}}">{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</a>{{if .OrigName}}<small class="muted">{{.OrigName}}</small>{{end}}</td>
+          <td class="name"><a href="/{{.ID}}" title="{{.OrigName}}">{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</a>{{if .OrigName}}<small class="muted">{{.OrigName}}</small>{{end}}{{with .TagList}}<span class="tile-tags" aria-label="{{$.L.T "view.tags"}}">{{range .}}<a class="tag-chip" href="{{$d.URL "tag" .}}">{{.}}</a>{{end}}</span>{{end}}</td>
           <td class="num nw">{{bytes .Size}}</td>
           <td class="num nw">{{if .Width}}{{dims .Width .Height}}{{else}}—{{end}}</td>
           <td class="nw">{{if eq .Kind "video"}}▶ {{else if eq .Kind "pdf"}}📄 {{end}}{{.Ext}}</td>
@@ -226,7 +226,7 @@
         <input class="tick" type="checkbox" value="{{.ID}}" data-kind="{{.Kind}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}">
         {{if eq .Kind "image"}}<a class="tile-edit" href="/tools?src={{.ID}}" title="{{$.L.T "Edit in studio"}}" aria-label="{{$.L.T "Edit in studio"}}"><svg width="15" height="15"><use href="#i-edit"/></svg></a>{{end}}
         <div class="tile-quick">{{template "lib-quick" (withL $.L .)}}</div>
-        <div class="cap"><span>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</span>{{if ne $d.Lib.View "small"}}<span class="tile-meta">{{bytes .Size}}{{if eq $d.Lib.View "large"}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}{{end}}</span>{{end}}<span><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-eye"/></svg> {{.Views}}</span></div>
+        <div class="cap">{{with .TagList}}<div class="tile-tags" aria-label="{{$.L.T "view.tags"}}">{{range .}}<a class="tag-chip" href="{{$d.URL "tag" .}}">{{.}}</a>{{end}}</div>{{end}}<span>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</span>{{if ne $d.Lib.View "small"}}<span class="tile-meta">{{bytes .Size}}{{if eq $d.Lib.View "large"}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}{{end}}</span>{{end}}<span><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-eye"/></svg> {{.Views}}</span></div>
       </div>
       {{end}}
     </div>

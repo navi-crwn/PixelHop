@@ -16,6 +16,7 @@
       <button class="btn primary" type="button" data-copy-text="{{$d.Link}}"><svg><use href="#i-link"/></svg>{{$.L.T "album.copy_link"}}</button>
       {{if $d.Album.ID}}{{if not $d.Album.HasWarning}}<button class="btn" type="button" data-copy-text="&lt;iframe src=&quot;{{$d.Link}}/embed&quot; width=&quot;100%&quot; height=&quot;480&quot; style=&quot;border:0&quot; loading=&quot;lazy&quot;&gt;&lt;/iframe&gt;"><svg><use href="#i-link"/></svg>{{$.L.T "album.embed"}}</button>{{end}}{{end}}
       {{if $d.Album.ID}}<a class="btn" href="/qr/{{$d.Album.ID}}.png?a=1" target="_blank" rel="noopener"><svg><use href="#i-qr"/></svg>QR</a>{{end}}
+      {{if and $d.Album.ID $d.ZipFiles}}<a class="btn" href="/a/{{$d.Album.ID}}/download.zip" download title="{{$.L.T "album.zip_title" "n" $d.ZipFiles}}"><svg><use href="#i-down"/></svg>{{$.L.T "album.zip"}}</a>{{end}}
     </div>
   </div>
   <div class="share" aria-label="{{$.L.T "home2.s4_t4"}}">
@@ -73,7 +74,7 @@
     <h2 style="margin:12px 0 6px">{{$.L.T "album.empty_owner_title"}}</h2>
     <p class="muted" style="margin:0 0 18px">{{$.L.T "album.empty_owner_text"}}</p>
     <div class="btn-row" style="justify-content:center">
-      {{if $d.Album.ID}}<a class="btn primary" href="/a/{{$d.Album.ID}}/edit#add"><svg><use href="#i-image"/></svg>{{$.L.T "album.add_files"}}</a>{{end}}
+      {{if $d.Album.ID}}<a class="btn primary" href="/a/{{$d.Album.ID}}/edit?tab=add#add"><svg><use href="#i-image"/></svg>{{$.L.T "album.add_files"}}</a>{{end}}
       <a class="btn" href="/dashboard"><svg><use href="#i-upload"/></svg>{{$.L.T "album.upload_new"}}</a>
     </div>
     {{else}}

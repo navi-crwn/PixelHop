@@ -32,7 +32,7 @@
 .sw-classic { background: linear-gradient(135deg, #a3e635, #22d3ee, #8b5cf6); }
 .sw-mist { background: linear-gradient(135deg, #4f5bd5, #86c8f3); }
 .sw-sand { background: linear-gradient(135deg, #b4532a, #ea9fb0); }
-/* "Part of Hop Easy Link": the last line of the sidebar, left-aligned with the menu items. */
+/* "Part of HEL.ink": the last line of the sidebar, left-aligned with the menu items. */
 .shell-side .part-of { margin: 0; padding: 10px 12px 4px; }
 .shell-side-foot a:hover { color: var(--text); }
 .shell-body { margin-inline-start: var(--side); min-height: 100vh; display: flex; flex-direction: column; min-width: 0; }

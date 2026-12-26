@@ -45,7 +45,8 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	if pg < 1 {
 		pg = 1
 	}
-	per := libraryPer(q)
+	per, defPer := libraryPer(r)
+	w.Header().Add("Vary", "Sec-CH-UA-Mobile, User-Agent") // the default page size depends on the device
 	kind := q.Get("kind")
 	if kind != "image" && kind != "video" && kind != "pdf" {
 		kind = ""
@@ -88,7 +89,7 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	used, _ := a.db.UserStorage(r.Context(), u.ID)
 	d := dashData{Images: ims, Total: total, Page: pg, Pages: (total + per - 1) / per, Query: q.Get("q"), Sort: sort, Albums: albums,
-		Lib:  libraryState{Kind: kind, Query: q.Get("q"), Sort: sort, Dir: dir, Tag: q.Get("tag"), Album: album, View: a.libraryView(w, r), Per: per, Page: pg},
+		Lib:  libraryState{Kind: kind, Query: q.Get("q"), Sort: sort, Dir: dir, Tag: q.Get("tag"), Album: album, View: a.libraryView(w, r), Per: per, DefPer: defPer, Page: pg},
 		Used: used, Quota: u.QuotaBytes, Welcome: q.Has("welcome"), Kind: kind, Sum: a.db.UserSummary(r.Context(), u.ID), Tag: q.Get("tag"), Tags: a.db.UserTags(r.Context(), u.ID)}
 	if keys, _ := a.db.APIKeys(r.Context(), u.ID); keys != nil {
 		d.Keys = len(keys)

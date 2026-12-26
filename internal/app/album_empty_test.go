@@ -29,7 +29,7 @@ func TestEmptyAlbumIsNotA404(t *testing.T) {
 		return res.Code, res.Body.String()
 	}
 	code, body := get(true)
-	if code != 200 || !strings.Contains(body, "No files in this album yet") || !strings.Contains(body, `href="/a/EmptyA1/edit#add"`) {
+	if code != 200 || !strings.Contains(body, "No files in this album yet") || !strings.Contains(body, `href="/a/EmptyA1/edit?tab=add#add"`) {
 		t.Fatalf("owner: %d, empty state or Add files link missing", code)
 	}
 	if strings.Contains(body, "may have expired") {

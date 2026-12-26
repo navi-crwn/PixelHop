@@ -17,7 +17,7 @@
   <div class="card" id="profile">
     <h2>{{$.L.T "mytabs.profile"}}</h2>
     {{if $hub}}
-    {{/* Shown as text, not as inputs: nothing here can be typed into (PX2-04). */}}
+    {{/* Shown as text, not as inputs: nothing here can be typed into. */}}
     <p class="ro-note"><svg width="16" height="16" aria-hidden="true"><use href="#i-lock"/></svg><span>{{$.L.T "settings.hub_profile_note"}}</span></p>
     <div class="profile-photo">
       <span class="avatar xl">{{with avatar $u}}<img src="{{.}}" alt="{{$.L.T "settings.photo_alt"}}" referrerpolicy="no-referrer">{{else}}{{initial $u}}{{end}}</span>

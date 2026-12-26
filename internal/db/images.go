@@ -44,7 +44,11 @@ type Image struct {
 	HiddenReason   string
 	ContentWarning string // none | sensitive | adult
 	WarningReason  string
+	Tags           string // ",beach,sunset," (see SetImageTags); TagList splits it
 }
+
+// TagList is the file's tags in the order they were saved.
+func (im *Image) TagList() []string { return splitTags(im.Tags) }
 
 // Kind is "image", "video" or "pdf".
 func (im *Image) Kind() string {
@@ -70,7 +74,7 @@ func (im *Image) HasWarning() bool  { return im.IsAdult() || im.IsSensitive() }
 
 const imageCols = `id,user_id,album_id,owner_token,title,orig_name,mime,ext,size,width,height,sha256,color,
 backend,key_full,key_thumb,views,last_viewed,ip,hidden,created_at,expires_at,listed,
-alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason`
+alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason,tags`
 
 func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 	var im Image
@@ -78,7 +82,7 @@ func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 		&im.Size, &im.Width, &im.Height, &im.SHA256, &im.Color, &im.Backend, &im.KeyFull, &im.KeyThumb,
 		&im.Views, &im.LastViewed, &im.IP, &im.Hidden, &im.CreatedAt, &im.ExpiresAt, &im.Listed,
 		&im.Alt, &im.Stripped, &im.Private, &im.PassHash, &im.Position, &im.HiddenReason,
-		&im.ContentWarning, &im.WarningReason)
+		&im.ContentWarning, &im.WarningReason, &im.Tags)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -92,11 +96,11 @@ func (d *DB) InsertImage(ctx context.Context, im *Image) error {
 	if im.ContentWarning == "" {
 		im.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		im.ID, im.UserID, im.AlbumID, im.OwnerToken, im.Title, im.OrigName, im.Mime, im.Ext, im.Size, im.Width, im.Height,
 		im.SHA256, im.Color, im.Backend, im.KeyFull, im.KeyThumb, im.Views, im.LastViewed, im.IP, im.Hidden,
 		im.CreatedAt, im.ExpiresAt, im.Listed, im.Alt, im.Stripped, im.Private, im.PassHash, im.Position, im.HiddenReason,
-		im.ContentWarning, im.WarningReason)
+		im.ContentWarning, im.WarningReason, im.Tags)
 	return err
 }
 
@@ -401,6 +405,9 @@ type Album struct {
 	// AdminNote is what the uploader wrote "for the admin" with a ticket. The
 	// owner and the moderators see it; the shared page never shows it.
 	AdminNote string
+	// KeepEmpty is set on albums the owner made on purpose: they stay when their last file goes.
+	// Albums made along the way (an upload of several files, a ticket) are removed once empty.
+	KeepEmpty bool
 }
 
 func (a *Album) IsAdult() bool     { return a.ContentWarning == "adult" }
@@ -414,13 +421,16 @@ func (d *DB) InsertAlbum(ctx context.Context, a *Album) error {
 	}
 	_, err := d.ExecContext(ctx, `INSERT INTO albums (id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason) VALUES (?,?,?,?,?,?,?,?,?)`,
 		a.ID, a.UserID, a.Title, a.OwnerToken, a.CreatedAt, a.CoverID, a.Description, a.ContentWarning, a.WarningReason)
+	if err == nil && a.KeepEmpty {
+		_, err = d.ExecContext(ctx, `INSERT OR IGNORE INTO album_keep (album_id) VALUES (?)`, a.ID)
+	}
 	return err
 }
 
 func (d *DB) Album(ctx context.Context, id string) (*Album, error) {
 	var a Album
-	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,admin_note FROM albums WHERE id=?`, id).
-		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.AdminNote)
+	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,admin_note,EXISTS(SELECT 1 FROM album_keep WHERE album_id=albums.id) FROM albums WHERE id=?`, id).
+		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.AdminNote, &a.KeepEmpty)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -470,8 +480,12 @@ func (d *DB) DeleteAlbum(ctx context.Context, id string) error {
 	return err
 }
 
+// DeleteEmptyAlbums removes albums with no files left (files in the trash still count), except the ones
+// their owner made on purpose (KeepEmpty): those show "No files in this album yet" until the owner
+// deletes them.
 func (d *DB) DeleteEmptyAlbums(ctx context.Context) {
-	d.ExecContext(ctx, `DELETE FROM albums WHERE id NOT IN (SELECT album_id FROM images WHERE album_id IS NOT NULL)`)
+	d.ExecContext(ctx, `DELETE FROM albums WHERE id NOT IN (SELECT album_id FROM album_keep)
+		AND id NOT IN (SELECT album_id FROM images WHERE album_id IS NOT NULL)`)
 }
 
 // ---- media optimisation queue ----
@@ -522,6 +536,15 @@ func (d *DB) TrashImage(ctx context.Context, id string) error {
 func (d *DB) RestoreImage(ctx context.Context, id string) error {
 	_, err := d.ExecContext(ctx, `UPDATE images SET deleted_at=0, hidden=0, hidden_reason='' WHERE id=? AND deleted_at>0`, id)
 	return err
+}
+
+// RestoreTrash brings every file of one account back from the trash and says how many came back.
+func (d *DB) RestoreTrash(ctx context.Context, userID int64) (int64, error) {
+	res, err := d.ExecContext(ctx, `UPDATE images SET deleted_at=0, hidden=0, hidden_reason='' WHERE user_id=? AND deleted_at>0`, userID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // DeletedAt is when a file went to the trash (0 = not in the trash).

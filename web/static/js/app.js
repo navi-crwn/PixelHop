@@ -640,7 +640,7 @@
       var batch = { left: count, ids: [] };
       var mediaRows = media.map(function (f) { var r = row(f.name, ''); r.batch = batch; return r; });
       var albumReady = wantAlbum
-        ? api('POST', '/api/v1/albums', { title: ticket, admin_note: note, content_warning: $('#upload-warning').value, warning_reason: $('#upload-warning-reason').value }).then(function (al) {
+        ? api('POST', '/api/v1/albums', { auto: true, title: ticket, admin_note: note, content_warning: $('#upload-warning').value, warning_reason: $('#upload-warning-reason').value }).then(function (al) {
             $('#album-banner').classList.remove('hide');
             $('#album-link').value = al.url; $('#album-open').href = al.url;
             return al.id;
@@ -1098,6 +1098,21 @@
       if (cover) body.cover_id = cover;
       sv(body).then(function () { toast(T('Album saved')); removed = []; }, function (e) { toast(e.message, true); });
     });
+    // Tabs (Details, Files, Add): the server shows the one in ?tab=, so they work as plain links; here they
+    // switch without a reload, and an old link to #add opens the Add tab. Every field stays on the page,
+    // so Save keeps working from any tab.
+    var aeTabs = $$('#ae-tabs [data-aetab]');
+    var showTab = function (name) {
+      $$('[data-aepanel]').forEach(function (p) { p.hidden = p.dataset.aepanel !== name; });
+      aeTabs.forEach(function (t) { if (t.dataset.aetab === name) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); });
+    };
+    aeTabs.forEach(function (t) {
+      t.addEventListener('click', function (e) {
+        e.preventDefault(); showTab(t.dataset.aetab);
+        history.replaceState(null, '', '?tab=' + t.dataset.aetab + (t.dataset.aetab === 'add' ? '#add' : ''));
+      });
+    });
+    if (location.hash === '#add') showTab('add');
     var add = $('#ae-add'), picker = $('#ae-picker');
     if (add && picker) picker.addEventListener('picked', function () {
       var n = Object.keys(picker.picked).length;
@@ -1106,7 +1121,7 @@
     if (add) add.addEventListener('click', function () {
       var ids = Object.keys(picker.picked || {});
       if (!ids.length) return toast(T('Pick some images first'), true);
-      sv({ add: ids }).then(function () { location.reload(); }, function (e) { toast(e.message, true); });
+      sv({ add: ids }).then(function () { location.href = '?tab=files'; }, function (e) { toast(e.message, true); }); // see where they landed
     });
     $('#ae-delete').addEventListener('click', function () {
       var aeDel = $('#ae-delete');

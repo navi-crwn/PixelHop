@@ -74,12 +74,15 @@ func (a *App) apiCreateAlbum(w http.ResponseWriter, r *http.Request) {
 		Description    string   `json:"description"`
 		AdminNote      string   `json:"admin_note"`
 		IDs            []string `json:"ids"`
+		// Auto marks an album made along the way (the upload form's ticket or mixed upload): it goes
+		// away when its last file does. Albums made on purpose stay, empty, until their owner deletes them.
+		Auto bool `json:"auto"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
 		apiError(w, http.StatusBadRequest, `send JSON like {"title": "Trip", "ids": ["…"]}`)
 		return
 	}
-	al := &db.Album{ID: newID(""), Title: trim(strings.TrimSpace(body.Title), 120), UserID: sql.NullInt64{Int64: u.ID, Valid: true}}
+	al := &db.Album{ID: newID(""), Title: trim(strings.TrimSpace(body.Title), 120), UserID: sql.NullInt64{Int64: u.ID, Valid: true}, KeepEmpty: !body.Auto}
 	if body.ContentWarning == "" {
 		body.ContentWarning = "none"
 	}
@@ -227,5 +230,18 @@ func (a *App) editAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	in, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 200})
 	// The "add files" picker pages through the rest of the owner's files itself (/api/v1/images?not_album=).
-	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in})
+	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in, "Tab": albumEditTab(r.URL.Query().Get("tab"), len(in))})
+}
+
+// albumEditTab is the album editor tab to show: ?tab= when it is one of details, files and add, else
+// details, or add for an album with no files yet (there is nothing else to do with it).
+func albumEditTab(tab string, files int) string {
+	switch tab {
+	case "details", "files", "add":
+		return tab
+	}
+	if files == 0 {
+		return "add"
+	}
+	return "details"
 }
