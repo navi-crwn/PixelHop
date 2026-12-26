@@ -9,7 +9,7 @@ import (
 )
 
 // The Edit details dialog is taller than a laptop screen: its Save/Cancel row is pinned to the
-// bottom of the dialog, so Save is always in view without scrolling (PX2-03).
+// bottom of the dialog, so Save is always in view without scrolling.
 func TestEditDetailsSaveAlwaysVisible(t *testing.T) {
 	a, h := ssoApp(t)
 	u, key := member(t, a, "editor@example.com")

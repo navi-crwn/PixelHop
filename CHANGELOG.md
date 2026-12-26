@@ -27,7 +27,7 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 - **Edit details on an image page.** The Save and Cancel buttons now stay pinned to the bottom of the dialog while you scroll through it. Before, on a laptop screen Save sat below the edge of the dialog and nothing showed it was there.
 - **Album editor and Edit details, content warning reason.** The "Reason (optional)" field in the album editor now looks like the other fields and no longer runs past the form. In both places it stays greyed out until you pick a content warning, with a hint saying so.
 ### Changed
-- install.sh: choose "join an existing HOP hub" or "install the HOP hub with PixelHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. PixelHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database (INST-06, INST-08, INST-09). update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes PixelHop off the hub (INST-13).
+- install.sh: choose "join an existing HOP hub" or "install the HOP hub with PixelHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. PixelHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database. update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes PixelHop off the hub.
 
 ## [3.14.0] - 2026-11-16 - Send feedback from PixelHop
 
