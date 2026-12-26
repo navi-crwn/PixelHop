@@ -74,12 +74,15 @@ func (a *App) apiCreateAlbum(w http.ResponseWriter, r *http.Request) {
 		Description    string   `json:"description"`
 		AdminNote      string   `json:"admin_note"`
 		IDs            []string `json:"ids"`
+		// Auto marks an album made along the way (the upload form's ticket or mixed upload): it goes
+		// away when its last file does. Albums made on purpose stay, empty, until their owner deletes them.
+		Auto bool `json:"auto"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
 		apiError(w, http.StatusBadRequest, `send JSON like {"title": "Trip", "ids": ["…"]}`)
 		return
 	}
-	al := &db.Album{ID: newID(""), Title: trim(strings.TrimSpace(body.Title), 120), UserID: sql.NullInt64{Int64: u.ID, Valid: true}}
+	al := &db.Album{ID: newID(""), Title: trim(strings.TrimSpace(body.Title), 120), UserID: sql.NullInt64{Int64: u.ID, Valid: true}, KeepEmpty: !body.Auto}
 	if body.ContentWarning == "" {
 		body.ContentWarning = "none"
 	}

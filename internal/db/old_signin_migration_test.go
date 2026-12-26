@@ -39,8 +39,8 @@ func TestMigrationEmptiesOldSignInOfLinkedAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	run := func() {
-		if _, err := d.Exec(`DELETE FROM schema_version WHERE v=?`, len(migrations)); err != nil {
+	run := func() { // migration 21 and the ones after it run again
+		if _, err := d.Exec(`DELETE FROM schema_version WHERE v>=?`, 21); err != nil {
 			t.Fatal(err)
 		}
 		if err := d.migrate(); err != nil {

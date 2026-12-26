@@ -401,6 +401,9 @@ type Album struct {
 	// AdminNote is what the uploader wrote "for the admin" with a ticket. The
 	// owner and the moderators see it; the shared page never shows it.
 	AdminNote string
+	// KeepEmpty is set on albums the owner made on purpose: they stay when their last file goes.
+	// Albums made along the way (an upload of several files, a ticket) are removed once empty.
+	KeepEmpty bool
 }
 
 func (a *Album) IsAdult() bool     { return a.ContentWarning == "adult" }
@@ -414,13 +417,16 @@ func (d *DB) InsertAlbum(ctx context.Context, a *Album) error {
 	}
 	_, err := d.ExecContext(ctx, `INSERT INTO albums (id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason) VALUES (?,?,?,?,?,?,?,?,?)`,
 		a.ID, a.UserID, a.Title, a.OwnerToken, a.CreatedAt, a.CoverID, a.Description, a.ContentWarning, a.WarningReason)
+	if err == nil && a.KeepEmpty {
+		_, err = d.ExecContext(ctx, `INSERT OR IGNORE INTO album_keep (album_id) VALUES (?)`, a.ID)
+	}
 	return err
 }
 
 func (d *DB) Album(ctx context.Context, id string) (*Album, error) {
 	var a Album
-	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,admin_note FROM albums WHERE id=?`, id).
-		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.AdminNote)
+	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,admin_note,EXISTS(SELECT 1 FROM album_keep WHERE album_id=albums.id) FROM albums WHERE id=?`, id).
+		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.AdminNote, &a.KeepEmpty)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -470,8 +476,12 @@ func (d *DB) DeleteAlbum(ctx context.Context, id string) error {
 	return err
 }
 
+// DeleteEmptyAlbums removes albums with no files left (files in the trash still count), except the ones
+// their owner made on purpose (KeepEmpty): those show "No files in this album yet" until the owner
+// deletes them.
 func (d *DB) DeleteEmptyAlbums(ctx context.Context) {
-	d.ExecContext(ctx, `DELETE FROM albums WHERE id NOT IN (SELECT album_id FROM images WHERE album_id IS NOT NULL)`)
+	d.ExecContext(ctx, `DELETE FROM albums WHERE id NOT IN (SELECT album_id FROM album_keep)
+		AND id NOT IN (SELECT album_id FROM images WHERE album_id IS NOT NULL)`)
 }
 
 // ---- media optimisation queue ----
