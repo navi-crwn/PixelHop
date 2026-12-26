@@ -160,7 +160,7 @@
     </div>
     <div class="field"><label for="e-warning-reason">{{.L.T "Reason (optional)"}}</label><input type="text" id="e-warning-reason" value="{{$im.WarningReason}}" maxlength="255"></div>
     {{if $im.UserID.Valid}}<label class="check"><input type="checkbox" id="e-listed" {{if $im.Listed}}checked{{end}}> {{$.L.T "view.show_profile"}} <span class="small muted">{{$.L.T "view.show_profile_hint"}}</span></label>{{end}}
-    <div class="btn-row" style="justify-content:flex-end;margin-top:16px">
+    <div class="btn-row dialog-actions">
       <button class="btn ghost" value="cancel" formnovalidate>{{$.L.T "common.cancel"}}</button>
       <button class="btn primary" value="save">{{$.L.T "common.save"}}</button>
     </div>
