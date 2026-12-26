@@ -514,6 +514,8 @@ a.owner[href]:hover { text-decoration: none; border-color: var(--accent); }
 dialog { border: 1px solid var(--line-2); border-radius: 18px; background: var(--panel); color: var(--text); padding: 22px; width: min(440px, calc(100vw - 32px)); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); }
 dialog h2 { font-size: 1.15rem; }
+/* A long dialog scrolls; its Save/Cancel row stays pinned to the bottom edge so it is always in view. */
+dialog .dialog-actions { position: sticky; bottom: -22px; z-index: 2; justify-content: flex-end; margin: 16px -22px -22px; padding: 12px 22px; background: var(--panel); border-top: 1px solid var(--line); }
 .radios { display: grid; gap: 6px; margin: 12px 0; }
 .radios label { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-weight: 500; cursor: pointer; }
 .radios label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
