@@ -272,3 +272,22 @@ func TestHelinkSignOutReturnsToApp(t *testing.T) {
 		t.Fatal("session still valid after sign-out")
 	}
 }
+
+// On a fresh install the first person to sign in through the hub gets the role the hub gives them: a ticket that
+// carries roles (here none) must not be overruled by "the first account is admin".
+func TestFirstHubSignInKeepsTheHubRole(t *testing.T) {
+	a, h := ssoApp(t)
+	if a.db.CountUsers(t.Context()) != 0 {
+		t.Skip("the test app starts with accounts")
+	}
+	c, state := start(t, h)
+	tk := ticketFor(state)
+	tk.Roles = []string{}
+	if rec := callback(h, c, signTicket(tk, testSecret)); !hasSession(rec) {
+		t.Fatalf("callback: %d", rec.Code)
+	}
+	u, err := a.db.UserByHelink(t.Context(), "42")
+	if err != nil || u.Role == "admin" {
+		t.Fatalf("role = %q, err = %v: the hub said no roles", u.Role, err)
+	}
+}
