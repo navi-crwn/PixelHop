@@ -1138,6 +1138,7 @@
   "{name} is larger than {mb} MB. Sign in to upload videos and PDFs up to {max} MB.": "{name} больше {mb} МБ. Войдите, чтобы загружать видео и PDF до {max} МБ.",
   "{name} isn't a video we can read.": "{name} — это не видео, которое мы можем прочитать.",
   "unsupported image type: use JPG, PNG, GIF, WebP or BMP": "неподдерживаемый тип изображения: используйте JPG, PNG, GIF, WebP или BMP",
+  "{name} is empty (0 bytes).": "{name} пустой (0 байт).",
   "This file looks damaged.": "Похоже, этот файл повреждён.",
   "image has no pixels": "в изображении нет пикселей",
   "This image is too large ({w}×{h}); the limit is {mp} megapixels.": "Это изображение слишком большое ({w}×{h}); предел — {mp} мегапикселей.",

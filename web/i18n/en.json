@@ -1138,6 +1138,7 @@
   "{name} is larger than {mb} MB. Sign in to upload videos and PDFs up to {max} MB.": "{name} is larger than {mb} MB. Sign in to upload videos and PDFs up to {max} MB.",
   "{name} isn't a video we can read.": "{name} isn't a video we can read.",
   "unsupported image type: use JPG, PNG, GIF, WebP or BMP": "unsupported image type: use JPG, PNG, GIF, WebP or BMP",
+  "{name} is empty (0 bytes).": "{name} is empty (0 bytes).",
   "This file looks damaged.": "This file looks damaged.",
   "image has no pixels": "image has no pixels",
   "This image is too large ({w}×{h}); the limit is {mp} megapixels.": "This image is too large ({w}×{h}); the limit is {mp} megapixels.",

@@ -1138,6 +1138,7 @@
   "{name} is larger than {mb} MB. Sign in to upload videos and PDFs up to {max} MB.": "{name} ist größer als {mb} MB. Melde dich an, um Videos und PDFs bis {max} MB hochzuladen.",
   "{name} isn't a video we can read.": "{name} ist kein Video, das wir lesen können.",
   "unsupported image type: use JPG, PNG, GIF, WebP or BMP": "Nicht unterstütztes Bildformat: nutze JPG, PNG, GIF, WebP oder BMP",
+  "{name} is empty (0 bytes).": "{name} ist leer (0 Byte).",
   "This file looks damaged.": "Diese Datei scheint beschädigt zu sein.",
   "image has no pixels": "Das Bild hat keine Pixel",
   "This image is too large ({w}×{h}); the limit is {mp} megapixels.": "Dieses Bild ist zu groß ({w}×{h}); das Limit liegt bei {mp} Megapixeln.",

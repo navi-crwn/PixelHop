@@ -1138,6 +1138,7 @@
   "{name} is larger than {mb} MB. Sign in to upload videos and PDFs up to {max} MB.": "{name} é maior que {mb} MB. Entre para enviar vídeos e PDFs de até {max} MB.",
   "{name} isn't a video we can read.": "{name} não é um vídeo que possamos ler.",
   "unsupported image type: use JPG, PNG, GIF, WebP or BMP": "tipo de imagem não suportado: use JPG, PNG, GIF, WebP ou BMP",
+  "{name} is empty (0 bytes).": "{name} está vazio (0 bytes).",
   "This file looks damaged.": "Este arquivo parece estar danificado.",
   "image has no pixels": "a imagem não tem pixels",
   "This image is too large ({w}×{h}); the limit is {mp} megapixels.": "Esta imagem é grande demais ({w}×{h}); o limite é {mp} megapixels.",

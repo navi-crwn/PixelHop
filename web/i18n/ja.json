@@ -1138,6 +1138,7 @@
   "{name} is larger than {mb} MB. Sign in to upload videos and PDFs up to {max} MB.": "{name} は {mb} MB を超えています。ログインすると {max} MB までの動画と PDF を投稿できます。",
   "{name} isn't a video we can read.": "{name} は読み込める動画ではありません。",
   "unsupported image type: use JPG, PNG, GIF, WebP or BMP": "対応していない画像形式です。JPG、PNG、GIF、WebP、BMP を使ってください",
+  "{name} is empty (0 bytes).": "{name} は空です（0 バイト）。",
   "This file looks damaged.": "このファイルは壊れているようです。",
   "image has no pixels": "画像にピクセルがありません",
   "This image is too large ({w}×{h}); the limit is {mp} megapixels.": "この画像は大きすぎます（{w}×{h}）。上限は {mp} メガピクセルです。",

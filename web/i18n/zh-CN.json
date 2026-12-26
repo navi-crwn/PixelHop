@@ -1138,6 +1138,7 @@
   "{name} is larger than {mb} MB. Sign in to upload videos and PDFs up to {max} MB.": "{name} 超过了 {mb} MB。登录后可上传最大 {max} MB 的视频和 PDF。",
   "{name} isn't a video we can read.": "{name} 不是我们能读取的视频。",
   "unsupported image type: use JPG, PNG, GIF, WebP or BMP": "不支持的图片类型：请使用 JPG、PNG、GIF、WebP 或 BMP",
+  "{name} is empty (0 bytes).": "{name} 是空文件（0 字节）。",
   "This file looks damaged.": "此文件似乎已损坏。",
   "image has no pixels": "图片没有像素",
   "This image is too large ({w}×{h}); the limit is {mp} megapixels.": "这张图片太大（{w}×{h}）；上限为 {mp} 百万像素。",
