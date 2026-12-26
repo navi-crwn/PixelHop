@@ -1187,5 +1187,11 @@
   "lib.open": "在新标签页打开",
   "lib.copy_link": "复制链接（Alt：直链）",
   "lib.download": "下载",
-  "lib.link_only": "知道链接的任何人"
+  "lib.link_only": "知道链接的任何人",
+  "album.empty_owner_title": "这个相册还没有文件",
+  "album.empty_owner_text": "添加你已上传的文件，或上传新文件。只有你能看到这条提示。",
+  "album.add_files": "添加文件",
+  "album.upload_new": "上传新文件",
+  "album.empty_title": "这个相册还没有文件",
+  "album.empty_text": "所有者还没有添加你可以查看的内容。请稍后再来看看。"
 }

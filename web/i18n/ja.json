@@ -1187,5 +1187,11 @@
   "lib.open": "新しいタブで開く",
   "lib.copy_link": "リンクをコピー（Alt: 直リンク）",
   "lib.download": "ダウンロード",
-  "lib.link_only": "リンクを知っている人"
+  "lib.link_only": "リンクを知っている人",
+  "album.empty_owner_title": "このアルバムにはまだファイルがありません",
+  "album.empty_owner_text": "アップロード済みのファイルを追加するか、新しくアップロードしてください。このメッセージはあなたにだけ表示されます。",
+  "album.add_files": "ファイルを追加",
+  "album.upload_new": "新しいファイルをアップロード",
+  "album.empty_title": "このアルバムにはまだファイルがありません",
+  "album.empty_text": "所有者はまだ表示できるファイルを追加していません。後でもう一度確認してください。"
 }

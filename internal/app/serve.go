@@ -409,11 +409,10 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 			live = append(live, im)
 		}
 	}
-	if len(live) == 0 {
-		if a.toApp(w, r) {
-			return
-		}
-		a.notFound(w, r)
+	// An album with nothing to show is still an album: its owner gets an empty
+	// state with "Add files", everyone else a plain "no files yet" page (not
+	// the 404 that talked about an expired image).
+	if len(live) == 0 && a.toApp(w, r) {
 		return
 	}
 	if a.toLinkHost(w, r) {
@@ -425,17 +424,23 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 		title = strconv.Itoa(len(live)) + " images"
 	}
 	by := a.ownerOf(r.Context(), al.UserID)
-	cover := live[0]
-	for _, im := range live {
-		if im.ID == al.CoverID {
-			cover = im
-		}
-	}
 	mine := u != nil && (al.UserID.Int64 == u.ID || u.IsAdmin())
 	gatePassed := !al.HasWarning() || a.hasAlbumGatePassed(r, al.ID) || mine
-	og := a.previewURL(cover)
-	desc := albumDesc(len(live), by, a.cfg.SiteName)
-	if al.HasWarning() || cover.HasWarning() {
+	og, desc := "", albumDesc(len(live), by, a.cfg.SiteName)
+	if len(live) > 0 {
+		cover := live[0]
+		for _, im := range live {
+			if im.ID == al.CoverID {
+				cover = im
+			}
+		}
+		og = a.previewURL(cover)
+		if cover.HasWarning() {
+			og = ""
+			desc = "Content warning · shared on " + a.cfg.SiteName
+		}
+	}
+	if al.HasWarning() {
 		og = ""
 		desc = "Content warning · shared on " + a.cfg.SiteName
 	}

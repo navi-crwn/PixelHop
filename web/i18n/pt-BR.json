@@ -1187,5 +1187,11 @@
   "lib.open": "Abrir em nova aba",
   "lib.copy_link": "Copiar link (Alt: link direto)",
   "lib.download": "Baixar",
-  "lib.link_only": "Quem tiver o link"
+  "lib.link_only": "Quem tiver o link",
+  "album.empty_owner_title": "Este álbum ainda não tem arquivos",
+  "album.empty_owner_text": "Adicione arquivos que você já enviou ou envie novos. Só você vê esta mensagem.",
+  "album.add_files": "Adicionar arquivos",
+  "album.upload_new": "Enviar arquivos novos",
+  "album.empty_title": "Este álbum ainda não tem arquivos",
+  "album.empty_text": "O dono ainda não adicionou nada que você possa ver. Volte mais tarde."
 }
