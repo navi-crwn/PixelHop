@@ -3,9 +3,11 @@ package imaging
 import (
 	"bytes"
 	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"testing"
 )
 
@@ -157,5 +159,48 @@ func TestMetadataFound(t *testing.T) {
 	}
 	if Container([]byte("\x00\x00\x00\x18ftypheic\x00\x00")) != "heic" || Container([]byte("\x00\x00\x00\x18ftypavif\x00\x00")) != "avif" {
 		t.Fatal("container sniffing")
+	}
+}
+
+// A JPEG with one junk byte before its EXIF segment still decodes, but the segment walk can't parse it. The stored
+// file must not keep the EXIF (GPS) anyway: Process re-encodes the pixels instead of storing the original.
+func TestProcessFailsClosedOnUnparsableJPEG(t *testing.T) {
+	plain := sampleJPEG(t, 40, 20)
+	junk := append(append(append([]byte{0xFF, 0xD8}, exifSegment(1)...), 0x00), plain[2:]...)
+	if _, ok := stripJPEGOK(junk); ok {
+		t.Fatal("the walk should refuse the junk byte")
+	}
+	p, err := Process(junk, 10_000_000)
+	if err != nil {
+		t.Skipf("decoder refused the file, nothing is stored: %v", err)
+	}
+	if bytes.Contains(p.Data, []byte("GPS-SECRET")) || bytes.Contains(p.Data, []byte("Exif")) {
+		t.Fatal("EXIF survived in the stored file")
+	}
+}
+
+// A PNG with trailing bytes after IEND keeps its text chunks when stored as-is: it must be re-encoded.
+func TestProcessFailsClosedOnPNGWithTrailingBytes(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
+	iend := b[len(b)-12:]
+	text := []byte("tEXt" + "GPS\x00S 6 10 30")
+	chunk := make([]byte, 4)
+	binary.BigEndian.PutUint32(chunk, uint32(len(text)-4))
+	crc := make([]byte, 4)
+	binary.BigEndian.PutUint32(crc, crc32.ChecksumIEEE(text))
+	chunk = append(append(chunk, text...), crc...)
+	in := append(append(append([]byte{}, b[:len(b)-12]...), chunk...), iend...)
+	in = append(in, 0x00) // one trailing byte
+	p, err := Process(in, 10_000_000)
+	if err != nil {
+		t.Skipf("decoder refused the file, nothing is stored: %v", err)
+	}
+	if bytes.Contains(p.Data, []byte("S 6 10 30")) {
+		t.Fatal("text chunk survived in the stored file")
 	}
 }
