@@ -89,11 +89,11 @@
 
       <div class="card">
         <div class="tabs" role="tablist">
-          <button role="tab" aria-selected="true" data-tab="direct">{{$.L.T "album.direct"}}</button>
-          {{if $im.IsImage}}<button role="tab" aria-selected="false" data-tab="md">Markdown</button>
-          <button role="tab" aria-selected="false" data-tab="html">HTML</button>
-          <button role="tab" aria-selected="false" data-tab="bb">BBCode</button>{{end}}
-          <button role="tab" aria-selected="false" data-tab="thumb">{{$.L.T "view.thumb"}}</button>
+          <button role="tab" aria-selected="true" data-tab="direct">{{$.L.T "view.tab_direct"}}</button>
+          {{if $im.IsImage}}<button role="tab" aria-selected="false" data-tab="md">{{$.L.T "view.tab_md"}}</button>
+          <button role="tab" aria-selected="false" data-tab="html">{{$.L.T "view.tab_html"}}</button>
+          <button role="tab" aria-selected="false" data-tab="bb">{{$.L.T "view.tab_bb"}}</button>{{end}}
+          <button role="tab" aria-selected="false" data-tab="thumb">{{$.L.T "view.tab_thumb"}}</button>
         </div>
         <div class="copy" data-panel="direct"><input type="text" readonly value="{{$d.Links.Direct}}" aria-label="{{$.L.T "view.direct_link"}}"><button class="btn sm" type="button" data-copy-prev aria-label="{{$.L.T "upload.copy"}}"><svg><use href="#i-copy"/></svg></button></div>
         <div class="copy hide" data-panel="md"><input type="text" readonly value="{{$d.Links.Markdown}}" aria-label="Markdown"><button class="btn sm" type="button" data-copy-prev aria-label="{{$.L.T "upload.copy"}}"><svg><use href="#i-copy"/></svg></button></div>
@@ -107,7 +107,7 @@
           {{if $im.IsImage}}<dt>{{$.L.T "view.color"}}</dt><dd><span class="swatch" style="background:{{$im.Color}}"></span><span class="mono">{{$im.Color}}</span></dd>{{end}}
           <dt>{{$.L.T "view.views"}}</dt><dd>{{$im.Views}}</dd>
           {{if $d.Removed}}<dt>{{$.L.T "view.removed"}}</dt><dd class="removed">{{range $i, $w := $d.Removed}}{{if $i}}, {{end}}{{$w}}{{end}}</dd>
-          {{else if and (ne $im.Backend "remote") (ne $im.Kind "pdf") (ne $im.Mime "image/gif")}}<dt>{{$.L.T "view.metadata"}}</dt><dd><span class="pill ok"><svg width="12" height="12"><use href="#i-gps"/></svg>{{$.L.T "view.clean"}}</span></dd>{{end}}
+          {{else if and (ne $im.Backend "remote") (ne $im.Kind "pdf") (ne $im.Mime "image/gif")}}<dt>{{$.L.T "view.photo_info"}}</dt><dd><span class="pill ok"><svg width="12" height="12"><use href="#i-gps"/></svg>{{$.L.T "view.info_removed"}}</span></dd>{{end}}
           {{with $im.Alt}}<dt>{{$.L.T "view.alt"}}</dt><dd class="small" style="text-align:right">{{.}}</dd>{{end}}
         </dl>
         <div class="qr-row">

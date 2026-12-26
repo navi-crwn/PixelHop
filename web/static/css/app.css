@@ -496,7 +496,7 @@ a.owner[href]:hover { text-decoration: none; border-color: var(--accent); }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .88rem; margin: 12px 0 0; }
 .facts dt { color: var(--muted); } .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line-2); }
-.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 11px; background: var(--bg-2); border: 1px solid var(--line); margin-bottom: 10px; overflow-x: auto; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 11px; background: var(--bg-2); border: 1px solid var(--line); margin-bottom: 10px; }
 .tabs button { flex: 1; border: 0; background: none; color: var(--muted); font: 600 .8rem var(--sans); padding: 6px 8px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
 .tabs button[aria-selected="true"] { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 0 var(--line-2); }
 .copy { display: flex; gap: 6px; }

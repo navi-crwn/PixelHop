@@ -1210,5 +1210,12 @@
   "dash.move_go": "Mover aquí",
   "dash.move_pick": "Elige primero un álbum.",
   "dash.moved": "{n} archivos movidos al álbum",
-  "dash.studio_one": "Marca exactamente una imagen para abrirla en el estudio."
+  "dash.studio_one": "Marca exactamente una imagen para abrirla en el estudio.",
+  "view.tab_direct": "Enlace al archivo",
+  "view.tab_md": "Para Markdown",
+  "view.tab_html": "Para sitios web",
+  "view.tab_bb": "Para foros",
+  "view.tab_thumb": "Vista previa pequeña",
+  "view.photo_info": "Datos ocultos de la foto",
+  "view.info_removed": "Ubicación y datos de cámara eliminados"
 }

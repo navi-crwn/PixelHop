@@ -25,3 +25,19 @@ func TestEditDetailsSaveAlwaysVisible(t *testing.T) {
 		t.Fatal("dialog-actions is not sticky")
 	}
 }
+
+// The share tabs and the photo-info line on an image page use plain words, not format names and "Metadata: clean".
+func TestViewPagePlainWords(t *testing.T) {
+	a, h := ssoApp(t)
+	_, key := member(t, a, "words@example.com")
+	id := upload(t, h, key, 1)[0]
+	body := fetch(h, "/"+id).Body.String()
+	for _, want := range []string{`data-tab="direct">Link to file<`, `data-tab="md">For Markdown<`, `data-tab="html">For websites<`, `data-tab="bb">For forums<`, `data-tab="thumb">Small preview<`, "Location and camera info removed"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("image page lacks %q", want)
+		}
+	}
+	if strings.Contains(body, ">clean<") {
+		t.Error(`the page still says "Metadata: clean"`)
+	}
+}

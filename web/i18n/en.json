@@ -1210,5 +1210,12 @@
   "dash.move_go": "Move here",
   "dash.move_pick": "Pick an album first.",
   "dash.moved": "{n} files moved to the album",
-  "dash.studio_one": "Tick exactly one picture to open it in the studio."
+  "dash.studio_one": "Tick exactly one picture to open it in the studio.",
+  "view.tab_direct": "Link to file",
+  "view.tab_md": "For Markdown",
+  "view.tab_html": "For websites",
+  "view.tab_bb": "For forums",
+  "view.tab_thumb": "Small preview",
+  "view.photo_info": "Hidden photo info",
+  "view.info_removed": "Location and camera info removed"
 }
