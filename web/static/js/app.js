@@ -980,6 +980,19 @@
     show();
   })();
 
+  // A content warning's reason only means something once a warning is picked: the field stays visibly
+  // disabled while the warning (a select by id, or radios by name) is "none".
+  $$('[data-reason-for]').forEach(function (inp) {
+    var key = inp.dataset.reasonFor, sel = document.getElementById(key);
+    var radios = sel ? [] : $$('input[type=radio][name="' + key + '"]');
+    var sync = function () {
+      var v = sel ? sel.value : (radios.filter(function (r) { return r.checked; })[0] || {}).value;
+      inp.disabled = !v || v === 'none';
+    };
+    (sel ? [sel] : radios).forEach(function (el) { el.addEventListener('change', sync); });
+    sync();
+  });
+
   // ---------- album editor ----------
   var ae = $('#album-edit');
   if (ae) {

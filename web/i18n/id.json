@@ -1197,5 +1197,6 @@
   "settings.not_set": "Belum diisi",
   "settings.public_profile": "Profil publik",
   "settings.ro_on": "Aktif: nama dan fotomu tampil di file yang kamu bagikan",
-  "settings.ro_off": "Nonaktif"
+  "settings.ro_off": "Nonaktif",
+  "albumedit.reason_ph": "Pilih peringatan dulu, misalnya \"foto medis\""
 }

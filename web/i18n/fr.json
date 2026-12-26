@@ -1197,5 +1197,6 @@
   "settings.not_set": "Non renseigné",
   "settings.public_profile": "Profil public",
   "settings.ro_on": "Activé : votre nom et votre photo apparaissent sur ce que vous partagez",
-  "settings.ro_off": "Désactivé"
+  "settings.ro_off": "Désactivé",
+  "albumedit.reason_ph": "Choisissez d'abord un avertissement, p. ex. « photos médicales »"
 }
