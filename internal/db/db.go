@@ -285,6 +285,11 @@ CREATE INDEX guest_uploads_ip ON guest_uploads (ip_hash, at);`,
 	// 21: an account linked to HOP ID signs in only there: its old local password and Google link are
 	// emptied. Nothing else about the row changes (pictures, albums, keys, valid sessions stay).
 	`UPDATE users SET pass_hash='', google_id=NULL WHERE helink_id IS NOT NULL AND (pass_hash<>'' OR google_id IS NOT NULL);`,
+	// 22: an album its owner made on purpose (from a selection, or with the API) stays when it has no files
+	// left; only albums made for them along the way (several files in one upload, a ticket) go away when
+	// empty. Albums that already exist keep the old rule (no row), so an upgrade removes nothing it would not
+	// have. A table of its own (not a column) so the migration can run again, like the others.
+	`CREATE TABLE IF NOT EXISTS album_keep (album_id TEXT PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE);`,
 }
 
 func (d *DB) migrate() error {

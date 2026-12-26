@@ -792,6 +792,10 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "auto": {
+                    "type": "boolean",
+                    "description": "true: remove the album when its last file is deleted. Default false: the album stays, empty, until you delete it."
                   }
                 }
               }

@@ -640,7 +640,7 @@
       var batch = { left: count, ids: [] };
       var mediaRows = media.map(function (f) { var r = row(f.name, ''); r.batch = batch; return r; });
       var albumReady = wantAlbum
-        ? api('POST', '/api/v1/albums', { title: ticket, admin_note: note, content_warning: $('#upload-warning').value, warning_reason: $('#upload-warning-reason').value }).then(function (al) {
+        ? api('POST', '/api/v1/albums', { auto: true, title: ticket, admin_note: note, content_warning: $('#upload-warning').value, warning_reason: $('#upload-warning-reason').value }).then(function (al) {
             $('#album-banner').classList.remove('hide');
             $('#album-link').value = al.url; $('#album-open').href = al.url;
             return al.id;
