@@ -55,7 +55,7 @@ func (a *App) hubApps() ([]hubApp, bool) {
 	now := time.Now()
 	if now.After(c.freshUntil) && now.After(c.retryAfter) && !c.busy {
 		c.busy = true
-		go a.refreshHubApps()
+		go a.refreshHubApps(a.hubRegTrip())
 	}
 	return c.apps, c.loaded
 }
@@ -68,8 +68,23 @@ func (a *App) setHubApps(apps []hubApp) {
 	c.apps, c.loaded, c.freshUntil = apps, true, time.Now().Add(famRegTTL)
 }
 
-func (a *App) refreshHubApps() {
-	apps, err := a.fetchHubApps(context.Background())
+// regTrip is what the background refresh needs, copied on the caller's goroutine so the refresh never
+// reads App fields that a test (or a reload) may change while it runs.
+type regTrip struct {
+	client       *http.Client
+	base, secret string
+}
+
+func (a *App) hubRegTrip() regTrip {
+	client := a.annClient
+	if client == nil {
+		client = &http.Client{Timeout: famRegTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	return regTrip{client: client, base: strings.TrimRight(a.cfg.HelinkURL, "/"), secret: a.cfg.HelinkSecret}
+}
+
+func (a *App) refreshHubApps(t regTrip) {
+	apps, err := fetchHubApps(context.Background(), t)
 	if err == nil {
 		a.setHubApps(apps)
 	}
@@ -83,22 +98,22 @@ func (a *App) refreshHubApps() {
 }
 
 func (a *App) fetchHubApps(ctx context.Context) ([]hubApp, error) {
+	return fetchHubApps(ctx, a.hubRegTrip())
+}
+
+func fetchHubApps(ctx context.Context, t regTrip) ([]hubApp, error) {
 	ctx, cancel := context.WithTimeout(ctx, famRegTimeout)
 	defer cancel()
 	const path = "/api/hop/apps"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(a.cfg.HelinkURL, "/")+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.base+path, nil)
 	if err != nil {
 		return nil, err
 	}
-	for k, v := range hop.Headers("pixelhop", a.cfg.HelinkSecret, "system", http.MethodGet, path, nil) {
+	for k, v := range hop.Headers("pixelhop", t.secret, "system", http.MethodGet, path, nil) {
 		req.Header[k] = v
 	}
 	req.Header.Set("Accept", "application/json")
-	client := a.annClient
-	if client == nil {
-		client = &http.Client{Timeout: famRegTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	}
-	resp, err := client.Do(req)
+	resp, err := t.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
