@@ -105,6 +105,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /status", a.status)
 	mux.HandleFunc("GET /a/{id}", a.album)
 	mux.HandleFunc("GET /a/{id}/embed", a.albumEmbed)
+	mux.HandleFunc("GET /a/{id}/download.zip", a.albumZip)
 	mux.HandleFunc("GET /u/{username}", a.profile)
 	mux.HandleFunc("GET /sitemap.xml", a.sitemap)
 	mux.HandleFunc("GET /avatar/{id}", a.serveAvatar)
