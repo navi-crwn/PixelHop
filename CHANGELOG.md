@@ -4,7 +4,12 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-12-27 - Album downloads, tags on every file and a tabbed album editor
+
+Albums can be downloaded as one ZIP file, My files shows tags on every file and has new actions for ticked files, and the album editor is split into three tabs.
+
 ### Added
+
 - **Album editor, "Add from my images".** The picker now has a search box and pages of 24, shows each file name, and lists all your files that are not in this album yet. Ticked files stay ticked while you search or turn pages, and the Add button says how many you picked. Before, it showed one unsearchable block of files.
 - **Studio, "Open from My files".** When you are signed in, a new button next to "Open image" lets you search and pick a picture you already uploaded, instead of only files from your device.
 - **My files, selection actions.** With files ticked, Actions now has "Move to album…" (pick one of your albums, with a search box when you have many) and "Edit in studio" (for one picture). The Details view also gets the "Edit in studio" button the tiles already had.
@@ -14,6 +19,7 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 - **Albums, "Download all (ZIP)".** An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file. Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file.
 
 ### Changed
+
 - **Settings, Public profile (HOP ID accounts).** Your name, username, bio, website and profile setting are now shown as plain text with a lock note saying they are kept in your HOP ID, and the "Edit at HOP ID" button opens it in a new tab. Before, they looked like normal fields that silently refused typing.
 - **Dashboard.** Once you have files, "My files" now comes right after a slim upload row (drop, paste, Choose files and From a link all still work), and the numbers, getting-started card and shortcuts move below it. Before, your files started about a screen down. A new account still sees the full welcome layout.
 - **My files, Tiles, Large and Small icons.** Every tile now shows the file name; size, views and date appear when you point at it. On phones the All / Images / Videos / PDFs tabs wrap onto a second line instead of being cut off, and a long row of tags fades at the edge so you can tell it scrolls.
@@ -22,14 +28,14 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 - **My files on a phone.** A phone now shows 24 files per page instead of 48, so the page loads faster on mobile data and the pager is closer. Pick another size in the "per page" menu and it is kept as before. Computers and tablets still show 48.
 - **"Part of HEL.ink".** The last line of the dashboard sidebar and the page footer now say "Part of HEL.ink" (before: "Part of Hop Easy Link") and still lead to the HOP ID site this PixelHop is connected to. A PixelHop without one shows no such line.
 - **Album editor.** The editor now has three tabs: Details (title, description, note, content warning), Files in this album (order and cover) and Add from my images. Before, everything was on one long page, more than four screens on a phone. The tabs are plain links, so they also work without JavaScript, and Save keeps everything you changed on any tab. After adding files you land on the Files tab, and an empty album opens on Add from my images.
+- **Installing on your own server.** The installer now asks whether PixelHop should join a HOP hub you already run or install a new HOP hub together with PixelHop, and you can pick other apps to add. Installing PixelHop on its own (--hub standalone) is no longer offered, and that option now says what to use instead. PixelHop registers itself at the hub with php artisan hop:app-add and joins family.list, so there are no tinker lines to type and no hub .env to edit by hand. When an install that used to run on its own joins a hub, the installer first says what changes for signing in and copies the database. Updating keeps a standalone install running and offers to join a hub, and uninstalling takes PixelHop off the hub.
 
 ### Fixed
+
 - **Empty albums.** Opening an album that has no files no longer shows the "image may have expired" error page. You, the owner, now see "No files in this album yet" with buttons to add files you already uploaded or upload new ones; visitors see a short "This album has no files yet" page. Why: an empty album is not a broken link, and the empty card on My albums led nowhere.
-- **HOP family links on your own server.** The HOP family menus (dashboard sidebar, app grid, footer, home page, About), the studio link "Make a QR code in LinkHop", the old /qr address and the "Part of" and Announcements links now point at the HOP ID site this PixelHop is connected to and at the apps that site really has, at their own addresses. Apps the HOP ID site does not list are not shown, and a PixelHop without a HOP ID site shows no family menus at all. Before, every copy of PixelHop linked to the public hel.ink apps, even on a private server. Why: a self-hosted family should lead to itself.
+- **HOP family links on your own server.** The HOP family menus (dashboard sidebar, app grid, footer, home page, About), the studio link "Make a QR code in LinkHop", the old /qr address and the "Part of" and Announcements links now point at the HOP ID site this PixelHop is connected to and at the apps that site lists, at their own addresses. Apps the HOP ID site does not list are not shown, and a PixelHop without a HOP ID site shows no family menus at all. Before, every copy of PixelHop linked to the public hel.ink apps, even on a private server. Why: a self-hosted family should lead to itself.
 - **Edit details on an image page.** The Save and Cancel buttons now stay pinned to the bottom of the dialog while you scroll through it. Before, on a laptop screen Save sat below the edge of the dialog and nothing showed it was there.
 - **Album editor and Edit details, content warning reason.** The "Reason (optional)" field in the album editor now looks like the other fields and no longer runs past the form. In both places it stays greyed out until you pick a content warning, with a hint saying so.
-### Changed
-- install.sh: choose "join an existing HOP hub" or "install the HOP hub with PixelHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. PixelHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database. update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes PixelHop off the hub.
 
 ## [3.14.0] - 2026-11-16 - Send feedback from PixelHop
 
