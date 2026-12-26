@@ -177,7 +177,7 @@ func TestNoFeedbackWithoutHubAddress(t *testing.T) {
 	}
 	body := fetch(h, "/dashboard", c).Body.String()
 	foot := body[strings.Index(body, `<nav class="shell-side-foot"`):]
-	if strings.Count(foot[:strings.Index(foot, "</nav>")], "<li>") != 6 {
-		t.Error("without a hub address the dashboard foot is not six items")
+	if strings.Count(foot[:strings.Index(foot, "</nav>")], "<li>") != 5 { // no Feedback, no hub announcements
+		t.Error("without a hub address the dashboard foot is not five items")
 	}
 }

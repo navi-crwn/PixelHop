@@ -29,12 +29,13 @@ func TestStudioQRToolRemoved(t *testing.T) {
 		t.Errorf("stand-alone /qr: %d -> %q, want 302 to /tools", rec.Code, rec.Header().Get("Location"))
 	}
 
-	_, sso := ssoApp(t) // connected to HEL.ink
-	if body := fetch(sso, "/tools").Body.String(); !strings.Contains(body, `href="https://link.hel.ink/qr"`) {
-		t.Error("a connected installation does not point at LinkHop's QR page")
+	a, sso := ssoApp(t) // connected to a hub that has a LinkHop
+	seedFamily(a)
+	if body := fetch(sso, "/tools").Body.String(); !strings.Contains(body, `href="https://linkhop.example.com/qr"`) {
+		t.Error("a connected installation does not point at its LinkHop's QR page")
 	}
 	rec = fetch(sso, "/qr")
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://link.hel.ink/qr" {
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://linkhop.example.com/qr" {
 		t.Errorf("connected /qr: %d -> %q, want 302 to the LinkHop QR page", rec.Code, rec.Header().Get("Location"))
 	}
 }

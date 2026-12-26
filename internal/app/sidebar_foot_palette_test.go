@@ -24,7 +24,7 @@ func TestSidebarFootAndPalettePicker(t *testing.T) {
 	for _, m := range hrefs {
 		got = append(got, html.UnescapeString(m[1]))
 	}
-	want := []string{"/help", "https://hel.example.com/feedback?app=pixelhop&from=dashboard&v=" + Version, "/legal#terms", "/legal#privacy", "/changelog", "https://github.com/navi-crwn/pixelhop", "https://hel.ink/announcements", "https://hel.ink"}
+	want := []string{"/help", "https://hel.example.com/feedback?app=pixelhop&from=dashboard&v=" + Version, "/legal#terms", "/legal#privacy", "/changelog", "https://github.com/navi-crwn/pixelhop", "https://hel.example.com/announcements", "https://hel.example.com"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("foot links %v, want %v", got, want)
 	}

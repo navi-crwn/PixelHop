@@ -102,11 +102,13 @@ func loadPages(a *App) (*pages, error) {
 		"initial":       func(u *db.User) string { return strings.ToUpper(string([]rune(displayName(u))[:1])) },
 		"hopFonts":      hopFonts,
 		"hopUI":         hopUI,
-		"hopFamily":     func() []hopApp { return hopFamily("pixelhop") },
+		"hopFamily":     func() []hopApp { return a.familyApps(false) },
 		"hostOf":        hostOf,
 		"hubMark":       hubMark,
 		"partOf":        partOf,
-		"hopPublicApps": func() []hopApp { return hopFamily("") },
+		"hopPublicApps": func() []hopApp { return a.familyApps(true) },
+		"linkhopURL":    a.linkhopURL,
+		"hubLinks":      a.hubLinks,
 		"backable":      func(path string) bool { return backPaths[path] },
 	}
 	p := &pages{t: map[string]*template.Template{}}

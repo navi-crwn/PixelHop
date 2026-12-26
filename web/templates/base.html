@@ -56,10 +56,10 @@
       <a href="/settings" {{if eq .Path "/settings"}}aria-current="page"{{end}}><svg><use href="#i-gear"/></svg>{{.L.T "nav.settings"}}</a>
       {{with .Control}}<a href="{{.}}"><svg><use href="#i-shield"/></svg>{{$.L.T "nav.control"}}</a>{{end}}
     </nav>
-    <p class="shell-label">{{.L.T "dash.family"}}</p>
-    <nav class="shell-nav shell-family" aria-label="{{.L.T "dash.family"}}">
-      {{range hopFamily}}<a href="{{if $.SSO}}{{$.Helink}}/{{if eq .Slug "hub"}}dashboard{{else}}apps/{{.Slug}}{{end}}{{else}}{{.URL}}{{end}}"><img src="{{(index .Icons "mark").URL}}" alt="" width="18" height="18" loading="lazy">{{if eq .Slug "hub"}}HOP ID{{else}}{{.Name}}{{end}}<svg class="out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M8 7h9v9"/></svg></a>{{end}}
-    </nav>
+    {{with hopFamily}}<p class="shell-label">{{$.L.T "dash.family"}}</p>
+    <nav class="shell-nav shell-family" aria-label="{{$.L.T "dash.family"}}">
+      {{range .}}<a href="{{if $.SSO}}{{$.Helink}}/{{if eq .Slug "hub"}}dashboard{{else}}apps/{{.Slug}}{{end}}{{else}}{{.URL}}{{end}}"><img src="{{(index .Icons "mark").URL}}" alt="" width="18" height="18" loading="lazy">{{if eq .Slug "hub"}}HOP ID{{else}}{{.Name}}{{end}}<svg class="out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M8 7h9v9"/></svg></a>{{end}}
+    </nav>{{end}}
     <div class="shell-pal" role="group" aria-label="{{.L.T "palette.label"}}">
       <p class="shell-label">{{.L.T "palette.label"}}</p>
       <div class="pal-row">
@@ -76,10 +76,10 @@
         <li><a href="/legal#privacy">{{.L.T "legal.privacy_title"}}</a></li>
         <li><a href="/changelog">{{.L.T "changelog.title"}}</a></li>
         <li><a href="https://github.com/navi-crwn/pixelhop" rel="noopener">GitHub</a></li>
-        <li><a href="https://hel.ink/announcements" rel="noopener">{{.L.T "announce.title"}}</a></li>
+        {{with .Helink}}<li><a href="{{.}}/announcements" rel="noopener">{{$.L.T "announce.title"}}</a></li>{{end}}
       </ul>
     </nav>
-    <a class="part-of" href="https://hel.ink" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20" loading="lazy">{{end}}<span>{{partOf (.L.T "footer.part_of")}}</span></a>
+    {{with .Helink}}<a class="part-of" href="{{.}}" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20" loading="lazy">{{end}}<span>{{partOf ($.L.T "footer.part_of")}}</span></a>{{end}}
   </aside>
   <div class="shell-body">
     <header class="shell-top">
@@ -126,10 +126,10 @@
       {{with .Control}}<a href="{{.}}">{{$.L.T "nav.control"}}</a>{{end}}
     </nav>
     <div class="nav-r">
-      <details class="family-switcher" data-family-switcher>
-        <summary class="icon-btn" aria-label="{{.L.T "family.foot"}}" title="{{.L.T "family.foot"}}"><svg><use href="#i-grid"/></svg></summary>
-        <nav aria-label="{{.L.T "family.foot"}}">{{range hopPublicApps}}<a href="{{.URL}}" {{if eq .Slug "pixelhop"}}aria-current="true"{{end}}><img src="{{(index .Icons "mark").URL}}" width="32" height="32" alt="" loading="lazy">{{.Name}}</a>{{end}}</nav>
-      </details>
+      {{with hopPublicApps}}<details class="family-switcher" data-family-switcher>
+        <summary class="icon-btn" aria-label="{{$.L.T "family.foot"}}" title="{{$.L.T "family.foot"}}"><svg><use href="#i-grid"/></svg></summary>
+        <nav aria-label="{{$.L.T "family.foot"}}">{{range .}}<a href="{{.URL}}" {{if eq .Slug "pixelhop"}}aria-current="true"{{end}}><img src="{{(index .Icons "mark").URL}}" width="32" height="32" alt="" loading="lazy">{{.Name}}</a>{{end}}</nav>
+      </details>{{end}}
       <div class="menu lang-menu" id="lang-menu">
         <button type="button" class="icon-btn" aria-haspopup="true" aria-label="{{.L.T "nav.language"}}" title="{{.L.T "nav.language"}}"><svg><use href="#i-globe"/></svg></button>
         <div class="menu-list">{{$cur := .L.Code}}{{range .Langs}}
@@ -161,7 +161,7 @@
 </header>
 <main id="main">{{template "mainbody" .}}</main>
 <footer class="footer-columns">
-  <div class="wrap"><a class="part-of" href="https://hel.ink" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20" loading="lazy">{{end}}<span>{{partOf (.L.T "footer.part_of")}}</span></a></div>
+  <div class="wrap">{{with .Helink}}<a class="part-of" href="{{.}}" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20" loading="lazy">{{end}}<span>{{partOf ($.L.T "footer.part_of")}}</span></a>{{end}}</div>
   <div class="wrap footer-grid">
     <div class="foot-col foot-brand">
       <b><img src="/static/img/logo.svg" alt="" width="20" height="20"><span class="hop-name hop-name-pixelhop">{{.Site}}</span></b>
@@ -197,12 +197,12 @@
         <a href="/docs">{{.L.T "footer.api"}}</a>
       </nav>
     </div>
-    <div class="foot-col">
-      <h2 class="foot-heading">{{.L.T "family.foot"}}</h2>
-      <nav aria-label="{{.L.T "family.foot"}}">
-        {{range hopFamily}}<a href="{{.URL}}">{{with index .Icons "mark"}}<img src="{{.URL}}" alt="" width="16" height="16" loading="lazy">{{end}}{{.Name}}</a>{{end}}
+    {{with hopFamily}}<div class="foot-col">
+      <h2 class="foot-heading">{{$.L.T "family.foot"}}</h2>
+      <nav aria-label="{{$.L.T "family.foot"}}">
+        {{range .}}<a href="{{.URL}}">{{with index .Icons "mark"}}<img src="{{.URL}}" alt="" width="16" height="16" loading="lazy">{{end}}{{.Name}}</a>{{end}}
       </nav>
-    </div>
+    </div>{{end}}
   </div>
   <div class="wrap foot-bottom">
     <p>© 2026 navi-crwn · MIT License</p>
