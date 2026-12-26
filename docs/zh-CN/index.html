@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; 图像托管与图片工坊</p>
         <h1>拖入图片，抹除元数据，数秒内分享</h1>
-        <p class="lede">PixelHop 提供极速图片上传、相册合集以及完全在浏览器内运行的私密图片工坊。在 p.hel.ink 获得简洁短链，在 pixel.hel.ink 管理后台。单一 Go 二进制文件，支持私有化部署，开源 (MIT)。</p>
+        <p class="lede">PixelHop 帮你上传图片、整理成相册，还带有一个在浏览器里运行的照片工作室。短链接在 p.hel.ink，你的控制台在 pixel.hel.ink。它是一个可以在自己服务器上运行的 Go 程序，以 MIT 许可证开源。</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">立即体验 PixelHop</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">查看源码</a>
@@ -80,13 +80,13 @@
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">PixelHop 功能亮点</h2>
       <ul class="features">
         <li><strong>极速上传与简洁链接</strong><p>拖放照片、截屏或插画，即刻获得 p.hel.ink/{slug} 格式的友好短链、直链、Markdown 及嵌入代码。</p></li>
-        <li><strong>默认抹除敏感元数据</strong><p>通过重构容器抹除 GPS 坐标、设备序列号和 EXIF 标签，原始像素绝不重新压缩。</p></li>
-        <li><strong>浏览器内私密工坊</strong><p>在浏览器本地直接完成压缩、缩放、裁剪、转换为 WebP/AVIF、人脸打码与 OCR 文字识别，无需提前上传。</p></li>
-        <li><strong>全生态统一登录：HOP ID</strong><p>借助 HOP ID 单点登录畅行 HOP 全家族应用，亦支持游客直接上传。</p></li>
-        <li><strong>相册与批量共享</strong><p>一次上传多张图片并生成响应式图集，一键复制全部链接，或打包下载 ZIP 压缩包。</p></li>
-        <li><strong>阅后即焚与密码保护</strong><p>可设定自毁时限（10分钟、24小时、30天）或加设访问密码。游客享有专属删除凭证。</p></li>
-        <li><strong>ShareX 与 REST API</strong><p>开箱即用的 ShareX 配置、pixelhop push 命令行工具以及个人 API 令牌。</p></li>
-        <li><strong>单一 Go 二进制私有化运行</strong><p>极轻量约 16 MB Go 可执行程序，内置 SQLite，支持本地磁盘或兼容 S3 的对象存储。</p></li>
+        <li><strong>默认抹除敏感元数据</strong><p>通过重写文件容器删除 GPS 位置、设备序列号和其他 EXIF 标签，图片本身不会被重新压缩。</p></li>
+        <li><strong>浏览器内私密工坊</strong><p>在上传之前，直接在浏览器里压缩、调整尺寸、裁剪、转换为 WebP 或 AVIF、模糊隐私细节，并用 OCR 识别文字。登录后还可以打开你已经上传过的图片。</p></li>
+        <li><strong>全生态统一登录：HOP ID</strong><p>用 HOP ID 登录，在所有 HOP 应用中使用同一个账号；也可以不注册，以访客身份上传。</p></li>
+        <li><strong>相册、标签和 ZIP 下载</strong><p>一次把多张图片上传到一个相册，一键复制所有链接，或把整个相册打包成一个 ZIP 文件下载。“我的文件”会显示每个文件的标签，点击标签就只显示带有该标签的文件。</p></li>
+        <li><strong>阅后即焚与密码保护</strong><p>让链接在 10 分钟、24 小时或 30 天后自动删除，或用密码保护。访客会得到一个私密链接，用来删除自己上传的内容。</p></li>
+        <li><strong>ShareX 与 REST API</strong><p>现成的 ShareX 设置、用 pixelhop push 从命令行上传，以及供脚本使用的个人 API 令牌。</p></li>
+        <li><strong>单一 Go 二进制私有化运行</strong><p>以一个约 16 MB、内置 SQLite 的 Go 程序运行，文件保存在本地磁盘或任何兼容 S3 的存储中。</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">常见问题</h2>
       <details>
         <summary>PixelHop 会降低或压缩我的图片画质吗？</summary>
-        <p>不会。元数据剥离仅重写文件容器头部以剔除 EXIF 和 GPS，绝不对像素本身重新编码。</p>
+        <p>不会。PixelHop 通过重写文件容器删除 EXIF 和 GPS 数据，不会重新编码像素，图片看起来和原来完全一样。</p>
       </details>
       <details>
         <summary>上传图片必须注册账号吗？</summary>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>我可以部署在自己的服务器上吗？</summary>
-        <p>完全可以。PixelHop 编译为单一独立二进制文件，无外部运行时依赖。参见 GitHub 仓库说明。</p>
+        <p>可以。PixelHop 会构建成一个 Go 程序，运行时不需要再安装其他东西。仓库里的 README 说明了如何部署。</p>
       </details>
       <details>
         <summary>如何报告问题或漏洞？</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">HOP 家族</h2>
-      <p>PixelHop 是 HOP 的一员。HOP 是一套轻量、可自建且共享统一账户的工具家族。</p>
+      <p>PixelHop 是 HOP 的一部分。HOP 是一组可以自己托管、共用一个登录的小工具。</p>
       <div class="table-wrap">
         <table>
           <thead>
