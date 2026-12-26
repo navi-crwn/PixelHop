@@ -1057,6 +1057,7 @@
   "trash.note": "ごみ箱のファイルもストレージ容量に含まれます。",
   "trash.left": "{time}後に完全削除",
   "trash.restore": "元に戻す",
+  "trash.restore_all": "{n} 件をすべて元に戻す",
   "trash.confirm_one": "このファイルを完全に削除しますか？",
   "trash.none": "ごみ箱は空です。",
   "Move this image to the trash? The link stops working now; you can restore it for 7 days.": "この画像をごみ箱に移しますか？リンクはすぐに使えなくなりますが、7日間は元に戻せます。",

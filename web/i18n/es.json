@@ -1057,6 +1057,7 @@
   "trash.note": "Los archivos de la papelera siguen contando en tu almacenamiento.",
   "trash.left": "Se elimina para siempre en {time}",
   "trash.restore": "Restaurar",
+  "trash.restore_all": "Restaurar los {n}",
   "trash.confirm_one": "¿Eliminar este archivo para siempre?",
   "trash.none": "La papelera está vacía.",
   "Move this image to the trash? The link stops working now; you can restore it for 7 days.": "¿Mover esta imagen a la papelera? El enlace deja de funcionar ahora; puedes restaurarla durante 7 días.",

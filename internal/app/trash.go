@@ -43,6 +43,15 @@ func (a *App) trashRestore(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// trashRestoreAll brings every file in the trash back at once.
+func (a *App) trashRestoreAll(w http.ResponseWriter, r *http.Request) {
+	if _, err := a.db.RestoreTrash(r.Context(), currentUser(r).ID); err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/dashboard/trash", http.StatusSeeOther)
+}
+
 func (a *App) trashDelete(w http.ResponseWriter, r *http.Request) {
 	if im := a.ownTrashed(w, r); im != nil {
 		if err := a.removeImage(r.Context(), im); err != nil {

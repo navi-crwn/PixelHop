@@ -1057,6 +1057,7 @@
   "trash.note": "回收站里的文件仍计入您的存储空间。",
   "trash.left": "{time}后彻底删除",
   "trash.restore": "恢复",
+  "trash.restore_all": "全部恢复（{n} 个）",
   "trash.confirm_one": "永久删除这个文件？",
   "trash.none": "回收站是空的。",
   "Move this image to the trash? The link stops working now; you can restore it for 7 days.": "把这张图片移到回收站？链接会立即失效；7 天内可以恢复。",

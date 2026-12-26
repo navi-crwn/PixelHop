@@ -534,6 +534,15 @@ func (d *DB) RestoreImage(ctx context.Context, id string) error {
 	return err
 }
 
+// RestoreTrash brings every file of one account back from the trash and says how many came back.
+func (d *DB) RestoreTrash(ctx context.Context, userID int64) (int64, error) {
+	res, err := d.ExecContext(ctx, `UPDATE images SET deleted_at=0, hidden=0, hidden_reason='' WHERE user_id=? AND deleted_at>0`, userID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // DeletedAt is when a file went to the trash (0 = not in the trash).
 func (d *DB) DeletedAt(ctx context.Context, id string) int64 {
 	var t int64
