@@ -261,13 +261,15 @@ func (d *DB) DeleteImage(ctx context.Context, id string) error {
 	return err
 }
 
-// SetImageHidden removes an image from view (moderation) or brings it back.
+// SetImageHidden removes an image from view (moderation) or brings it back. A file brought back
+// while it is in the trash stays hidden as trash until its owner restores it.
 func (d *DB) SetImageHidden(ctx context.Context, id string, hidden bool) error {
-	reason := ""
 	if hidden {
-		reason = "moderation"
+		_, err := d.ExecContext(ctx, `UPDATE images SET hidden=1, hidden_reason='moderation' WHERE id=?`, id)
+		return err
 	}
-	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=?, hidden_reason=? WHERE id=?`, hidden, reason, id)
+	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=(deleted_at>0),
+		hidden_reason=CASE WHEN deleted_at>0 THEN 'trash' ELSE '' END WHERE id=?`, id)
 	return err
 }
 
@@ -293,7 +295,8 @@ func (d *DB) SuspendUserImages(ctx context.Context, userID int64) error {
 // RestoreUserImages brings back only the images hidden by a suspension;
 // anything moderation removed stays hidden.
 func (d *DB) RestoreUserImages(ctx context.Context, userID int64) error {
-	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=0, hidden_reason='' WHERE user_id=? AND hidden=1 AND hidden_reason='suspended'`, userID)
+	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=(deleted_at>0),
+		hidden_reason=CASE WHEN deleted_at>0 THEN 'trash' ELSE '' END WHERE user_id=? AND hidden=1 AND hidden_reason='suspended'`, userID)
 	return err
 }
 
@@ -527,20 +530,26 @@ func (d *DB) ReplaceFile(ctx context.Context, id, key, mime, ext string, size in
 }
 
 // TrashImage moves a file to the trash: it is hidden everywhere at once and
-// can be restored until PurgeableTrash picks it up a week later.
+// can be restored until PurgeableTrash picks it up a week later. A file that
+// was already hidden (moderation, suspension) keeps that reason.
 func (d *DB) TrashImage(ctx context.Context, id string) error {
-	_, err := d.ExecContext(ctx, `UPDATE images SET deleted_at=?, hidden=1, hidden_reason='trash' WHERE id=? AND deleted_at=0`, now(), id)
+	_, err := d.ExecContext(ctx, `UPDATE images SET deleted_at=?, hidden=1,
+		hidden_reason=CASE WHEN hidden=1 AND hidden_reason<>'' THEN hidden_reason ELSE 'trash' END WHERE id=? AND deleted_at=0`, now(), id)
 	return err
 }
 
+// untrash takes a file out of the trash; only the trash's own hide is lifted.
+const untrash = `deleted_at=0, hidden=CASE WHEN hidden_reason='trash' THEN 0 ELSE hidden END,
+	hidden_reason=CASE WHEN hidden_reason='trash' THEN '' ELSE hidden_reason END`
+
 func (d *DB) RestoreImage(ctx context.Context, id string) error {
-	_, err := d.ExecContext(ctx, `UPDATE images SET deleted_at=0, hidden=0, hidden_reason='' WHERE id=? AND deleted_at>0`, id)
+	_, err := d.ExecContext(ctx, `UPDATE images SET `+untrash+` WHERE id=? AND deleted_at>0`, id)
 	return err
 }
 
 // RestoreTrash brings every file of one account back from the trash and says how many came back.
 func (d *DB) RestoreTrash(ctx context.Context, userID int64) (int64, error) {
-	res, err := d.ExecContext(ctx, `UPDATE images SET deleted_at=0, hidden=0, hidden_reason='' WHERE user_id=? AND deleted_at>0`, userID)
+	res, err := d.ExecContext(ctx, `UPDATE images SET `+untrash+` WHERE user_id=? AND deleted_at>0`, userID)
 	if err != nil {
 		return 0, err
 	}
