@@ -25,6 +25,24 @@
 
   {{template "claimnotice" .}}
 
+  {{if gt $files 0}}
+  {{template "dash-upload" .}}
+  {{template "dash-files" .}}
+  {{template "dash-stats" .}}
+  {{template "dash-start" .}}
+  {{template "dash-shortcuts" .}}
+  {{else}}
+  {{template "dash-stats" .}}
+  {{template "dash-start" .}}
+  {{template "dash-upload" .}}
+  {{template "dash-shortcuts" .}}
+  {{template "dash-files" .}}
+  {{end}}
+
+</div>
+{{end}}
+
+{{define "dash-stats"}}{{$d := .Data}}{{$files := add (add $d.Sum.Images $d.Sum.Videos) $d.Sum.PDFs}}
   <section class="dash-stats" aria-label="{{$.L.T "dash.numbers"}}">
     <a class="stat" href="#files" style="--c:var(--cyan)">
       <span class="stat-ico"><svg><use href="#i-image"/></svg></span>
@@ -51,8 +69,9 @@
       {{if $d.Quota}}<span class="meter" title="{{$d.Percent}}%"><i style="width:{{$d.Percent}}%"></i></span>
       <span class="stat-sub">{{$.L.T "dash.of_quota" "percent" $d.Percent "quota" (bytes $d.Quota)}}</span>{{else}}<span class="stat-sub">{{$.L.T "dash.no_limit"}}</span>{{end}}
     </div>
-  </section>
+  </section>{{end}}
 
+{{define "dash-start"}}{{$d := .Data}}{{$files := add (add $d.Sum.Images $d.Sum.Videos) $d.Sum.PDFs}}
   {{/* getting started: a reminder card, shown until every step is done; hop-ui.js adds "Hide" (back in a week if steps are still open) */}}
   {{$s1 := gt $files 0}}{{$s2 := gt $d.Sum.Albums 0}}{{$s3 := and .User.ShowOwner .User.Username.Valid}}{{$s4 := gt $d.Keys 0}}
   {{if index $d.Reminders "getting-started"}}{{$n := 0}}{{if $s1}}{{$n = add $n 1}}{{end}}{{if $s2}}{{$n = add $n 1}}{{end}}{{if $s3}}{{$n = add $n 1}}{{end}}{{if $s4}}{{$n = add $n 1}}{{end}}
@@ -65,12 +84,9 @@
       <li class="{{if $s3}}done{{end}}"><a href="/settings#profile"><span class="tick" aria-hidden="true"></span>{{$.L.T "dash.step3"}}</a></li>
       <li class="{{if $s4}}done{{end}}"><a href="/settings#api"><span class="tick" aria-hidden="true"></span>{{$.L.T "dash.step4"}}</a></li>
     </ul>
-  </section>{{end}}
+  </section>{{end}}{{end}}
 
-  <section class="dash-upload" id="upload" aria-label="{{$.L.T "nav.upload"}}">
-    {{template "uploader" .}}
-  </section>
-
+{{define "dash-shortcuts"}}{{$d := .Data}}{{$files := add (add $d.Sum.Images $d.Sum.Videos) $d.Sum.PDFs}}
   <section class="dash-shortcuts" aria-label="{{$.L.T "dash.shortcuts"}}">
     <a class="shortcut" href="/tools" style="--c:var(--pink)"><svg><use href="#i-adjust"/></svg><span><b>{{$.L.T "tools.title"}}</b><small>{{$.L.T "dash.studio_sub"}}</small></span></a>
     <a class="shortcut" href="/dashboard/albums" style="--c:var(--violet)"><svg><use href="#i-album"/></svg><span><b>{{$.L.T "home.feat_albums_title"}}</b><small>{{$.L.T "dash.albums_short"}}</small></span></a>
@@ -79,8 +95,9 @@
     {{else}}
     <a class="shortcut" href="/settings#profile" style="--c:var(--cyan)"><svg><use href="#i-users"/></svg><span><b>{{$.L.T "mytabs.profile"}}</b><small>{{$.L.T "dash.profile_off"}}</small></span></a>
     {{end}}
-    <a class="shortcut" href="/settings#api" style="--c:var(--amber)"><svg><use href="#i-terminal"/></svg><span><b>{{$.L.T "home.feat_api_title"}}</b><small>{{if $d.Keys}}{{if gt $d.Keys 1}}{{$.L.T "dash.keys_many" "n" $d.Keys}}{{else}}{{$.L.T "dash.keys_one"}}{{end}}{{else}}{{$.L.T "dash.sharex_sub"}}{{end}}</small></span></a>  </section>
+    <a class="shortcut" href="/settings#api" style="--c:var(--amber)"><svg><use href="#i-terminal"/></svg><span><b>{{$.L.T "home.feat_api_title"}}</b><small>{{if $d.Keys}}{{if gt $d.Keys 1}}{{$.L.T "dash.keys_many" "n" $d.Keys}}{{else}}{{$.L.T "dash.keys_one"}}{{end}}{{else}}{{$.L.T "dash.sharex_sub"}}{{end}}</small></span></a>  </section>{{end}}
 
+{{define "dash-files"}}{{$d := .Data}}{{$files := add (add $d.Sum.Images $d.Sum.Videos) $d.Sum.PDFs}}
   <section class="dash-files" id="files">
     <div class="page-head">
       <div><h2>{{$.L.T "dash.my_files"}}</h2><p class="muted" style="margin:2px 0 0" data-stat="total" data-kind="{{$d.Kind}}"{{if $d.Query}} data-filtered="1"{{end}}>{{if eq $d.Kind "image"}}{{$.L.T "album.n_images" "n" $d.Total}}{{else if eq $d.Kind "video"}}{{$.L.T "dash.n_videos" "n" $d.Total}}{{else if eq $d.Kind "pdf"}}{{$.L.T "dash.n_pdfs" "n" $d.Total}}{{else}}{{$.L.T "dash.n_files" "n" $d.Total}}{{end}}{{with $d.Query}} {{$.L.T "dash.matching" "q" .}}{{end}}</p></div>
@@ -215,9 +232,13 @@
       {{else}}<p>{{$.L.T "dash.empty"}}</p>{{end}}
     </div>
     {{end}}
-  </section>
-</div>
-{{end}}
+  </section>{{end}}
+
+{{define "dash-upload"}}{{$d := .Data}}{{$files := add (add $d.Sum.Images $d.Sum.Videos) $d.Sum.PDFs}}
+  <section class="dash-upload{{if gt $files 0}} compact{{end}}" id="upload" aria-label="{{$.L.T "nav.upload"}}">
+    {{template "uploader" .}}
+  </section>{{end}}
+
 
 {{/* Open, Copy link and Download for one file, on every row and tile of "My files", so nobody has to open the
      file's page to get its link. */}}
