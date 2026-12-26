@@ -1198,5 +1198,17 @@
   "settings.public_profile": "Profil publik",
   "settings.ro_on": "Aktif: nama dan fotomu tampil di file yang kamu bagikan",
   "settings.ro_off": "Nonaktif",
-  "albumedit.reason_ph": "Pilih peringatan dulu, misalnya \"foto medis\""
+  "albumedit.reason_ph": "Pilih peringatan dulu, misalnya \"foto medis\"",
+  "picker.search": "Cari file saya berdasarkan nama",
+  "picker.none": "Tidak ada file yang cocok.",
+  "picker.pos": "Halaman {page} dari {pages} · {total} file",
+  "tools.open_mine": "Buka dari File saya",
+  "tools.open_mine_sub": "Pilih gambar yang sudah kamu unggah. File aslinya tetap utuh: hasil editan bisa kamu unduh atau unggah sebagai file baru.",
+  "dash.move_album": "Pindahkan ke album…",
+  "dash.move_hint": "Satu file hanya bisa ada di satu album: file yang sudah ada di album lain akan dipindahkan ke album yang kamu pilih.",
+  "dash.move_search": "Cari album",
+  "dash.move_go": "Pindahkan ke sini",
+  "dash.move_pick": "Pilih album dulu.",
+  "dash.moved": "{n} file dipindahkan ke album",
+  "dash.studio_one": "Centang tepat satu gambar untuk membukanya di studio."
 }

@@ -159,8 +159,10 @@ type ImageQuery struct {
 	// own direction. NoAlbum keeps only files in no album.
 	Dir     string
 	NoAlbum bool
-	Limit   int
-	Offset  int
+	// NotAlbum leaves out the files of this album (the album editor's "add files" picker).
+	NotAlbum string
+	Limit    int
+	Offset   int
 }
 
 func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
@@ -181,6 +183,10 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	}
 	if q.NoAlbum {
 		where = append(where, "album_id IS NULL")
+	}
+	if q.NotAlbum != "" {
+		where = append(where, "(album_id IS NULL OR album_id<>?)")
+		args = append(args, q.NotAlbum)
 	}
 	if q.Listed {
 		where = append(where, "listed=1 AND hidden=0 AND private=0 AND pass_hash='' AND (expires_at=0 OR expires_at>?) AND content_warning='none' AND NOT EXISTS (SELECT 1 FROM albums WHERE albums.id=images.album_id AND albums.content_warning<>'none')")

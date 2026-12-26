@@ -906,6 +906,33 @@
           api('POST', '/api/v1/albums', { title: t, ids: ids }).then(function (d) { location.href = '/a/' + d.id + '/edit'; }, function (e) { toast(e.message, true); });
         });
     });
+    // Move or add the ticked files to an album you already have (a file is in one album at a time).
+    var mv = $('#move-selected'), mvDlg = $('#move-dialog');
+    if (mv && mvDlg) {
+      mv.addEventListener('click', function () {
+        if (!picked().length) return toast(T('Select some images first'), true);
+        if (mvDlg.showModal) mvDlg.showModal();
+      });
+      var mq = $('#move-q');
+      if (mq) mq.addEventListener('input', function () {
+        var q = mq.value.trim().toLowerCase();
+        $$('.move-list label', mvDlg).forEach(function (l) { l.hidden = q && l.dataset.name.toLowerCase().indexOf(q) < 0; });
+      });
+      mvDlg.addEventListener('close', function () {
+        if (mvDlg.returnValue !== 'move') return;
+        var to = $('input[name="move-to"]:checked', mvDlg), ids = picked().map(function (c) { return c.value; });
+        if (!to) return toast(T('dash.move_pick'), true);
+        api('PATCH', '/api/v1/albums/' + to.value, { add: ids }).then(function () {
+          toast(T('dash.moved', { n: ids.length })); setTimeout(function () { location.reload(); }, 700);
+        }, function (e) { toast(e.message, true); });
+      });
+    }
+    var st = $('#studio-selected');
+    if (st) st.addEventListener('click', function () {
+      var imgs = picked().filter(function (c) { return c.dataset.kind === 'image'; });
+      if (imgs.length !== 1) return toast(T('dash.studio_one'), true);
+      location.href = '/tools?src=' + encodeURIComponent(imgs[0].value);
+    });
     if (/[?&]select=1/.test(location.search)) selBtn.click();
     var delSelected = $('#delete-selected');
     delSelected.addEventListener('click', function () {
@@ -993,6 +1020,58 @@
     sync();
   });
 
+  // ---------- file picker: my own files, searchable and paged (partials/filepicker.html) ----------
+  // mode "check": tick files and keep the ticks across pages and searches (root.picked);
+  // mode "link": each file opens in the studio.
+  function filePicker(root) {
+    var page = 1, per = 24, q = '', timer = null;
+    var grid = $('.fpick-grid', root), empty = $('.fpick-empty', root), pos = $('.fpick-pos', root);
+    var prev = $('[data-fp="prev"]', root), next = $('[data-fp="next"]', root);
+    root.picked = {};
+    function load() {
+      var u = '/api/v1/images?limit=' + per + '&page=' + page + '&q=' + encodeURIComponent(q);
+      if (root.dataset.kind) u += '&kind=' + encodeURIComponent(root.dataset.kind);
+      if (root.dataset.notAlbum) u += '&not_album=' + encodeURIComponent(root.dataset.notAlbum);
+      api('GET', u).then(function (d) {
+        grid.textContent = '';
+        (d.images || []).forEach(function (im) {
+          var it = document.createElement(root.dataset.mode === 'link' ? 'a' : 'label');
+          it.className = 'pick';
+          it.title = im.title || im.filename || im.id;
+          if (root.dataset.mode === 'link') it.href = '/tools?src=' + encodeURIComponent(im.id);
+          else {
+            var c = document.createElement('input'); c.type = 'checkbox'; c.value = im.id; c.checked = !!root.picked[im.id];
+            c.addEventListener('change', function () { if (c.checked) root.picked[im.id] = true; else delete root.picked[im.id]; root.dispatchEvent(new Event('picked')); });
+            it.appendChild(c);
+          }
+          var img = document.createElement('img'); img.src = im.thumb_url; img.alt = ''; img.loading = 'lazy'; img.style.background = im.color || '';
+          var name = document.createElement('span'); name.textContent = im.title || im.filename || im.id;
+          it.appendChild(img); it.appendChild(name); grid.appendChild(it);
+        });
+        var pages = Math.max(1, Math.ceil(d.total / per));
+        empty.classList.toggle('hide', d.total > 0);
+        pos.textContent = d.total ? T('picker.pos', { page: page, pages: pages, total: d.total }) : '';
+        prev.disabled = page <= 1; next.disabled = page >= pages;
+      }, function (e) { toast(e.message, true); });
+    }
+    $('.fpick-q', root).addEventListener('input', function (e) {
+      clearTimeout(timer); timer = setTimeout(function () { q = e.target.value.trim(); page = 1; load(); }, 250);
+    });
+    prev.addEventListener('click', function () { if (page > 1) { page--; load(); } });
+    next.addEventListener('click', function () { page++; load(); });
+    root.reload = function () { page = 1; load(); };
+    load();
+    return root;
+  }
+  $$('[data-fpick]').forEach(function (root) { if (!root.closest('dialog')) filePicker(root); });
+  // The studio's "Open from My files" fills its picker the first time the dialog opens.
+  var openMine = $('#st-open-mine');
+  if (openMine) openMine.addEventListener('click', function () {
+    var dlg = $('#mine-dialog'), root = $('[data-fpick]', dlg);
+    if (!root.reload) filePicker(root);
+    if (dlg.showModal) dlg.showModal();
+  });
+
   // ---------- album editor ----------
   var ae = $('#album-edit');
   if (ae) {
@@ -1019,9 +1098,13 @@
       if (cover) body.cover_id = cover;
       sv(body).then(function () { toast(T('Album saved')); removed = []; }, function (e) { toast(e.message, true); });
     });
-    var add = $('#ae-add');
+    var add = $('#ae-add'), picker = $('#ae-picker');
+    if (add && picker) picker.addEventListener('picked', function () {
+      var n = Object.keys(picker.picked).length;
+      add.disabled = !n; $('#ae-add-n').textContent = n ? '(' + n + ')' : '';
+    });
     if (add) add.addEventListener('click', function () {
-      var ids = $$('#ae-others input:checked').map(function (c) { return c.value; });
+      var ids = Object.keys(picker.picked || {});
       if (!ids.length) return toast(T('Pick some images first'), true);
       sv({ add: ids }).then(function () { location.reload(); }, function (e) { toast(e.message, true); });
     });

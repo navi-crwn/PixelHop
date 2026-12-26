@@ -16,7 +16,7 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "API key made in Settings \u2192 API keys"
+        "description": "API key made in Settings → API keys"
       }
     },
     "schemas": {
@@ -489,6 +489,27 @@
                 "views",
                 "size"
               ]
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Only images, videos or PDFs",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "image",
+                "video",
+                "pdf"
+              ]
+            }
+          },
+          {
+            "name": "not_album",
+            "in": "query",
+            "description": "Leave out the files of this album (by album id)",
+            "schema": {
+              "type": "string"
             }
           }
         ],

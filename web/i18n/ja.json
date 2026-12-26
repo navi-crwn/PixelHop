@@ -1198,5 +1198,17 @@
   "settings.public_profile": "公開プロフィール",
   "settings.ro_on": "オン：共有したファイルに名前と写真が表示されます",
   "settings.ro_off": "オフ",
-  "albumedit.reason_ph": "先に警告を選んでください（例：「医療写真」）"
+  "albumedit.reason_ph": "先に警告を選んでください（例：「医療写真」）",
+  "picker.search": "名前でファイルを検索",
+  "picker.none": "ファイルが見つかりません。",
+  "picker.pos": "{pages} ページ中 {page} ページ目 · {total} 件",
+  "tools.open_mine": "マイファイルから開く",
+  "tools.open_mine_sub": "アップロード済みの画像を選んでください。元の画像はそのまま残り、編集結果はダウンロードするか新しいファイルとしてアップロードします。",
+  "dash.move_album": "アルバムへ移動…",
+  "dash.move_hint": "ファイルは一度に1つのアルバムにしか入りません。別のアルバムにあるファイルは選んだアルバムへ移動します。",
+  "dash.move_search": "アルバムを検索",
+  "dash.move_go": "ここへ移動",
+  "dash.move_pick": "先にアルバムを選んでください。",
+  "dash.moved": "{n} 件のファイルをアルバムへ移動しました",
+  "dash.studio_one": "スタジオで開くには画像を1枚だけ選んでください。"
 }

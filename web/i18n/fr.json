@@ -1198,5 +1198,17 @@
   "settings.public_profile": "Profil public",
   "settings.ro_on": "Activé : votre nom et votre photo apparaissent sur ce que vous partagez",
   "settings.ro_off": "Désactivé",
-  "albumedit.reason_ph": "Choisissez d'abord un avertissement, p. ex. « photos médicales »"
+  "albumedit.reason_ph": "Choisissez d'abord un avertissement, p. ex. « photos médicales »",
+  "picker.search": "Rechercher mes fichiers par nom",
+  "picker.none": "Aucun fichier trouvé.",
+  "picker.pos": "Page {page} sur {pages} · {total} fichiers",
+  "tools.open_mine": "Ouvrir depuis Mes fichiers",
+  "tools.open_mine_sub": "Choisissez une image déjà envoyée. L'original reste intact : vous téléchargez vos modifications ou les envoyez comme nouveau fichier.",
+  "dash.move_album": "Déplacer vers un album…",
+  "dash.move_hint": "Un fichier n'est que dans un seul album : ceux déjà rangés ailleurs sont déplacés vers l'album choisi.",
+  "dash.move_search": "Trouver un album",
+  "dash.move_go": "Déplacer ici",
+  "dash.move_pick": "Choisissez d'abord un album.",
+  "dash.moved": "{n} fichiers déplacés vers l'album",
+  "dash.studio_one": "Cochez une seule image pour l'ouvrir dans le studio."
 }

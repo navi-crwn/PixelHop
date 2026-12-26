@@ -1198,5 +1198,17 @@
   "settings.public_profile": "Öffentliches Profil",
   "settings.ro_on": "An: Name und Foto erscheinen bei allem, was du teilst",
   "settings.ro_off": "Aus",
-  "albumedit.reason_ph": "Wähle zuerst eine Warnung, z. B. „medizinische Fotos“"
+  "albumedit.reason_ph": "Wähle zuerst eine Warnung, z. B. „medizinische Fotos“",
+  "picker.search": "Meine Dateien nach Namen durchsuchen",
+  "picker.none": "Keine Dateien gefunden.",
+  "picker.pos": "Seite {page} von {pages} · {total} Dateien",
+  "tools.open_mine": "Aus „Meine Dateien“ öffnen",
+  "tools.open_mine_sub": "Wähle ein Bild, das du schon hochgeladen hast. Das Original bleibt unverändert: Du lädst deine Bearbeitung herunter oder als neue Datei hoch.",
+  "dash.move_album": "In Album verschieben…",
+  "dash.move_hint": "Eine Datei liegt immer nur in einem Album: Dateien aus einem anderen Album werden in das gewählte verschoben.",
+  "dash.move_search": "Album suchen",
+  "dash.move_go": "Hierher verschieben",
+  "dash.move_pick": "Wähle zuerst ein Album.",
+  "dash.moved": "{n} Dateien ins Album verschoben",
+  "dash.studio_one": "Markiere genau ein Bild, um es im Studio zu öffnen."
 }

@@ -4,6 +4,12 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+### Added
+- **Album editor, "Add from my images".** The picker now has a search box and pages of 24, shows each file name, and lists all your files that are not in this album yet. Ticked files stay ticked while you search or turn pages, and the Add button says how many you picked. Before, it showed one unsearchable block of files.
+- **Studio, "Open from My files".** When you are signed in, a new button next to "Open image" lets you search and pick a picture you already uploaded, instead of only files from your device.
+- **My files, selection actions.** With files ticked, Actions now has "Move to album…" (pick one of your albums, with a search box when you have many) and "Edit in studio" (for one picture). The Details view also gets the "Edit in studio" button the tiles already had.
+- **API.** GET /api/v1/images accepts kind (image, video or pdf) and not_album (leave out the files of one album).
+
 ### Changed
 - **Settings, Public profile (HOP ID accounts).** Your name, username, bio, website and profile setting are now shown as plain text with a lock note saying they are kept in your HOP ID, and the "Edit at HOP ID" button opens it in a new tab. Before, they looked like normal fields that silently refused typing.
 - **Dashboard.** Once you have files, "My files" now comes right after a slim upload row (drop, paste, Choose files and From a link all still work), and the numbers, getting-started card and shortcuts move below it. Before, your files started about a screen down. A new account still sees the full welcome layout.

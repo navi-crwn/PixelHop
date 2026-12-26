@@ -226,12 +226,6 @@ func (a *App) editAlbum(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 200})
-	mine, _, _ := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Limit: 200})
-	var others []*db.Image
-	for _, im := range mine {
-		if im.AlbumID.String != al.ID {
-			others = append(others, im)
-		}
-	}
-	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in, "Others": others})
+	// The "add files" picker pages through the rest of the owner's files itself (/api/v1/images?not_album=).
+	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in})
 }

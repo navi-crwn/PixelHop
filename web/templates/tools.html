@@ -4,12 +4,19 @@
     <div><h1>{{$.L.T "tools.title"}}</h1><p class="muted" style="margin:4px 0 0">{{$.L.T "tools.sub"}}</p></div>
     <div class="btn-row">
       <button class="btn" type="button" id="st-open"><svg><use href="#i-image"/></svg>{{$.L.T "tools.open"}}</button>
+      {{if .User}}<button class="btn" type="button" id="st-open-mine" aria-haspopup="dialog"><svg><use href="#i-album"/></svg>{{$.L.T "tools.open_mine"}}</button>{{end}}
       <button class="btn ghost" type="button" id="st-undo" disabled><svg><use href="#i-rotate"/></svg>{{$.L.T "tools.undo"}}</button>
       <button class="btn ghost" type="button" id="st-reset" disabled>{{$.L.T "tools.reset"}}</button>
       <button class="btn ghost" type="button" id="st-compare" disabled aria-pressed="false" title="{{$.L.T "tools.compare_title"}}"><svg><use href="#i-eye"/></svg>{{$.L.T "tools.compare"}}</button>
     </div>
   </div>
   <input type="file" id="st-file" accept="image/*,.svg" hidden>
+  {{if .User}}<dialog id="mine-dialog" class="mine-dialog" aria-labelledby="mine-h">
+    <h2 id="mine-h">{{$.L.T "tools.open_mine"}}</h2>
+    <p class="muted small">{{$.L.T "tools.open_mine_sub"}}</p>
+    {{template "filepicker" (withL .L (list "link" ""))}}
+    <form method="dialog" class="btn-row dialog-actions"><button class="btn ghost">{{$.L.T "Close"}}</button></form>
+  </dialog>{{end}}
 
   <div class="studio" id="studio" data-rembg-server="{{if .RembgServer}}1{{end}}" data-signed-in="{{if .User}}1{{end}}" data-ocr-langs="{{.OCRLangs}}">
     <div class="tool-list" role="tablist" aria-label="{{$.L.T "tools.label"}}">
