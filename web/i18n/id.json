@@ -1193,5 +1193,9 @@
   "album.add_files": "Tambah file",
   "album.upload_new": "Unggah file baru",
   "album.empty_title": "Album ini belum berisi file",
-  "album.empty_text": "Pemiliknya belum menambahkan file yang bisa kamu lihat. Coba lagi nanti."
+  "album.empty_text": "Pemiliknya belum menambahkan file yang bisa kamu lihat. Coba lagi nanti.",
+  "settings.not_set": "Belum diisi",
+  "settings.public_profile": "Profil publik",
+  "settings.ro_on": "Aktif: nama dan fotomu tampil di file yang kamu bagikan",
+  "settings.ro_off": "Nonaktif"
 }

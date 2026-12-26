@@ -1193,5 +1193,9 @@
   "album.add_files": "ファイルを追加",
   "album.upload_new": "新しいファイルをアップロード",
   "album.empty_title": "このアルバムにはまだファイルがありません",
-  "album.empty_text": "所有者はまだ表示できるファイルを追加していません。後でもう一度確認してください。"
+  "album.empty_text": "所有者はまだ表示できるファイルを追加していません。後でもう一度確認してください。",
+  "settings.not_set": "未設定",
+  "settings.public_profile": "公開プロフィール",
+  "settings.ro_on": "オン：共有したファイルに名前と写真が表示されます",
+  "settings.ro_off": "オフ"
 }

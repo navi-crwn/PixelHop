@@ -1193,5 +1193,9 @@
   "album.add_files": "Dateien hinzufügen",
   "album.upload_new": "Neue Dateien hochladen",
   "album.empty_title": "Dieses Album hat noch keine Dateien",
-  "album.empty_text": "Der Besitzer hat noch nichts hinzugefügt, das du sehen kannst. Schau später wieder vorbei."
+  "album.empty_text": "Der Besitzer hat noch nichts hinzugefügt, das du sehen kannst. Schau später wieder vorbei.",
+  "settings.not_set": "Nicht festgelegt",
+  "settings.public_profile": "Öffentliches Profil",
+  "settings.ro_on": "An: Name und Foto erscheinen bei allem, was du teilst",
+  "settings.ro_off": "Aus"
 }
