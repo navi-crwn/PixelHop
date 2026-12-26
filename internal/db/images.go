@@ -44,7 +44,11 @@ type Image struct {
 	HiddenReason   string
 	ContentWarning string // none | sensitive | adult
 	WarningReason  string
+	Tags           string // ",beach,sunset," (see SetImageTags); TagList splits it
 }
+
+// TagList is the file's tags in the order they were saved.
+func (im *Image) TagList() []string { return splitTags(im.Tags) }
 
 // Kind is "image", "video" or "pdf".
 func (im *Image) Kind() string {
@@ -70,7 +74,7 @@ func (im *Image) HasWarning() bool  { return im.IsAdult() || im.IsSensitive() }
 
 const imageCols = `id,user_id,album_id,owner_token,title,orig_name,mime,ext,size,width,height,sha256,color,
 backend,key_full,key_thumb,views,last_viewed,ip,hidden,created_at,expires_at,listed,
-alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason`
+alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason,tags`
 
 func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 	var im Image
@@ -78,7 +82,7 @@ func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 		&im.Size, &im.Width, &im.Height, &im.SHA256, &im.Color, &im.Backend, &im.KeyFull, &im.KeyThumb,
 		&im.Views, &im.LastViewed, &im.IP, &im.Hidden, &im.CreatedAt, &im.ExpiresAt, &im.Listed,
 		&im.Alt, &im.Stripped, &im.Private, &im.PassHash, &im.Position, &im.HiddenReason,
-		&im.ContentWarning, &im.WarningReason)
+		&im.ContentWarning, &im.WarningReason, &im.Tags)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -92,11 +96,11 @@ func (d *DB) InsertImage(ctx context.Context, im *Image) error {
 	if im.ContentWarning == "" {
 		im.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		im.ID, im.UserID, im.AlbumID, im.OwnerToken, im.Title, im.OrigName, im.Mime, im.Ext, im.Size, im.Width, im.Height,
 		im.SHA256, im.Color, im.Backend, im.KeyFull, im.KeyThumb, im.Views, im.LastViewed, im.IP, im.Hidden,
 		im.CreatedAt, im.ExpiresAt, im.Listed, im.Alt, im.Stripped, im.Private, im.PassHash, im.Position, im.HiddenReason,
-		im.ContentWarning, im.WarningReason)
+		im.ContentWarning, im.WarningReason, im.Tags)
 	return err
 }
 
