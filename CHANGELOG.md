@@ -4,6 +4,9 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+### Changed
+- **Settings, Public profile (HOP ID accounts).** Your name, username, bio, website and profile setting are now shown as plain text with a lock note saying they are kept in your HOP ID, and the "Edit at HOP ID" button opens it in a new tab. Before, they looked like normal fields that silently refused typing.
+
 ### Fixed
 - **Empty albums.** Opening an album that has no files no longer shows the "image may have expired" error page. You, the owner, now see "No files in this album yet" with buttons to add files you already uploaded or upload new ones; visitors see a short "This album has no files yet" page. Why: an empty album is not a broken link, and the empty card on My albums led nowhere.
 - **HOP family links on your own server.** The HOP family menus (dashboard sidebar, app grid, footer, home page, About), the studio link "Make a QR code in LinkHop", the old /qr address and the "Part of" and Announcements links now point at the HOP ID site this PixelHop is connected to and at the apps that site really has, at their own addresses. Apps the HOP ID site does not list are not shown, and a PixelHop without a HOP ID site shows no family menus at all. Before, every copy of PixelHop linked to the public hel.ink apps, even on a private server. Why: a self-hosted family should lead to itself.

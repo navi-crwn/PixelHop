@@ -43,8 +43,14 @@ func TestHubMemberProfileIsReadOnly(t *testing.T) {
 			t.Errorf("the page still offers %s", gone)
 		}
 	}
-	if !strings.Contains(body, `id="bio" rows="3" readonly>hub bio`) || !strings.Contains(body, `id="name" value="Helena" readonly`) {
+	// Shown as text with a lock note, not as inputs that look editable but refuse typing (PX2-04).
+	_, card, _ := strings.Cut(body, `id="profile"`)
+	card, _, _ = strings.Cut(card, `data-setpanel="sessions"`)
+	if !strings.Contains(card, `<dd class="ro-bio">hub bio</dd>`) || !strings.Contains(card, `<dd>Helena</dd>`) || !strings.Contains(card, `class="ro-note"`) {
 		t.Error("the profile is not shown read-only")
+	}
+	if strings.Contains(card, "<input") || strings.Contains(card, "<textarea") {
+		t.Error("the read-only profile still renders form fields")
 	}
 
 	// The hub's picture wins over the file uploaded here, which stays on disk.

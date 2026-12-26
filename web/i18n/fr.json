@@ -1193,5 +1193,9 @@
   "album.add_files": "Ajouter des fichiers",
   "album.upload_new": "Envoyer de nouveaux fichiers",
   "album.empty_title": "Cet album n'a encore aucun fichier",
-  "album.empty_text": "Le propriétaire n'a encore rien ajouté que vous puissiez voir. Revenez plus tard."
+  "album.empty_text": "Le propriétaire n'a encore rien ajouté que vous puissiez voir. Revenez plus tard.",
+  "settings.not_set": "Non renseigné",
+  "settings.public_profile": "Profil public",
+  "settings.ro_on": "Activé : votre nom et votre photo apparaissent sur ce que vous partagez",
+  "settings.ro_off": "Désactivé"
 }

@@ -1193,5 +1193,9 @@
   "album.add_files": "Adicionar arquivos",
   "album.upload_new": "Enviar arquivos novos",
   "album.empty_title": "Este álbum ainda não tem arquivos",
-  "album.empty_text": "O dono ainda não adicionou nada que você possa ver. Volte mais tarde."
+  "album.empty_text": "O dono ainda não adicionou nada que você possa ver. Volte mais tarde.",
+  "settings.not_set": "Não definido",
+  "settings.public_profile": "Perfil público",
+  "settings.ro_on": "Ativado: seu nome e foto aparecem no que você compartilha",
+  "settings.ro_off": "Desativado"
 }

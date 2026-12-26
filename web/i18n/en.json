@@ -1193,5 +1193,9 @@
   "album.add_files": "Add files",
   "album.upload_new": "Upload new files",
   "album.empty_title": "This album has no files yet",
-  "album.empty_text": "The owner hasn't added anything you can see. Check back later."
+  "album.empty_text": "The owner hasn't added anything you can see. Check back later.",
+  "settings.not_set": "Not set",
+  "settings.public_profile": "Public profile",
+  "settings.ro_on": "On: your name and photo show on what you share",
+  "settings.ro_off": "Off"
 }

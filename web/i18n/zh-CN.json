@@ -1193,5 +1193,9 @@
   "album.add_files": "添加文件",
   "album.upload_new": "上传新文件",
   "album.empty_title": "这个相册还没有文件",
-  "album.empty_text": "所有者还没有添加你可以查看的内容。请稍后再来看看。"
+  "album.empty_text": "所有者还没有添加你可以查看的内容。请稍后再来看看。",
+  "settings.not_set": "未设置",
+  "settings.public_profile": "公开主页",
+  "settings.ro_on": "开启：你分享的内容会显示你的名字和照片",
+  "settings.ro_off": "关闭"
 }

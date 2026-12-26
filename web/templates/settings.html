@@ -17,18 +17,19 @@
   <div class="card" id="profile">
     <h2>{{$.L.T "mytabs.profile"}}</h2>
     {{if $hub}}
-    <p class="muted small">{{$.L.T "settings.hub_profile_note"}}</p>
+    {{/* Shown as text, not as inputs: nothing here can be typed into (PX2-04). */}}
+    <p class="ro-note"><svg width="16" height="16" aria-hidden="true"><use href="#i-lock"/></svg><span>{{$.L.T "settings.hub_profile_note"}}</span></p>
     <div class="profile-photo">
       <span class="avatar xl">{{with avatar $u}}<img src="{{.}}" alt="{{$.L.T "settings.photo_alt"}}" referrerpolicy="no-referrer">{{else}}{{initial $u}}{{end}}</span>
     </div>
-    <div class="grid-2" style="gap:12px">
-      <div class="field"><label for="name">{{$.L.T "settings.display_name"}}</label><input type="text" id="name" value="{{$u.Name}}" readonly></div>
-      <div class="field"><label for="username">{{$.L.T "settings.username"}}</label><div class="input-prefix"><span>@</span><input type="text" id="username" value="{{$u.Username.String}}" readonly></div></div>
-    </div>
-    <div class="field"><label for="bio">{{$.L.T "settings.bio"}}</label><textarea id="bio" rows="3" readonly>{{$u.Bio}}</textarea></div>
-    <div class="field"><label for="website">{{$.L.T "settings.website"}}</label><input type="text" id="website" value="{{$u.Website}}" readonly></div>
-    <label class="check" style="margin:4px 0 16px"><input type="checkbox" {{if $u.ShowOwner}}checked{{end}} disabled><span>{{$.L.T "settings.show_owner"}}</span></label>
-    <a class="btn primary" href="{{.Helink}}/settings#account">{{$.L.T "settings.hub_edit"}}</a>
+    <dl class="ro-profile" aria-label="{{$.L.T "mytabs.profile"}}">
+      <dt>{{$.L.T "settings.display_name"}}</dt><dd>{{or $u.Name ($.L.T "settings.not_set")}}</dd>
+      <dt>{{$.L.T "settings.username"}}</dt><dd>{{if $u.Username.String}}@{{$u.Username.String}}{{else}}{{$.L.T "settings.not_set"}}{{end}}</dd>
+      <dt>{{$.L.T "settings.bio"}}</dt><dd class="ro-bio">{{or $u.Bio ($.L.T "settings.not_set")}}</dd>
+      <dt>{{$.L.T "settings.website"}}</dt><dd>{{or $u.Website ($.L.T "settings.not_set")}}</dd>
+      <dt>{{$.L.T "settings.public_profile"}}</dt><dd>{{if $u.ShowOwner}}{{$.L.T "settings.ro_on"}}{{else}}{{$.L.T "settings.ro_off"}}{{end}}</dd>
+    </dl>
+    <a class="btn primary" href="{{.Helink}}/settings#account" target="_blank" rel="noopener">{{$.L.T "settings.hub_edit"}} <span aria-hidden="true">↗</span></a>
     {{else}}
     <p class="muted small">{{$.L.T "settings.profile_intro"}}{{if and $u.Username.Valid $u.ShowOwner}} {{$.L.H "settings.profile_page" "name" $u.Username.String "base" .Base}}{{end}}</p>
     <div class="profile-photo">
