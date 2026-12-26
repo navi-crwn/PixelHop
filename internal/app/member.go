@@ -34,6 +34,8 @@ type dashData struct {
 	Tags    []db.TagCount
 	// Reminders are the reminder cards due now, by key (reminders.go).
 	Reminders map[string]bool
+	Lib       libraryState // view, sort, filters and page size of "My files" (library.go)
+	Albums    []db.AlbumRow
 }
 
 func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
@@ -43,18 +45,50 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	if pg < 1 {
 		pg = 1
 	}
-	const per = 48
+	per := libraryPer(q)
 	kind := q.Get("kind")
 	if kind != "image" && kind != "video" && kind != "pdf" {
 		kind = ""
 	}
-	ims, total, err := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Search: q.Get("q"), Tag: q.Get("tag"), Sort: q.Get("sort"), Kind: kind, Limit: per, Offset: (pg - 1) * per})
+	sort, dir := q.Get("sort"), q.Get("dir")
+	if !librarySorts[sort] {
+		sort = ""
+	}
+	if dir != "asc" && dir != "desc" {
+		dir = ""
+	}
+	albums, _ := a.db.Albums(r.Context(), u.ID)
+	album := q.Get("album")
+	iq := db.ImageQuery{UserID: u.ID, Search: q.Get("q"), Tag: q.Get("tag"), Sort: sort, Dir: dir, Kind: kind, Limit: per, Offset: (pg - 1) * per}
+	if album == "none" {
+		iq.NoAlbum = true
+	} else if album != "" {
+		iq.AlbumID = album
+		known := false
+		for _, al := range albums {
+			known = known || al.ID == album
+		}
+		if !known {
+			album, iq.AlbumID = "", ""
+		}
+	}
+	ims, total, err := a.db.Images(r.Context(), iq)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
+	// A page past the end (an old link, ?page=999) shows the last page, not "no files yet".
+	if pages := (total + per - 1) / per; pg > pages && pages > 0 {
+		pg = pages
+		iq.Offset = (pg - 1) * per
+		if ims, total, err = a.db.Images(r.Context(), iq); err != nil {
+			a.serverError(w, r, err)
+			return
+		}
+	}
 	used, _ := a.db.UserStorage(r.Context(), u.ID)
-	d := dashData{Images: ims, Total: total, Page: pg, Pages: (total + per - 1) / per, Query: q.Get("q"), Sort: q.Get("sort"),
+	d := dashData{Images: ims, Total: total, Page: pg, Pages: (total + per - 1) / per, Query: q.Get("q"), Sort: sort, Albums: albums,
+		Lib:  libraryState{Kind: kind, Query: q.Get("q"), Sort: sort, Dir: dir, Tag: q.Get("tag"), Album: album, View: a.libraryView(w, r), Per: per, Page: pg},
 		Used: used, Quota: u.QuotaBytes, Welcome: q.Has("welcome"), Kind: kind, Sum: a.db.UserSummary(r.Context(), u.ID), Tag: q.Get("tag"), Tags: a.db.UserTags(r.Context(), u.ID)}
 	if keys, _ := a.db.APIKeys(r.Context(), u.ID); keys != nil {
 		d.Keys = len(keys)

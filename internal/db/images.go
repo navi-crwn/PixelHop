@@ -132,6 +132,16 @@ func (d *DB) CountKeyRefs(ctx context.Context, key string) (int, error) {
 	return n, err
 }
 
+// sortColumns are the columns the file list can be sorted by, by the name the address uses.
+var sortColumns = map[string]string{
+	"name":  "COALESCE(NULLIF(title, ''), orig_name, id) COLLATE NOCASE",
+	"size":  "size",
+	"type":  "mime",
+	"dims":  "width*height",
+	"date":  "created_at",
+	"views": "views",
+}
+
 type ImageQuery struct {
 	UserID      int64  // 0 = any
 	AlbumID     string // "" = any
@@ -145,8 +155,12 @@ type ImageQuery struct {
 	// password, no expiry date, no content warning (own or the album's). What a bio page can embed.
 	Embeddable bool
 	Tag        string // only files with this tag
-	Limit      int
-	Offset     int
+	// Dir is "asc" or "desc" for a column sort (name, size, type, dims, date, views); "" keeps each sort's
+	// own direction. NoAlbum keeps only files in no album.
+	Dir     string
+	NoAlbum bool
+	Limit   int
+	Offset  int
 }
 
 func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
@@ -164,6 +178,9 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	if q.AlbumID != "" {
 		where = append(where, "album_id=?")
 		args = append(args, q.AlbumID)
+	}
+	if q.NoAlbum {
+		where = append(where, "album_id IS NULL")
 	}
 	if q.Listed {
 		where = append(where, "listed=1 AND hidden=0 AND private=0 AND pass_hash='' AND (expires_at=0 OR expires_at>?) AND content_warning='none' AND NOT EXISTS (SELECT 1 FROM albums WHERE albums.id=images.album_id AND albums.content_warning<>'none')")
@@ -188,8 +205,9 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 		args = append(args, "%,"+t[0]+",%")
 	}
 	if s := strings.TrimSpace(q.Search); s != "" {
-		where = append(where, "(id LIKE ? OR title LIKE ? OR orig_name LIKE ? OR tags LIKE ?)")
-		like := "%" + strings.NewReplacer("%", `\%`, "_", `\_`).Replace(s) + "%"
+		// ESCAPE makes the \% and \_ below literal: without it a search for "my_file" matched "myXfile" too.
+		where = append(where, `(id LIKE ? ESCAPE '\' OR title LIKE ? ESCAPE '\' OR orig_name LIKE ? ESCAPE '\' OR tags LIKE ? ESCAPE '\')`)
+		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
 		args = append(args, like, like, like, like)
 	}
 	w := ""
@@ -197,6 +215,10 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 		w = " WHERE " + strings.Join(where, " AND ")
 	}
 	order := map[string]string{"old": "created_at ASC", "views": "views DESC", "size": "size DESC", "album": "position ASC, created_at ASC"}[q.Sort]
+	// A column sort: a fixed list of columns, so nothing from the address reaches the SQL text.
+	if col, ok := sortColumns[q.Sort]; ok && (q.Dir == "asc" || q.Dir == "desc") {
+		order = col + " " + strings.ToUpper(q.Dir) + ", created_at DESC, id"
+	}
 	if order == "" {
 		order = "created_at DESC"
 	}

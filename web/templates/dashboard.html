@@ -106,28 +106,86 @@
 
     <div class="toolbar">
       <nav class="kind-tabs" aria-label="{{$.L.T "dash.file_type"}}">
-        <a href="?q={{$d.Query}}&sort={{$d.Sort}}#files" {{if not $d.Kind}}aria-current="page"{{end}}>{{$.L.T "dash.all"}} <span data-count="all">{{$files}}</span></a>
-        <a href="?kind=image&q={{$d.Query}}&sort={{$d.Sort}}#files" {{if eq $d.Kind "image"}}aria-current="page"{{end}}>{{$.L.T "albumedit.images"}} <span data-count="image">{{$d.Sum.Images}}</span></a>
-        <a href="?kind=video&q={{$d.Query}}&sort={{$d.Sort}}#files" {{if eq $d.Kind "video"}}aria-current="page"{{end}}>{{$.L.T "dash.videos"}} <span data-count="video">{{$d.Sum.Videos}}</span></a>
-        <a href="?kind=pdf&q={{$d.Query}}&sort={{$d.Sort}}#files" {{if eq $d.Kind "pdf"}}aria-current="page"{{end}}>{{$.L.T "dash.pdfs"}} <span data-count="pdf">{{$d.Sum.PDFs}}</span></a>
+        <a href="{{$d.URL "kind" ""}}" {{if not $d.Kind}}aria-current="page"{{end}}>{{$.L.T "dash.all"}} <span data-count="all">{{$files}}</span></a>
+        <a href="{{$d.URL "kind" "image"}}" {{if eq $d.Kind "image"}}aria-current="page"{{end}}>{{$.L.T "albumedit.images"}} <span data-count="image">{{$d.Sum.Images}}</span></a>
+        <a href="{{$d.URL "kind" "video"}}" {{if eq $d.Kind "video"}}aria-current="page"{{end}}>{{$.L.T "dash.videos"}} <span data-count="video">{{$d.Sum.Videos}}</span></a>
+        <a href="{{$d.URL "kind" "pdf"}}" {{if eq $d.Kind "pdf"}}aria-current="page"{{end}}>{{$.L.T "dash.pdfs"}} <span data-count="pdf">{{$d.Sum.PDFs}}</span></a>
       </nav>
-      <form method="get" role="search" action="#files">
+      <form method="get" role="search" action="#files" class="lib-filters">
         {{with $d.Kind}}<input type="hidden" name="kind" value="{{.}}">{{end}}
+        {{with $d.Tag}}<input type="hidden" name="tag" value="{{.}}">{{end}}
+        {{with $d.Lib.View}}<input type="hidden" name="view" value="{{.}}">{{end}}
         <input type="search" name="q" value="{{$d.Query}}" placeholder="{{$.L.T "dash.search_ph"}}" aria-label="{{$.L.T "dash.search"}}">
+        {{if $d.Albums}}<select name="album" aria-label="{{$.L.T "lib.album"}}" data-autosubmit>
+          <option value="">{{$.L.T "lib.album_any"}}</option>
+          <option value="none" {{if eq $d.Lib.Album "none"}}selected{{end}}>{{$.L.T "lib.album_none"}}</option>
+          {{range $d.Albums}}<option value="{{.ID}}" {{if eq $d.Lib.Album .ID}}selected{{end}}>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}} ({{.Count}})</option>{{end}}
+        </select>{{end}}
         <select name="sort" aria-label="{{$.L.T "dash.sort"}}" data-autosubmit>
           <option value="">{{$.L.T "dash.newest"}}</option>
           <option value="old" {{if eq $d.Sort "old"}}selected{{end}}>{{$.L.T "dash.oldest"}}</option>
           <option value="views" {{if eq $d.Sort "views"}}selected{{end}}>{{$.L.T "dash.most_viewed"}}</option>
           <option value="size" {{if eq $d.Sort "size"}}selected{{end}}>{{$.L.T "dash.largest"}}</option>
+          <option value="name" {{if eq $d.Sort "name"}}selected{{end}}>{{$.L.T "lib.sort_name"}}</option>
+          <option value="type" {{if eq $d.Sort "type"}}selected{{end}}>{{$.L.T "lib.col_type"}}</option>
+          <option value="dims" {{if eq $d.Sort "dims"}}selected{{end}}>{{$.L.T "lib.col_dims"}}</option>
+        </select>
+        {{if and $d.Lib.Dir (ne $d.Sort "")}}<select name="dir" aria-label="{{$.L.T "lib.dir"}}" data-autosubmit>
+          <option value="asc" {{if eq $d.Lib.Dir "asc"}}selected{{end}}>▲ {{$.L.T "lib.asc"}}</option>
+          <option value="desc" {{if eq $d.Lib.Dir "desc"}}selected{{end}}>▼ {{$.L.T "lib.desc"}}</option>
+        </select>{{end}}
+        <select name="per" aria-label="{{$.L.T "lib.per_page"}}" data-autosubmit>
+          {{range list "24" "48" "96" "200"}}<option value="{{.}}" {{if eq (print $d.Lib.Per) .}}selected{{end}}>{{$.L.T "lib.n_per_page" "n" .}}</option>{{end}}
         </select>
         <button class="btn" type="submit">{{$.L.T "dash.search"}}</button>
       </form>
+      <nav class="view-switch" aria-label="{{$.L.T "lib.view"}}">
+        <a href="{{$d.URL "view" "details" "page" (print $d.Page)}}" {{if eq $d.Lib.View "details"}}aria-current="true"{{end}} title="{{$.L.T "lib.view_details"}}"><span aria-hidden="true">☰</span><span class="vs-label">{{$.L.T "lib.view_details"}}</span></a>
+        <a href="{{$d.URL "view" "tiles" "page" (print $d.Page)}}" {{if eq $d.Lib.View "tiles"}}aria-current="true"{{end}} title="{{$.L.T "lib.view_tiles"}}"><span aria-hidden="true">▦</span><span class="vs-label">{{$.L.T "lib.view_tiles"}}</span></a>
+        <a href="{{$d.URL "view" "large" "page" (print $d.Page)}}" {{if eq $d.Lib.View "large"}}aria-current="true"{{end}} title="{{$.L.T "lib.view_large"}}"><span aria-hidden="true">◼</span><span class="vs-label">{{$.L.T "lib.view_large"}}</span></a>
+        <a href="{{$d.URL "view" "small" "page" (print $d.Page)}}" {{if eq $d.Lib.View "small"}}aria-current="true"{{end}} title="{{$.L.T "lib.view_small"}}"><span aria-hidden="true">⁙</span><span class="vs-label">{{$.L.T "lib.view_small"}}</span></a>
+      </nav>
     </div>
 
-    {{if $d.Tags}}<nav class="kind-tabs tag-tabs" aria-label="{{$.L.T "view.tags"}}">{{range $d.Tags}}<a href="?tag={{.Tag}}#files" {{if eq $d.Tag .Tag}}aria-current="page"{{end}}>{{.Tag}} <span>{{.Count}}</span></a>{{end}}</nav>{{end}}
-    <div class="gallery" id="my-gallery" {{if not $d.Images}}hidden{{end}}>
+    {{if $d.Tags}}<nav class="kind-tabs tag-tabs" aria-label="{{$.L.T "view.tags"}}">{{range $d.Tags}}<a href="{{if eq $d.Tag .Tag}}{{$d.URL "tag" ""}}{{else}}{{$d.URL "tag" .Tag}}{{end}}" {{if eq $d.Tag .Tag}}aria-current="page"{{end}}>{{.Tag}} <span>{{.Count}}</span></a>{{end}}</nav>{{end}}
+    {{if eq $d.Lib.View "details"}}
+    <div class="gallery details" id="my-gallery" data-view="details" {{if not $d.Images}}hidden{{end}}>
+      <div class="scroll-x"><table class="files">
+        <thead><tr>
+          <th class="w-chk"><span class="sr">{{$.L.T "dash.select"}}</span></th><th class="w-thumb"></th>
+          <th aria-sort="{{$d.SortState "name"}}"><a href="{{$d.SortURL "name"}}">{{$.L.T "lib.col_name"}} {{$d.SortMark "name"}}</a></th>
+          <th aria-sort="{{$d.SortState "size"}}" class="num"><a href="{{$d.SortURL "size"}}">{{$.L.T "lib.col_size"}} {{$d.SortMark "size"}}</a></th>
+          <th aria-sort="{{$d.SortState "dims"}}" class="num"><a href="{{$d.SortURL "dims"}}">{{$.L.T "lib.col_dims"}} {{$d.SortMark "dims"}}</a></th>
+          <th aria-sort="{{$d.SortState "type"}}"><a href="{{$d.SortURL "type"}}">{{$.L.T "lib.col_type"}} {{$d.SortMark "type"}}</a></th>
+          <th aria-sort="{{$d.SortState "date"}}"><a href="{{$d.SortURL "date"}}">{{$.L.T "lib.col_date"}} {{$d.SortMark "date"}}</a></th>
+          <th>{{$.L.T "lib.album"}}</th>
+          <th>{{$.L.T "lib.col_access"}}</th>
+          <th aria-sort="{{$d.SortState "views"}}" class="num"><a href="{{$d.SortURL "views"}}">{{$.L.T "lib.col_views"}} {{$d.SortMark "views"}}</a></th>
+          <th class="w-act"><span class="sr">{{$.L.T "dash.actions"}}</span></th>
+        </tr></thead>
+        <tbody>
+        {{range $d.Images}}
+        <tr class="tile" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}">
+          <td class="w-chk"><input class="tick" type="checkbox" value="{{.ID}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}"></td>
+          <td class="w-thumb"><a href="/{{.ID}}" tabindex="-1"><img src="{{thumb .}}" alt="" loading="lazy" width="40" height="40" style="background:{{.Color}}"></a></td>
+          <td class="name"><a href="/{{.ID}}" title="{{.OrigName}}">{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</a>{{if .OrigName}}<small class="muted">{{.OrigName}}</small>{{end}}</td>
+          <td class="num nw">{{bytes .Size}}</td>
+          <td class="num nw">{{if .Width}}{{dims .Width .Height}}{{else}}—{{end}}</td>
+          <td class="nw">{{if eq .Kind "video"}}▶ {{else if eq .Kind "pdf"}}📄 {{end}}{{.Ext}}</td>
+          <td class="nw"><time datetime="{{iso .CreatedAt}}" title="{{date .CreatedAt}}">{{date .CreatedAt}}</time></td>
+          <td class="cut">{{if .AlbumID.Valid}}<a href="/a/{{.AlbumID.String}}">{{$d.AlbumTitle .AlbumID.String}}</a>{{else}}<span class="muted">—</span>{{end}}</td>
+          <td class="nw">{{if .Hidden}}<span class="pill bad">{{$.L.T "dash.hidden"}}</span>{{else if .Private}}<span class="pill warn">{{$.L.T "dash.only_you"}}</span>{{else if .Locked}}<span class="pill warn">{{$.L.T "form.password"}}</span>{{else if .Listed}}<span class="pill acc">{{$.L.T "dash.profile_badge"}}</span>{{else}}<span class="muted">{{$.L.T "lib.link_only"}}</span>{{end}}{{if .ExpiresAt}} <span class="pill warn">{{$.L.Until .ExpiresAt}}</span>{{end}}</td>
+          <td class="num nw">{{.Views}}</td>
+          <td class="w-act nw"><span class="qa-row">{{template "lib-quick" (withL $.L .)}}</span></td>
+        </tr>
+        {{end}}
+        </tbody>
+      </table></div>
+    </div>
+    {{else}}
+    <div class="gallery{{if eq $d.Lib.View "large"}} large{{else if eq $d.Lib.View "small"}} small{{end}}" id="my-gallery" data-view="{{$d.Lib.View}}" {{if not $d.Images}}hidden{{end}}>
       {{range $d.Images}}
-      <div class="tile" style="background:{{.Color}}" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}">
+      <div class="tile" style="background:{{.Color}}" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" title="{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}} · {{bytes .Size}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}">
         <a href="/{{.ID}}"><img src="{{thumb .}}" alt="{{.Title}}" loading="lazy"></a>
         {{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}
         {{if .ExpiresAt}}<span class="pill warn badge"><svg width="11" height="11"><use href="#i-clock"/></svg>{{$.L.Until .ExpiresAt}}</span>{{end}}
@@ -136,24 +194,31 @@
         {{if .Listed}}<span class="pill acc badge" style="top:auto;bottom:8px" title="{{$.L.T "dash.listed_title"}}"><svg width="11" height="11"><use href="#i-users"/></svg>{{$.L.T "dash.profile_badge"}}</span>{{end}}
         <input class="tick" type="checkbox" value="{{.ID}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}">
         {{if eq .Kind "image"}}<a class="tile-edit" href="/tools?src={{.ID}}" title="{{$.L.T "Edit in studio"}}" aria-label="{{$.L.T "Edit in studio"}}"><svg width="15" height="15"><use href="#i-edit"/></svg></a>{{end}}
-        <div class="cap"><span>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</span><span><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-eye"/></svg> {{.Views}}</span></div>
+        <div class="tile-quick">{{template "lib-quick" (withL $.L .)}}</div>
+        <div class="cap"><span>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</span>{{if ne $d.Lib.View "small"}}<span class="tile-meta">{{bytes .Size}}{{if eq $d.Lib.View "large"}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}{{end}}</span>{{end}}<span><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-eye"/></svg> {{.Views}}</span></div>
       </div>
       {{end}}
     </div>
+    {{end}}
     {{if gt $d.Pages 1}}
     <nav class="pager" aria-label="{{$.L.T "dash.pages"}}">
-      {{if gt $d.Page 1}}<a class="btn sm" href="?page={{add $d.Page -1}}&kind={{$d.Kind}}&q={{$d.Query}}&sort={{$d.Sort}}#files">{{$.L.T "dash.prev"}}</a>{{end}}
-      <span class="btn sm ghost">{{$.L.T "explore.page" "page" $d.Page "pages" $d.Pages}}</span>
-      {{if lt $d.Page $d.Pages}}<a class="btn sm" href="?page={{add $d.Page 1}}&kind={{$d.Kind}}&q={{$d.Query}}&sort={{$d.Sort}}#files">{{$.L.T "dash.next"}}</a>{{end}}
+      {{if gt $d.Page 1}}<a class="btn sm ghost" href="{{$d.URL "page" "1"}}" aria-label="{{$.L.T "lib.first"}}">«</a><a class="btn sm" href="{{$d.URL "page" (print (add $d.Page -1))}}" rel="prev">‹ {{$.L.T "dash.prev"}}</a>{{end}}
+      {{range $d.PageList}}{{if eq . 0}}<span class="pager-gap" aria-hidden="true">…</span>{{else if eq . $d.Page}}<span class="btn sm primary" aria-current="page">{{.}}</span>{{else}}<a class="btn sm ghost" href="{{$d.URL "page" (print .)}}">{{.}}</a>{{end}}{{end}}
+      {{if lt $d.Page $d.Pages}}<a class="btn sm" href="{{$d.URL "page" (print (add $d.Page 1))}}" rel="next">{{$.L.T "dash.next"}} ›</a><a class="btn sm ghost" href="{{$d.URL "page" (print $d.Pages)}}" aria-label="{{$.L.T "lib.last"}}">»</a>{{end}}
+      <span class="muted small">{{$.L.T "explore.page" "page" $d.Page "pages" $d.Pages}}</span>
     </nav>
     {{end}}
     {{if not $d.Images}}
     <div class="empty" id="dash-empty">
       <svg width="40" height="40" style="margin:0 auto 10px;opacity:.6"><use href="#i-image"/></svg>
-      {{if or $d.Query $d.Kind}}<p>{{$.L.T "dash.nothing"}}{{with $d.Query}} {{$.L.T "dash.matching" "q" .}}{{end}}.</p><a class="btn" href="/dashboard#files">{{$.L.T "dash.show_all"}}</a>
+      {{if or $d.Query $d.Kind $d.Tag $d.Lib.Album}}<p>{{$.L.T "dash.nothing"}}{{with $d.Query}} {{$.L.T "dash.matching" "q" .}}{{end}}.</p><a class="btn" href="/dashboard#files">{{$.L.T "dash.show_all"}}</a>
       {{else}}<p>{{$.L.T "dash.empty"}}</p>{{end}}
     </div>
     {{end}}
   </section>
 </div>
 {{end}}
+
+{{/* Open, Copy link and Download for one file, on every row and tile of "My files", so nobody has to open the
+     file's page to get its link. */}}
+{{define "lib-quick"}}{{$L := .L}}{{with .O}}<a class="qa" href="/{{.ID}}" target="_blank" rel="noopener" title="{{$L.T "lib.open"}}" aria-label="{{$L.T "lib.open"}}"><svg width="14" height="14"><use href="#i-eye"/></svg></a><button class="qa" type="button" data-copy-link title="{{$L.T "lib.copy_link"}}" aria-label="{{$L.T "lib.copy_link"}}"><svg width="14" height="14"><use href="#i-link"/></svg></button><a class="qa" href="{{direct .}}?download" title="{{$L.T "lib.download"}}" aria-label="{{$L.T "lib.download"}}"><svg width="14" height="14"><use href="#i-down"/></svg></a>{{end}}{{end}}

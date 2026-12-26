@@ -126,6 +126,13 @@
 
   // ---------- generic helpers wired by data attributes ----------
   document.addEventListener('click', function (e) {
+    // "Copy link" on a row or tile of My files: the file's page; with Alt (or Option) the direct file link.
+    var cl = e.target.closest('[data-copy-link]');
+    if (cl) {
+      var row = cl.closest('.tile');
+      if (row) copy(e.altKey ? row.dataset.direct : row.dataset.page);
+      return;
+    }
     var b = e.target.closest('[data-copy],[data-copy-text],[data-copy-prev]');
     if (b) {
       if (b.dataset.copyText) copy(b.dataset.copyText);
@@ -538,6 +545,24 @@
     function addToGallery(im) {
       var g = $('#my-gallery'); if (!g || im.duplicate || g.querySelector('[data-id="' + im.id + '"]')) return;
       g.hidden = false; if ($('#dash-empty')) $('#dash-empty').remove();
+      // The Details view is a table: the new file is a short row at the top (the full row comes with a reload).
+      var body = g.querySelector('tbody');
+      if (body) {
+        var tr = document.createElement('tr'); tr.className = 'tile fresh'; tr.dataset.id = im.id;
+        tr.dataset.direct = im.url; tr.dataset.page = im.view_url;
+        var c0 = document.createElement('td'); c0.className = 'w-chk';
+        var tk = document.createElement('input'); tk.type = 'checkbox'; tk.className = 'tick'; tk.value = im.id; tk.setAttribute('aria-label', T('Select {title}', { title: im.title || im.id }));
+        c0.appendChild(tk); tr.appendChild(c0);
+        var c1 = document.createElement('td'); c1.className = 'w-thumb';
+        var ti = document.createElement('img'); ti.src = im.thumb_url; ti.alt = ''; ti.width = 40; ti.height = 40; c1.appendChild(ti); tr.appendChild(c1);
+        var c2 = document.createElement('td'); c2.className = 'name'; c2.colSpan = 9;
+        var ln = document.createElement('a'); ln.href = im.view_url; ln.textContent = im.title || im.id; c2.appendChild(ln);
+        var nw = document.createElement('span'); nw.className = 'pill acc'; nw.textContent = T('new'); c2.appendChild(document.createTextNode(' ')); c2.appendChild(nw);
+        tr.appendChild(c2);
+        body.prepend(tr);
+        var cn = $('[data-stat="files"]'); if (cn) cn.textContent = +cn.textContent + 1;
+        return;
+      }
       var tile = document.createElement('div'); tile.className = 'tile fresh'; tile.dataset.id = im.id;
       tile.dataset.direct = im.url; tile.dataset.page = im.view_url;
       var a = document.createElement('a'); a.href = im.view_url;
