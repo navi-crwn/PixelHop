@@ -6,6 +6,8 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ### Changed
 - **Settings, Public profile (HOP ID accounts).** Your name, username, bio, website and profile setting are now shown as plain text with a lock note saying they are kept in your HOP ID, and the "Edit at HOP ID" button opens it in a new tab. Before, they looked like normal fields that silently refused typing.
+- **Dashboard.** Once you have files, "My files" now comes right after a slim upload row (drop, paste, Choose files and From a link all still work), and the numbers, getting-started card and shortcuts move below it. Before, your files started about a screen down. A new account still sees the full welcome layout.
+- **My files, Tiles, Large and Small icons.** Every tile now shows the file name; size, views and date appear when you point at it. On phones the All / Images / Videos / PDFs tabs wrap onto a second line instead of being cut off, and a long row of tags fades at the edge so you can tell it scrolls.
 
 ### Fixed
 - **Empty albums.** Opening an album that has no files no longer shows the "image may have expired" error page. You, the owner, now see "No files in this album yet" with buttons to add files you already uploaded or upload new ones; visitors see a short "This album has no files yet" page. Why: an empty album is not a broken link, and the empty card on My albums led nowhere.
