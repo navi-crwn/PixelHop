@@ -11,6 +11,7 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 - **API.** GET /api/v1/images accepts kind (image, video or pdf) and not_album (leave out the files of one album).
 - **Trash, "Restore all".** A new button next to "Empty the trash" brings every file in the trash back in one go (it says how many). Before, you had to restore files one at a time.
 - **My files, tags on every file.** Details, Tiles, Large icons and Small icons now show each file's tags as small chips (Small icons shows the first one). Click a chip to see only the files with that tag. Before, tags were only visible in the tag row above the list and on the file's own page.
+- **Albums, "Download all (ZIP)".** An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file. Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file.
 
 ### Changed
 - **Settings, Public profile (HOP ID accounts).** Your name, username, bio, website and profile setting are now shown as plain text with a lock note saying they are kept in your HOP ID, and the "Edit at HOP ID" button opens it in a new tab. Before, they looked like normal fields that silently refused typing.
