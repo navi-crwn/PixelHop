@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; Alojamiento de imágenes y taller fotográfico</p>
         <h1>Suelta una imagen, limpia metadatos, comparte al instante</h1>
-        <p class="lede">PixelHop ofrece subidas rápidas de imágenes, galerías de álbumes y un taller fotográfico privado en tu navegador. Enlaces cortos y limpios en p.hel.ink y tu panel en pixel.hel.ink. Binario único en Go, autoalojable, código abierto (MIT).</p>
+        <p class="lede">PixelHop sube tus imágenes, las ordena en álbumes y tiene un estudio de fotos que funciona en tu navegador. Los enlaces cortos están en p.hel.ink y tu panel en pixel.hel.ink. Es un solo programa en Go que puedes ejecutar en tu propio servidor, de código abierto con licencia MIT.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">Probar PixelHop</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">Ver el código</a>
@@ -80,13 +80,13 @@
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">Lo que hace PixelHop</h2>
       <ul class="features">
         <li><strong>Subidas rápidas y enlaces limpios</strong><p>Arrastra fotos o capturas para obtener enlaces cortos en p.hel.ink/{slug}, enlaces directos, Markdown y códigos incrustables.</p></li>
-        <li><strong>Metadatos eliminados por defecto</strong><p>Las coordenadas GPS, números de serie y etiquetas EXIF se eliminan reescribiendo el contenedor sin recomprimir los píxeles originales.</p></li>
-        <li><strong>Taller fotográfico privado en el navegador</strong><p>Comprime, redimensiona, recorta, convierte a WebP/AVIF, desenfoca detalles sensibles y aplica OCR directamente en tu navegador sin subir la imagen.</p></li>
-        <li><strong>Un solo inicio de sesión: HOP ID</strong><p>Inicia sesión con tu cuenta de SSO HOP ID en todas las aplicaciones HOP, o utiliza PixelHop como invitado.</p></li>
-        <li><strong>Álbumes y compartición masiva</strong><p>Sube varias imágenes a la vez en una galería adaptable, copia todos los enlaces en un clic o descarga un archivo ZIP completo.</p></li>
-        <li><strong>Enlaces con caducidad y privados</strong><p>Configura temporizadores de autodestrucción (10 minutos, 24 horas, 30 días) o protege con contraseña. Los invitados obtienen tokens de eliminación privados.</p></li>
-        <li><strong>ShareX y API REST</strong><p>Configuración directa para ShareX, subidas por CLI con pixelhop push y tokens de API personales para integraciones.</p></li>
-        <li><strong>Binario único en Go autoalojable</strong><p>Ejecutable Go ligero de ~16 MB con SQLite integrado, compatible con disco local o almacenamiento S3.</p></li>
+        <li><strong>Metadatos eliminados por defecto</strong><p>La posición GPS, los números de serie del dispositivo y otras etiquetas EXIF se eliminan reescribiendo el contenedor del archivo, así que la imagen nunca se vuelve a comprimir.</p></li>
+        <li><strong>Taller fotográfico privado en el navegador</strong><p>Comprime, cambia el tamaño, recorta, convierte a WebP o AVIF, difumina datos privados y lee texto con OCR en tu navegador, antes de subir nada. Con la sesión iniciada también puedes abrir una imagen que ya subiste.</p></li>
+        <li><strong>Un solo inicio de sesión: HOP ID</strong><p>Inicia sesión con HOP ID y usa la misma cuenta en todas las apps de HOP, o sube como invitado sin cuenta.</p></li>
+        <li><strong>Álbumes, etiquetas y descargas en ZIP</strong><p>Sube varias imágenes a la vez a un álbum, copia todos los enlaces con un clic o descarga un álbum entero como un solo archivo ZIP. Mis archivos muestra las etiquetas de cada archivo, y al hacer clic en una etiqueta ves solo los archivos que la tienen.</p></li>
+        <li><strong>Enlaces con caducidad y privados</strong><p>Haz que un enlace se borre solo a los 10 minutos, 24 horas o 30 días, o protégelo con una contraseña. Los invitados reciben un enlace privado para borrar lo que subieron.</p></li>
+        <li><strong>ShareX y API REST</strong><p>Ajustes de ShareX listos para usar, subidas desde la línea de comandos con pixelhop push y tokens de API personales para scripts.</p></li>
+        <li><strong>Binario único en Go autoalojable</strong><p>Funciona como un solo programa en Go de unos 16 MB con SQLite incluido, y guarda los archivos en el disco local o en cualquier almacenamiento compatible con S3.</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">Preguntas frecuentes</h2>
       <details>
         <summary>¿PixelHop reduce la calidad de mis imágenes?</summary>
-        <p>No. La eliminación de metadatos limpia encabezados EXIF y GPS sin volver a codificar los píxeles, preservando la fidelidad visual original.</p>
+        <p>No. PixelHop elimina los datos EXIF y GPS reescribiendo el contenedor del archivo sin volver a codificar los píxeles, así que la imagen se ve exactamente igual.</p>
       </details>
       <details>
         <summary>¿Necesito registrarme para subir imágenes?</summary>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>¿Puedo alojar PixelHop en mi servidor?</summary>
-        <p>Sí. PixelHop se compila en un binario autónomo en Go sin dependencias externas. Consulta las instrucciones en el README del repositorio.</p>
+        <p>Sí. PixelHop se compila en un solo programa en Go que no necesita nada más instalado para funcionar. El README del repositorio explica la instalación.</p>
       </details>
       <details>
         <summary>¿Dónde informo de errores o problemas de seguridad?</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">La familia HOP</h2>
-      <p>PixelHop forma parte de HOP, una suite de herramientas ligeras y autoalojables con inicio de sesión unificado.</p>
+      <p>PixelHop forma parte de HOP, un conjunto de herramientas pequeñas que puedes alojar tú mismo y que comparten un solo inicio de sesión.</p>
       <div class="table-wrap">
         <table>
           <thead>

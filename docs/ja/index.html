@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; 画像ホスティング＆フォトスタジオ</p>
         <h1>画像をドロップ、メタデータを消去、瞬時にシェア</h1>
-        <p class="lede">PixelHop は高速な画像アップロード、アルバムギャラリー、ブラウザ完結のフォトスタジオを提供します。p.hel.ink で短いリンクを発行し、pixel.hel.ink で管理。Go言語の単一バイナリ、セルフホスト可能、オープンソース（MIT）。</p>
+        <p class="lede">PixelHop は画像をアップロードしてアルバムに整理でき、ブラウザで動くフォトスタジオも備えています。短縮リンクは p.hel.ink、ダッシュボードは pixel.hel.ink にあります。自分のサーバーで動かせる 1 つの Go プログラムで、MIT ライセンスのオープンソースです。</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">PixelHop を試す</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">コードを見る</a>
@@ -80,13 +80,13 @@
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">PixelHop の機能</h2>
       <ul class="features">
         <li><strong>高速アップロードとクリーンなリンク</strong><p>写真やスクリーンショットをドロップして、p.hel.ink/{slug} の短縮URL、直リンク、Markdown、埋め込みコードを取得。</p></li>
-        <li><strong>位置情報・メタデータを自動除去</strong><p>GPS座標や端末シリアル、EXIF情報をコンテナ再構成により除去。元のピクセルを再圧縮しません。</p></li>
-        <li><strong>ブラウザ完結のフォトスタジオ</strong><p>圧縮、リサイズ、切り抜き、WebP/AVIF変換、モザイク処理、OCR文字認識をアップロード前にお使いの端末内で完結。</p></li>
-        <li><strong>全アプリ共通サインイン：HOP ID</strong><p>HOP ID シングルサインオンでHOPファミリー全体をシームレスに利用可能。ゲスト利用もサポート。</p></li>
-        <li><strong>アルバムと一括共有</strong><p>複数画像を一度にアップロードしてレスポンシブなギャラリーを作成。ワンクリックで全リンクをコピー、またはZIP一括保存。</p></li>
-        <li><strong>自動消滅リンクとパスワード保護</strong><p>自動消滅タイマー（10分、24時間、30日）や閲覧パスワードを設定可能。ゲストには専用の削除キーを発行。</p></li>
-        <li><strong>ShareX と REST API 対応</strong><p>ShareX の即時設定ファイル、pixelhop push コマンド、自動化用パーソナルAPIトークンを標準装備。</p></li>
-        <li><strong>Go単一バイナリでのセルフホスト</strong><p>約16MBの軽量Goバイナリ1つと内蔵SQLiteで動作。ローカルディスクおよびS3互換ストレージに対応。</p></li>
+        <li><strong>位置情報・メタデータを自動除去</strong><p>GPS の位置、機器のシリアル番号などの EXIF タグは、ファイルのコンテナを書き直して削除します。画像そのものが再圧縮されることはありません。</p></li>
+        <li><strong>ブラウザ完結のフォトスタジオ</strong><p>圧縮、リサイズ、切り抜き、WebP や AVIF への変換、個人情報のぼかし、OCR による文字の読み取りを、アップロードする前にブラウザ内で行えます。サインイン中は、アップロード済みの画像を開くこともできます。</p></li>
+        <li><strong>全アプリ共通サインイン：HOP ID</strong><p>HOP ID でサインインすると、すべての HOP アプリで同じアカウントを使えます。アカウントなしでゲストとしてアップロードすることもできます。</p></li>
+        <li><strong>アルバム、タグ、ZIP ダウンロード</strong><p>複数の画像をまとめてアルバムにアップロードし、全リンクをワンクリックでコピーしたり、アルバム全体を 1 つの ZIP ファイルでダウンロードしたりできます。マイファイルには各ファイルのタグが表示され、タグをクリックするとそのタグのファイルだけが表示されます。</p></li>
+        <li><strong>自動消滅リンクとパスワード保護</strong><p>リンクを 10 分、24 時間、30 日後に自動で消したり、パスワードで保護したりできます。ゲストには、アップロードしたものを削除するための非公開リンクが渡されます。</p></li>
+        <li><strong>ShareX と REST API 対応</strong><p>そのまま使える ShareX の設定、pixelhop push によるコマンドラインからのアップロード、スクリプト用の個人 API トークン。</p></li>
+        <li><strong>Go単一バイナリでのセルフホスト</strong><p>SQLite を内蔵した約 16 MB の Go プログラム 1 つで動き、ファイルはローカルディスクか S3 互換のストレージに保存します。</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">よくある質問</h2>
       <details>
         <summary>PixelHop は画像の画質を圧縮・劣化させますか？</summary>
-        <p>いいえ。メタデータの除去はファイル構造の書き換えのみで行われ、画像ピクセルの再エンコードは行われません。</p>
+        <p>いいえ。PixelHop はピクセルを再エンコードせずにファイルのコンテナを書き直して EXIF と GPS のデータを削除するので、画像の見た目はまったく変わりません。</p>
       </details>
       <details>
         <summary>画像のアップロードにアカウントは必須ですか？</summary>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>自分のサーバーでホストできますか？</summary>
-        <p>はい。外部ランタイム不要の単一バイナリとしてコンパイルされます。詳細はリポジトリの README をご覧ください。</p>
+        <p>はい。PixelHop は、ほかに何もインストールせずに動く 1 つの Go プログラムとしてビルドできます。設定方法はリポジトリの README にあります。</p>
       </details>
       <details>
         <summary>不具合やセキュリティ報告はどこへ連絡すればよいですか？</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">HOP ファミリー</h2>
-      <p>PixelHop は、統一サインインで連携する軽量・セルフホスト可能なツール群「HOP」の一員です。</p>
+      <p>PixelHop は HOP の一部です。HOP は自分でホストでき、1 つのサインインを共有する小さなツールの集まりです。</p>
       <div class="table-wrap">
         <table>
           <thead>
