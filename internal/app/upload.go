@@ -280,6 +280,10 @@ func (a *App) tooLarge(ctx context.Context, name string, u *db.User, limit int64
 
 func (a *App) readPart(ctx context.Context, fh *multipart.FileHeader, u *db.User) uploadInput {
 	in := uploadInput{name: fh.Filename}
+	if fh.Size == 0 {
+		in.err = userError{a.trc(ctx, "{name} is empty (0 bytes).", "name", fh.Filename)}
+		return in
+	}
 	imgMax := a.imageLimit(u)
 	if fh.Size > imgMax {
 		// Videos and PDFs may be bigger: keep them on disk.

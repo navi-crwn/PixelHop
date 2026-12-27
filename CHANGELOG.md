@@ -32,6 +32,13 @@ Albums can be downloaded as one ZIP file, My files shows tags on every file and 
 
 ### Fixed
 
+- **Uploading an empty file.** A file of 0 bytes is now refused with "zero.jpg is empty (0 bytes)." Before, the message said the image type was not supported.
+- **Long tags.** A tag longer than 24 characters is now cut without a dash left at the end. Before, a long tag cut at a space ended in "-" and did not match the same tag typed shorter.
+- **Trash, Restore clicked twice.** Clicking Restore again, or in a second tab after the file was already restored, now takes you back to the trash. Before, you got a "not found" page.
+- **Trash page title.** The browser tab and top bar of the trash now use your language. Before, they said "Trash" in every language.
+- **File names in "Add from my images" on phones.** The album editor's picker and the studio's "Open from My files" now show the file name under each picture on a phone too. Before, the rows were squeezed and the names were cut off.
+- **Settings, creating an API key.** Refreshing the page after you create a key no longer creates a second key. The new key is still shown once, on the API tab.
+- **Trash and hidden files.** A file the moderators had hidden now stays hidden when you put it in the trash and restore it, one by one or with "Restore all". Before, restoring it made it public again. In the trash, its card now says it was removed by the moderators instead of showing a broken picture.
 - **Empty albums.** Opening an album that has no files no longer shows the "image may have expired" error page. You, the owner, now see "No files in this album yet" with buttons to add files you already uploaded or upload new ones; visitors see a short "This album has no files yet" page. Why: an empty album is not a broken link, and the empty card on My albums led nowhere.
 - **HOP family links on your own server.** The HOP family menus (dashboard sidebar, app grid, footer, home page, About), the studio link "Make a QR code in LinkHop", the old /qr address and the "Part of" and Announcements links now point at the HOP ID site this PixelHop is connected to and at the apps that site lists, at their own addresses. Apps the HOP ID site does not list are not shown, and a PixelHop without a HOP ID site shows no family menus at all. Before, every copy of PixelHop linked to the public hel.ink apps, even on a private server. Why: a self-hosted family should lead to itself.
 - **Edit details on an image page.** The Save and Cancel buttons now stay pinned to the bottom of the dialog while you scroll through it. Before, on a laptop screen Save sat below the edge of the dialog and nothing showed it was there.

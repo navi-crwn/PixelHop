@@ -29,8 +29,13 @@ func (a *App) trashPage(w http.ResponseWriter, r *http.Request) {
 func (a *App) ownTrashed(w http.ResponseWriter, r *http.Request) *db.Image {
 	u := currentUser(r)
 	im, err := a.db.Image(r.Context(), r.PathValue("id"))
-	if err != nil || im.UserID.Int64 != u.ID || !a.db.Trashed(r.Context(), im.ID) {
+	if err != nil || im.UserID.Int64 != u.ID {
 		a.notFound(w, r)
+		return nil
+	}
+	if !a.db.Trashed(r.Context(), im.ID) {
+		// Already restored (a double click or a second tab): nothing left to do here.
+		http.Redirect(w, r, "/dashboard/trash", http.StatusSeeOther)
 		return nil
 	}
 	return im
