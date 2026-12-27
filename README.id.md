@@ -304,7 +304,7 @@ Semua yang dibutuhkan PixelHop ada di repositori publik: tanpa repositori privat
 | [Imperium](https://github.com/navi-crwn/Imperium) | Opsional, tetapi halaman admin PixelHop ada di sana | Panel admin untuk seluruh keluarga; butuh hub |
 | Font dan ubin keluarga | Tidak perlu dipasang: dimuat dari `hel.ink/hop-assets` | Tanpa hel.ink: font sistem, tanpa ubin melayang |
 
-- **Urutan pemasangan**: PixelHop sendiri dengan `./install.sh`. Untuk masuk dengan HOP ID, pasang [hub](https://github.com/navi-crwn/HEL.ink) dulu: `./install.sh --hub new` memasangnya di sebelahnya.
+- **Urutan pemasangan**: `./install.sh` menanyakan apakah PixelHop bergabung ke hub HOP yang sudah berjalan (`--hub existing`) atau memasang [hub](https://github.com/navi-crwn/HEL.ink) bersama PixelHop (`--hub new`). Memasang PixelHop saja tanpa hub tidak ditawarkan lagi.
 - **Pengaturan minimum**: `PIXELHOP_BASE_URL`; dengan hub: `HELINK_URL`, `HELINK_SSO_SECRET`; dengan Imperium: `PIXELHOP_CONTROL_URL`.
 - **Sendiri atau dalam keluarga**: PixelHop berjalan sendiri dengan akunnya sendiri. Dengan hub, orang juga bisa masuk dengan HOP ID dan keluar dari semua aplikasi sekaligus.
 - **Tanpa Imperium**: `/admin` hanya menampilkan pemberitahuan. Gunakan `pixelhop user add` dan API bertanda tangan `/hop/*` (akun pertama menjadi admin).

@@ -304,7 +304,7 @@ deploy/           примеры для nginx и systemd
 | [Imperium](https://github.com/navi-crwn/Imperium) | Необязательно, но страницы администрирования PixelHop находятся там | Панель администратора для всего семейства; нужен хаб |
 | Шрифты и плитки семейства | Ничего устанавливать не нужно: загружаются с `hel.ink/hop-assets` | Без hel.ink: системные шрифты, без плавающих плиток |
 
-- **Порядок установки**: PixelHop отдельно через `./install.sh`. Для входа через HOP ID сначала [хаб](https://github.com/navi-crwn/HEL.ink): `./install.sh --hub new` установит его рядом.
+- **Порядок установки**: `./install.sh` спрашивает, подключить ли PixelHop к уже работающему хабу HOP (`--hub existing`) или установить [хаб](https://github.com/navi-crwn/HEL.ink) вместе с PixelHop (`--hub new`). Установка PixelHop отдельно больше не предлагается.
 - **Минимальные настройки**: `PIXELHOP_BASE_URL`; с хабом: `HELINK_URL`, `HELINK_SSO_SECRET`; с Imperium: `PIXELHOP_CONTROL_URL`.
 - **Отдельно или в семействе**: PixelHop работает отдельно со своими учётными записями. С хабом можно также входить через HOP ID и выходить сразу из всех приложений.
 - **Без Imperium**: `/admin` показывает уведомление. Используйте `pixelhop user add` и подписанный API `/hop/*` (первая учётная запись — администратор).

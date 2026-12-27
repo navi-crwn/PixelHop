@@ -304,7 +304,7 @@ PixelHop に必要なものはすべて公開リポジトリにあります。�
 | [Imperium](https://github.com/navi-crwn/Imperium) | 任意。ただし PixelHop の管理ページはそこにあります | ファミリー全体の管理パネル。ハブが必要 |
 | ファミリーのフォントとタイル | インストール不要：`hel.ink/hop-assets` から読み込み | hel.ink がなければシステムフォント、浮遊タイルなし |
 
-- **インストール順**：PixelHop は `./install.sh` だけで動きます。HOP ID でのサインインには先に[ハブ](https://github.com/navi-crwn/HEL.ink)を。`./install.sh --hub new` が隣にインストールします。
+- **インストール順**：`./install.sh` は、PixelHop をすでに動いている HOP ハブに参加させるか（`--hub existing`）、PixelHop と一緒に[ハブ](https://github.com/navi-crwn/HEL.ink)をインストールするか（`--hub new`）を尋ねます。PixelHop だけを単体でインストールする選択肢はなくなりました。
 - **最小限の設定**：`PIXELHOP_BASE_URL`; ハブ利用時: `HELINK_URL`, `HELINK_SSO_SECRET`; Imperium 利用時: `PIXELHOP_CONTROL_URL`。
 - **単体かファミリーか**：PixelHop は独自のアカウントで単体で動きます。ハブがあれば HOP ID でサインインでき、全アプリから一度にサインアウトできます。
 - **Imperium なしの場合**：`/admin` には案内が表示されるだけです。`pixelhop user add` と署名付き `/hop/*` API（最初のアカウントが管理者）を使えます。

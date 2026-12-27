@@ -322,7 +322,7 @@ Tudo o que o PixelHop precisa está em repositórios públicos: nenhum repositó
 | [Imperium](https://github.com/navi-crwn/Imperium) | Opcional, mas as páginas de administração do PixelHop ficam lá | Painel de administração de toda a família; precisa do hub |
 | Fontes e blocos da família | Nada a instalar: carregados de `hel.ink/hop-assets` | Sem hel.ink: fontes do sistema, sem blocos flutuantes |
 
-- **Ordem de instalação**: o PixelHop sozinho com `./install.sh`. Para login com HOP ID, primeiro o [hub](https://github.com/navi-crwn/HEL.ink): `./install.sh --hub new` instala um ao lado.
+- **Ordem de instalação**: o `./install.sh` pergunta se o PixelHop deve entrar num hub HOP que você já tem (`--hub existing`) ou instalar o [hub](https://github.com/navi-crwn/HEL.ink) junto com o PixelHop (`--hub new`). Instalar o PixelHop sozinho não é mais oferecido.
 - **Configuração mínima**: `PIXELHOP_BASE_URL`; com o hub: `HELINK_URL`, `HELINK_SSO_SECRET`; com o Imperium: `PIXELHOP_CONTROL_URL`.
 - **Sozinho ou na família**: o PixelHop funciona sozinho, com contas próprias. Com um hub, as pessoas também podem entrar com HOP ID e sair de todos os apps de uma vez.
 - **Sem o Imperium**: `/admin` mostra um aviso. Use `pixelhop user add` e a API assinada `/hop/*` (a primeira conta é a de administrador).
