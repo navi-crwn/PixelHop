@@ -730,6 +730,7 @@
   "Uploaded": "已上传",
   "Password required": "需要密码",
   "Delete image": "删除图片",
+  "Trash": "回收站",
   "Deleted": "已删除",
   "Compress, resize, crop, convert, read text (OCR), remove backgrounds, blur faces and pick colors, privately in your browser.": "在浏览器中私密地压缩、调整大小、裁剪、转换、识别文字（OCR）、去除背景、模糊人脸并取色，一站式完成。",
   "Resize, convert, remove backgrounds, blur faces and upscale many images at once; download a ZIP or upload an album.": "一次对多张图片调整大小、转换格式、去除背景、模糊人脸和放大画质，然后下载 ZIP 压缩包或上传为相册。",

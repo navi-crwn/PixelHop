@@ -98,3 +98,13 @@ func TestTrashRestoreTwiceStaysInTrash(t *testing.T) {
 		t.Fatalf("someone else restoring: %d", rec.Code)
 	}
 }
+
+// The trash page's title (browser tab and top bar) was English in every language.
+func TestTrashTitleTranslated(t *testing.T) {
+	a, h := ssoApp(t)
+	u := linked(t, a, "trtitle", "trtitle@example.com")
+	page := fetch(h, "/dashboard/trash?lang=id", sessionFor(t, a, u.ID)).Body.String()
+	if !strings.Contains(page, "<title>Sampah · ") || strings.Contains(page, ">Trash<") {
+		t.Error("the Indonesian trash page still shows the English title")
+	}
+}
