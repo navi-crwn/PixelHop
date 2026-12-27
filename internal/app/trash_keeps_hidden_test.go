@@ -79,3 +79,22 @@ func TestTrashPageModeratedCard(t *testing.T) {
 		t.Error("an ordinary trashed file lost its thumbnail")
 	}
 }
+
+// Restore clicked twice, or in a second tab after the first already restored the file, lands back
+// in the trash instead of on a "not found" page. Someone else's file still gets a 404.
+func TestTrashRestoreTwiceStaysInTrash(t *testing.T) {
+	a, h := ssoApp(t)
+	u := linked(t, a, "twice", "twice@example.com")
+	other := linked(t, a, "twiceo", "twiceo@example.com")
+	addImage(t, a, u, "twic01")
+	a.db.TrashImage(t.Context(), "twic01")
+	cookie := sessionFor(t, a, u.ID)
+	for i := 0; i < 2; i++ {
+		if rec := post(h, "/dashboard/trash/twic01/restore", url.Values{}, cookie); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/dashboard/trash" {
+			t.Fatalf("restore #%d: %d → %q", i+1, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if rec := post(h, "/dashboard/trash/twic01/restore", url.Values{}, sessionFor(t, a, other.ID)); rec.Code != http.StatusNotFound {
+		t.Fatalf("someone else restoring: %d", rec.Code)
+	}
+}
