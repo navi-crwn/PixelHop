@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -56,5 +57,25 @@ func TestTrashRestoreKeepsModerationHide(t *testing.T) {
 	}
 	if rec := fetch(h, "/hidk04"); rec.Code != http.StatusNotFound {
 		t.Errorf("visitor opening a trashed file after unhide: %d, want 404", rec.Code)
+	}
+}
+
+// The trash page shows no broken picture for a file the moderators hid: its thumbnail is refused,
+// so the card says why instead.
+func TestTrashPageModeratedCard(t *testing.T) {
+	a, h := ssoApp(t)
+	ctx := t.Context()
+	u := linked(t, a, "hidcard", "hidcard@example.com")
+	addImage(t, a, u, "hidc01")
+	a.db.SetImageHidden(ctx, "hidc01", true)
+	a.db.TrashImage(ctx, "hidc01")
+	addImage(t, a, u, "hidc02")
+	a.db.TrashImage(ctx, "hidc02")
+	page := fetch(h, "/dashboard/trash", sessionFor(t, a, u.ID)).Body.String()
+	if strings.Contains(page, "/t/hidc01") || !strings.Contains(page, "This image was removed by the moderators.") {
+		t.Error("the moderated file's card still asks for its thumbnail or does not say it was removed")
+	}
+	if !strings.Contains(page, "/t/hidc02") {
+		t.Error("an ordinary trashed file lost its thumbnail")
 	}
 }
