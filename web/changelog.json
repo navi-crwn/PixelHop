@@ -97,6 +97,41 @@
         },
         {
           "type": "fixed",
+          "where": "Uploading an empty file",
+          "text": "A file of 0 bytes is now refused with \"zero.jpg is empty (0 bytes).\" Before, the message said the image type was not supported."
+        },
+        {
+          "type": "fixed",
+          "where": "Long tags",
+          "text": "A tag longer than 24 characters is now cut without a dash left at the end. Before, a long tag cut at a space ended in \"-\" and did not match the same tag typed shorter."
+        },
+        {
+          "type": "fixed",
+          "where": "Trash, Restore clicked twice",
+          "text": "Clicking Restore again, or in a second tab after the file was already restored, now takes you back to the trash. Before, you got a \"not found\" page."
+        },
+        {
+          "type": "fixed",
+          "where": "Trash page title",
+          "text": "The browser tab and top bar of the trash now use your language. Before, they said \"Trash\" in every language."
+        },
+        {
+          "type": "fixed",
+          "where": "File names in \"Add from my images\" on phones",
+          "text": "The album editor's picker and the studio's \"Open from My files\" now show the file name under each picture on a phone too. Before, the rows were squeezed and the names were cut off."
+        },
+        {
+          "type": "fixed",
+          "where": "Settings, creating an API key",
+          "text": "Refreshing the page after you create a key no longer creates a second key. The new key is still shown once, on the API tab."
+        },
+        {
+          "type": "fixed",
+          "where": "Trash and hidden files",
+          "text": "A file the moderators had hidden now stays hidden when you put it in the trash and restore it, one by one or with \"Restore all\". Before, restoring it made it public again. In the trash, its card now says it was removed by the moderators instead of showing a broken picture."
+        },
+        {
+          "type": "fixed",
           "where": "Empty albums",
           "text": "Opening an album that has no files no longer shows the \"image may have expired\" error page. You, the owner, now see \"No files in this album yet\" with buttons to add files you already uploaded or upload new ones; visitors see a short \"This album has no files yet\" page. Why: an empty album is not a broken link, and the empty card on My albums led nowhere."
         },
