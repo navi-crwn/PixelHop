@@ -115,6 +115,7 @@ Setelah unggahan, halaman menyebutkan jenis data apa yang dihapus. Pemeriksaanny
 Berbagi:
 - Setiap file mendapat tautan langsung, tautan halaman, Markdown, HTML, BBCode, dan kode QR, serta tag Open Graph agar pratinjau tampil benar di Discord, X, dan WhatsApp.
 - Album dari beberapa file, dengan judul, deskripsi, sampul, dan urutan yang bisa diubah kemudian. Album bisa disematkan di situs lain dengan iframe (`/a/{id}/embed`).
+- Seluruh album bisa diunduh sebagai satu file ZIP. Pemilik mendapat semua file, sedangkan pengunjung hanya mendapat file yang bisa dibuka siapa pun yang punya tautannya. Tempat sampah punya tombol Pulihkan semua, dan File saya menampilkan tag setiap file sebagai chip yang bisa diklik untuk menyaring.
 - Salin semua tautan sebuah album atau unggahan massal dalam satu format dengan satu klik.
 - Kedaluwarsa setelah 10 menit, 1 jam, 1 hari, 7 hari, 30 hari, atau 90 hari.
 - Setiap file bisa tidak terdaftar (bawaan), hanya untukmu, atau dilindungi kata sandi. File bisa diberi peringatan konten (sensitif atau dewasa); pengunjung mengonfirmasi dulu sebelum melihatnya. Pemilik bisa melarang gambarnya disematkan di situs lain.

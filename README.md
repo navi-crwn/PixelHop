@@ -111,6 +111,7 @@ After an upload, the page says which kinds of data were removed. The check is by
 Sharing:
 - Direct link, page link, Markdown, HTML, BBCode and a QR code for every file, and Open Graph tags so previews work in Discord, X and WhatsApp.
 - Albums from several files, with a title, description, cover and order you can edit later. An album can be embedded on another site with an iframe (`/a/{id}/embed`).
+- A whole album can be downloaded as one ZIP file. The owner gets every file, and visitors get only the files anyone with the link can open. The trash has a Restore all button, and My files shows each file's tags as chips you can click to filter.
 - Copy every link of an album or a bulk upload in one format.
 - Expiry after 10 minutes, 1 hour, 1 day, 7 days, 30 days or 90 days.
 - Each file is unlisted (the default), private to you, or behind a password. A file can carry a content warning (sensitive or adult); visitors confirm before they see it. Owners can refuse embedding of their images on other websites.

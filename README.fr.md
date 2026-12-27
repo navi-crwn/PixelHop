@@ -115,6 +115,7 @@ Après un téléversement, la page indique quels types de données ont été ret
 Partage :
 - Chaque fichier a un lien direct, un lien de page, du Markdown, du HTML, du BBCode et un code QR, ainsi que des balises Open Graph pour que les aperçus s'affichent bien dans Discord, X et WhatsApp.
 - Des albums à partir de plusieurs fichiers, avec un titre, une description, une couverture et un ordre modifiables ensuite. Un album peut être intégré à un autre site avec une iframe (`/a/{id}/embed`).
+- Un album entier peut être téléchargé en un seul fichier ZIP. Le propriétaire reçoit tous les fichiers, les visiteurs seulement ceux que toute personne ayant le lien peut ouvrir. La corbeille a un bouton Tout restaurer, et Mes fichiers affiche les tags de chaque fichier sous forme de pastilles qui filtrent d’un clic.
 - Copiez en un clic tous les liens d'un album ou d'un téléversement groupé, dans un format.
 - Expiration après 10 minutes, 1 heure, 1 jour, 7 jours, 30 jours ou 90 jours.
 - Chaque fichier est non répertorié (par défaut), visible par vous seul, ou protégé par un mot de passe. Un fichier peut porter un avertissement de contenu (sensible ou adulte) ; les visiteurs confirment avant de le voir. Les propriétaires peuvent refuser que leurs images soient intégrées à d'autres sites.

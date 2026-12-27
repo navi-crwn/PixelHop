@@ -115,6 +115,7 @@ Después de una subida, la página indica qué tipos de datos se eliminaron. La 
 Compartir:
 - Cada archivo tiene enlace directo, enlace de página, Markdown, HTML, BBCode y código QR, además de etiquetas Open Graph para que las vistas previas funcionen en Discord, X y WhatsApp.
 - Álbumes a partir de varios archivos, con título, descripción, portada y orden que puedes editar después. Un álbum se puede incrustar en otro sitio con un iframe (`/a/{id}/embed`).
+- Un álbum entero se puede descargar como un solo archivo ZIP. El propietario recibe todos los archivos y los visitantes solo los que puede abrir cualquiera con el enlace. La papelera tiene un botón Restaurar todo, y Mis archivos muestra las etiquetas de cada archivo como chips que filtran al hacer clic.
 - Copia con un clic todos los enlaces de un álbum o de una subida múltiple en un formato.
 - Caducidad a los 10 minutos, 1 hora, 1 día, 7 días, 30 días o 90 días.
 - Cada archivo puede ser no listado (por defecto), solo para ti o estar protegido con contraseña. Un archivo puede llevar un aviso de contenido (sensible o para adultos); los visitantes lo confirman antes de verlo. Los propietarios pueden impedir que sus imágenes se incrusten en otros sitios.

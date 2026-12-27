@@ -115,6 +115,7 @@ Depois de um envio, a página diz que tipos de dados foram removidos. A verifica
 Compartilhamento:
 - Cada arquivo tem link direto, link da página, Markdown, HTML, BBCode e QR code, além de tags Open Graph para que as prévias funcionem no Discord, no X e no WhatsApp.
 - Álbuns a partir de vários arquivos, com título, descrição, capa e ordem que você pode editar depois. Um álbum pode ser incorporado em outro site com um iframe (`/a/{id}/embed`).
+- Um álbum inteiro pode ser baixado como um único arquivo ZIP. O dono recebe todos os arquivos, e os visitantes só os que qualquer pessoa com o link pode abrir. A lixeira tem um botão Restaurar tudo, e Meus arquivos mostra as tags de cada arquivo como chips que filtram com um clique.
 - Copie todos os links de um álbum ou de um envio em lote, em um formato, com um clique.
 - Expiração após 10 minutos, 1 hora, 1 dia, 7 dias, 30 dias ou 90 dias.
 - Cada arquivo pode ficar fora das listas (padrão), visível só para você ou protegido por senha. Um arquivo pode ter um aviso de conteúdo (sensível ou adulto); os visitantes confirmam antes de vê-lo. Os donos podem recusar que suas imagens sejam incorporadas em outros sites.
