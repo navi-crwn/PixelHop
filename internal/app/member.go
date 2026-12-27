@@ -149,8 +149,21 @@ func (a *App) settingsData(r *http.Request) settingsData {
 	return settingsData{Start: settingsStartTabs[r.URL.Path], Keys: keys, Webhooks: hooks, HasPass: u.PassHash != "", BlockHotlinks: a.db.BlockHotlinks(r.Context(), u.ID), Sessions: a.sessionViews(r), Google: u.GoogleID.Valid, Notice: a.tr(r, settingsNotices[r.URL.Query().Get("ok")])}
 }
 
+// newKeyCookie carries a just-made API key from the form's redirect to the settings page, once:
+// answering the POST with the page itself made a refresh create a second key.
+const newKeyCookie = "ph_newkey"
+
 func (a *App) settingsPage(w http.ResponseWriter, r *http.Request) {
-	a.render(w, r, "settings", "Settings", a.settingsData(r))
+	d := a.settingsData(r)
+	if c, err := r.Cookie(newKeyCookie); err == nil {
+		http.SetCookie(w, &http.Cookie{Name: newKeyCookie, Value: "", Path: "/settings", MaxAge: -1, HttpOnly: true, Secure: a.cfg.SecureCookies()})
+		for _, k := range d.Keys { // only a key of this account
+			if len(c.Value) > 9 && k.Prefix == c.Value[:9] {
+				d.NewKey, d.Start = c.Value, "api"
+			}
+		}
+	}
+	a.render(w, r, "settings", "Settings", d)
 }
 
 func (a *App) savePassword(w http.ResponseWriter, r *http.Request) {
@@ -194,9 +207,10 @@ func (a *App) createKey(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	d := a.settingsData(r)
-	d.NewKey = key // shown once; only its hash is stored
-	a.render(w, r, "settings", "Settings", d)
+	// Shown once on the next page; only its hash is stored.
+	http.SetCookie(w, &http.Cookie{Name: newKeyCookie, Value: key, Path: "/settings", MaxAge: 300,
+		HttpOnly: true, Secure: a.cfg.SecureCookies(), SameSite: http.SameSiteStrictMode})
+	http.Redirect(w, r, "/settings#api", http.StatusSeeOther)
 }
 
 func (a *App) deleteKey(w http.ResponseWriter, r *http.Request) {
