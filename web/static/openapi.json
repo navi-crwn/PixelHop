@@ -754,7 +754,7 @@
         }
       },
       "delete": {
-        "summary": "Move a file to the trash (restorable for 7 days); delete it again or add permanent=1 to remove it for good",
+        "summary": "Move a file to the trash (restorable for 7 days), or remove it for good with permanent=1",
         "parameters": [
           {
             "name": "id",

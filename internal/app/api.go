@@ -201,8 +201,9 @@ func (a *App) apiDeleteImage(w http.ResponseWriter, r *http.Request) {
 	if im == nil {
 		return
 	}
-	// Your own files go to the trash first (restorable for a week); ?permanent=1, or an admin, removes for good.
-	if u := currentUser(r); u != nil && im.UserID.Int64 == u.ID && r.URL.Query().Get("permanent") != "1" && !a.db.Trashed(r.Context(), im.ID) {
+	// Your own files go to the trash (restorable for a week); ?permanent=1, or an admin, removes for good. Asking
+	// again changes nothing, nor the day it goes: a script that repeats a call must not destroy the file.
+	if u := currentUser(r); u != nil && im.UserID.Int64 == u.ID && r.URL.Query().Get("permanent") != "1" {
 		if err := a.db.TrashImage(r.Context(), im.ID); err != nil {
 			apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't delete"))
 			return
@@ -210,12 +211,7 @@ func (a *App) apiDeleteImage(w http.ResponseWriter, r *http.Request) {
 		apiOK(w, map[string]any{"deleted": im.ID, "trashed": true})
 		return
 	}
-	remove := func() error { return a.removeImage(r.Context(), im) }
-	if u := currentUser(r); u != nil && im.UserID.Int64 == u.ID && r.URL.Query().Get("permanent") != "1" {
-		// A second delete of a file in the trash. If it is restored at this moment, it stays.
-		remove = func() error { _, err := a.removeTrashed(r.Context(), im, time.Now().Unix()); return err }
-	}
-	if err := remove(); err != nil {
+	if err := a.removeImage(r.Context(), im); err != nil {
 		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't delete"))
 		return
 	}

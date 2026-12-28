@@ -4,24 +4,6 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
-### Added
-
-- **Album page, album editor, trash and public profile.** A list with more files than fit now ends with "Show more" and says how many you are looking at, such as "Showing 200 of 450 files". Before, an album page and its editor stopped at 200 files, the trash at 200 and a public profile at 120, and nothing on the page let you reach the rest. "Copy all links" on an album also takes every file. All nine languages.
-- **Uploading a video or PDF.** If the server cannot store a file at that moment, the upload tries again a few times and then shows a "Try again" button. The file itself is not sent a second time. Before, you had to start the whole upload over.
-- **Updating your own server.** update.sh has a new option --no-backup, which goes on when no copy of the database can be made.
-
-### Fixed
-
-- **"Download all (ZIP)", ticked files and "Download everything".** The ZIP now holds every file of an album. Before, it stopped after 200 without saying so. If a file cannot be read, the ZIP has a MISSING.txt that names it with its link. If something breaks halfway, the browser now reports a failed download instead of keeping a ZIP that looks complete. A large ZIP on a slow connection is no longer cut off after five minutes.
-- **Album editor, large albums.** Saving the order no longer mixes up the files after the first 200, and files you add go to the end.
-- **Image page, strip of an album.** The strip under a picture now shows the pictures around it. Before, it always showed the first 50 of the album.
-- **Trash, "Empty the trash".** It now deletes every file in the trash. Before, it stopped after 200.
-- **Trash, "Restore" and "Restore all".** A file you restore while the trash is being emptied, in another tab or by the weekly cleanup, keeps its file. Before, it could come back in the list and still lose its picture or video. The same goes for a guest upload you add to your account just as it expires.
-- **Videos.** A restart of the server while a video is being made smaller no longer leaves it as it was. The work starts again, and a failure is tried up to three times. Before, a video from an iPhone could stay in a format that many browsers do not play. A video you delete during this work no longer leaves a copy in storage.
-- **Uploading a video or PDF.** An upload now carries on after the server restarts, from the last part that arrived. Before, it failed with "this upload expired". An unfinished upload is kept for 6 hours after its last part.
-- **Albums removed by a moderator.** Every file of the album is removed. Before, files after the first 200 stayed online, and the size shown to the moderator counted only those 200.
-- **Updating your own server.** update.sh now stops, with the reason, when it cannot copy the database first, for example because the disk is full. Before, it showed the error and updated anyway, without a copy to go back to. It also checks the copy, and without sqlite3 it copies the newest changes too, which were left out before.
-- **Joining a HOP hub on your own server.** install.sh copies the database before it changes anything at the hub, says why when that fails, and now also copies the database of a Docker install. Before, a Docker install joined without a copy and without a word about it.
 One API key from HOP ID now works in PixelHop too, limits count for the whole account, and a file you delete or lock is gone from browser and CDN copies at once.
 
 ### Added
@@ -29,6 +11,9 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **API, keys from HOP ID.** A key you make at HOP ID (it starts with hlk_) now works here. Its scope decides what it can do: pixel:upload only uploads, pixel:read lists and reads your files, pixel:write uploads, edits and deletes. The first use sets up your PixelHop account if you never opened PixelHop. When HOP ID can't be reached, a key used in the last 10 minutes keeps working, and others get "try again in a minute" instead of "wrong key".
 - **API, limits per account.** All keys of an account together may send 60 requests a minute and 600 an hour, of which 30 and 300 may be uploads or changes. Every answer says what is left in the RateLimit headers, and a refused call says how long to wait. Using the site in your browser is not counted.
 - **API, hidden files.** The list of your files now says which ones the moderators removed, and which content warnings a moderator set.
+- **Album page, album editor, trash and public profile.** A list with more files than fit now ends with "Show more" and says how many you are looking at, such as "Showing 200 of 450 files". Before, an album page and its editor stopped at 200 files, the trash at 200 and a public profile at 120, and nothing on the page let you reach the rest. "Copy all links" on an album also takes every file. All nine languages.
+- **Uploading a video or PDF.** If the server cannot store a file at that moment, the upload tries again a few times and then shows a "Try again" button. The file itself is not sent a second time. Before, you had to start the whole upload over.
+- **Updating your own server.** update.sh has a new option --no-backup, which goes on when no copy of the database can be made.
 
 ### Changed
 
@@ -37,6 +22,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **API page.** It now lists what each kind of key can do, the limits of this server and the headers that report them, and says what deleting or restoring the same file twice does.
 - **Command line, pixelhop login.** It accepts keys from HOP ID, and keys that can only upload. Before, an upload-only key was refused although pushing files with it worked.
 - **Uploading the same file again.** You get the old link only when the new upload asks for the same things. With another expiry, album, content warning or profile setting, or when the old one is private or has a password, the file gets a new link. Before, "Delete after 1 hour" on a file you already had gave you the old link, which never expired.
+- **API, deleting a file twice.** Deleting a file that is already in the trash now changes nothing and answers 200, so a script that repeats a call does not lose it. Before, the second call removed the file for good. Add permanent=1 to do that.
 
 ### Fixed
 
@@ -51,8 +37,17 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.
 - **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
 - **Signing in with an e-mail address someone else used before.** You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them.
-- **Disk space.** Pieces of big uploads that were never finished are now removed when PixelHop starts and after six hours. Before, a restart left them on the disk for good.
 - **Privacy page, FAQ and Help.** They now say that a deleted file waits in your trash for 7 days, and that files uploaded without an account can have a time limit. Before, they said files were removed straight away, or kept forever.
+- **"Download all (ZIP)", ticked files and "Download everything".** The ZIP now holds every file of an album. Before, it stopped after 200 without saying so. If a file cannot be read, the ZIP has a MISSING.txt that names it with its link. If something breaks halfway, the browser now reports a failed download instead of keeping a ZIP that looks complete. A large ZIP on a slow connection is no longer cut off after five minutes.
+- **Album editor, large albums.** Saving the order no longer mixes up the files after the first 200, and files you add go to the end.
+- **Image page, strip of an album.** The strip under a picture now shows the pictures around it. Before, it always showed the first 50 of the album.
+- **Trash, "Restore" and "Restore all".** A file you restore while the trash is being emptied, in another tab or by the weekly cleanup, keeps its file. Before, it could come back in the list and still lose its picture or video. The same goes for a guest upload you add to your account just as it expires.
+- **Videos.** A restart of the server while a video is being made smaller no longer leaves it as it was. The work starts again, and a failure is tried up to three times. Before, a video from an iPhone could stay in a format that many browsers do not play. A video you delete during this work no longer leaves a copy in storage.
+- **Uploading a video or PDF.** An upload now carries on after the server restarts, from the last part that arrived. Before, it failed with "this upload expired". An unfinished upload is kept for 6 hours after its last part.
+- **Albums removed by a moderator.** Every file of the album is removed. Before, files after the first 200 stayed online, and the size shown to the moderator counted only those 200.
+- **Updating your own server.** update.sh now stops, with the reason, when it cannot copy the database first, for example because the disk is full. Before, it showed the error and updated anyway, without a copy to go back to. It also checks the copy, and without sqlite3 it copies the newest changes too, which were left out before.
+- **Joining a HOP hub on your own server.** install.sh copies the database before it changes anything at the hub, says why when that fails, and now also copies the database of a Docker install. Before, a Docker install joined without a copy and without a word about it.
+- **Disk space.** Temporary files that a stop or a broken upload left behind are now removed when PixelHop starts and after six hours. Before, they stayed on the disk for good.
 
 ### Security
 
@@ -60,7 +55,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Videos.** A video that does not fit in an MP4 file (some WebM and camera files) now loses its location and dates as well. If they can't be removed, the upload is refused. Before, such a video was stored as it came.
 - **Limits and blocked addresses.** A visitor can no longer pretend to have another address by sending Cloudflare's header: it counts only when Cloudflare made the connection. Nothing has to change in your nginx or Cloudflare settings. An IPv6 visitor now counts by connection (the /64 block), so changing the address inside it does not give a new allowance, and a block on one address holds for all of it.
 - **Content warnings set by a moderator.** The owner of a file or album can no longer remove them, also not by uploading the file again or taking it out of the album, and the edit form says why.
-- **Suspended accounts, files.** Unhiding one file of a suspended account no longer puts it back online before the suspension ends. Removing an album for breaking the rules now removes all its files, also past the first 200.
+- **Suspended accounts, files.** Unhiding one file of a suspended account no longer puts it back online before the suspension ends.
 
 ## [3.15.0] - 2026-12-27 - Album downloads, tags on every file and a tabbed album editor
 

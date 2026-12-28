@@ -485,7 +485,7 @@ func TestDeletedFilesWaitInTheTrash(t *testing.T) {
 		t.Fatal("a restored file works again")
 	}
 	call(t, h, "DELETE", "/api/v1/images/"+id, key, nil)
-	if rec, _ := call(t, h, "DELETE", "/api/v1/images/"+id, key, nil); rec.Code != 200 { // a second delete removes for good
+	if rec, _ := call(t, h, "DELETE", "/api/v1/images/"+id+"?permanent=1", key, nil); rec.Code != 200 { // a plain second delete leaves it there
 		t.Fatalf("permanent delete: %d", rec.Code)
 	}
 	if _, err := a.db.Image(context.Background(), id); err == nil {

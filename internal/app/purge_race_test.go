@@ -129,12 +129,20 @@ func TestRemovalLooksAgain(t *testing.T) {
 		t.Errorf("the smaller copy stayed in storage (%v)", err)
 	}
 
-	// The API: a second DELETE removes a trashed file for good, ?permanent=1 any file.
+	// The API: a second DELETE leaves the file in the trash and its day as it was, ?permanent=1 removes any file.
 	twice := add("twice")
 	for range 2 {
 		if _, r := call(t, h, "DELETE", "/api/v1/images/twice", key, nil); !r.Success {
 			t.Fatal(r.Error)
 		}
+		a.db.ExecContext(ctx, `UPDATE images SET deleted_at=1000 WHERE id='twice' AND deleted_at>0`)
+	}
+	kept(twice)
+	if at := a.db.DeletedAt(ctx, twice.ID); at != 1000 {
+		t.Errorf("a second DELETE moved the day in the trash: %d", at)
+	}
+	if _, r := call(t, h, "DELETE", "/api/v1/images/twice?permanent=1", key, nil); !r.Success {
+		t.Fatal(r.Error)
 	}
 	forGood := add("forgood")
 	if _, r := call(t, h, "DELETE", "/api/v1/images/forgood?permanent=1", key, nil); !r.Success {

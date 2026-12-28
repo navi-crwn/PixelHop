@@ -175,8 +175,8 @@ var tmpPrefixes = []string{"chunk-", "up-", "media-", "opt-"}
 const tmpMaxAge = 6 * time.Hour
 
 // cleanTmp removes what an upload that was never finished, or a stop halfway, left behind. A file that is
-// being written to is never old, and nothing takes six hours after its last write. At the start of the server
-// the pieces of big uploads go whatever their age: what they belonged to was only in memory.
+// being written to is never old, and nothing takes six hours after its last write. Older versions kept the pieces of big
+// uploads here and forgot them at a restart, so those go at the start whatever their age (now: DATA/uploads).
 func (a *App) cleanTmp(starting bool) {
 	root, err := os.OpenRoot(a.tmpDir()) // a link inside it cannot lead the deleting outside
 	if err != nil {
