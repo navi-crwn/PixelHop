@@ -257,7 +257,7 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	a.renderPage(w, r, "home", page{
 		Title: a.db.Setting(ctx, "seo_title", "Free image hosting with a built-in photo studio"),
 		Desc: a.db.Setting(ctx, "seo_description", "Drop an image, get a link. Strips GPS data, makes albums, works with ShareX. "+
-			"Edit, compress, convert, OCR and remove backgrounds right in your browser."),
+			"Edit, compress, convert and read text right in your browser."),
 		OGImage: a.cfg.BaseURL + "/static/img/social.jpg",
 		Data:    map[string]any{"Images": n, "Views": views},
 	})
@@ -265,7 +265,7 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) tools(w http.ResponseWriter, r *http.Request) {
 	a.renderPage(w, r, "tools", page{Title: "Photo studio", OCRLangs: joinLangs(a.ocrLanguages()),
-		Desc: "Compress, resize, crop, convert, read text (OCR), remove backgrounds, blur faces and pick colors, privately in your browser."})
+		Desc: "Compress, resize, crop, convert, read text (OCR), blur and pick colors in your browser. Members can also remove backgrounds and blur faces."})
 }
 
 func (a *App) batch(w http.ResponseWriter, r *http.Request) {

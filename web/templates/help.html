@@ -5,7 +5,7 @@
     <p class="muted">{{$.L.T "help.intro"}} {{with .Data}}{{$.L.H "help.email" "mail" .}}{{else}}{{$.L.T "help.report"}}{{end}}{{with .Feedback}} <a href="{{.}}" target="_blank" rel="noopener">{{$.L.T "contact.feedback"}}</a>{{end}}</p>
 
     <h2>{{$.L.T "home2.s1_uploading"}}</h2>
-    <details open><summary><b>{{$.L.T "help.q1"}}</b></summary><p>{{$.L.H "help.a1" "max_mb" .MaxMB "max_batch" .MaxBatch}}</p></details>
+    <details open><summary><b>{{$.L.T "help.q1"}}</b></summary><p>{{$.L.H "help.a1" "formats" (print "JPG, PNG, GIF, WebP, BMP" (or (and .RembgServer ", HEIC, AVIF") "")) "max_mb" .MaxMB "media_mb" .MemberMediaMB "max_batch" .MaxBatch}}</p></details>
     <details><summary><b>{{$.L.T "help.q2"}}</b></summary><p>{{$.L.H "help.a2"}}</p></details>
     <details><summary><b>{{$.L.T "help.q3"}}</b></summary><p>{{$.L.H "help.a3"}}</p></details>
     <details><summary><b>{{$.L.T "help.q4"}}</b></summary><p>{{$.L.H "help.a4"}}</p></details>
