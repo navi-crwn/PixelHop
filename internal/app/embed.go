@@ -28,6 +28,9 @@ var embedPage = template.Must(template.New("embed").Parse(`<!doctype html>
 <p class="f"><a href="{{.Page}}" target="_blank" rel="noopener">{{.Open}}</a></p>{{end}}
 </body></html>`))
 
+// embedMax is how many thumbnails of an album the frame for other sites shows.
+const embedMax = 60
+
 type embedImage struct {
 	Page, Thumb, Alt string
 	W, H             int
@@ -46,7 +49,7 @@ func (a *App) albumEmbed(w http.ResponseWriter, r *http.Request) {
 	}
 	// An owner who does not let other sites show their images gets a frame with only the link to the album.
 	refused := al.UserID.Valid && a.hotlinkRefused(w, r, al.UserID.Int64)
-	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: 60})
+	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: embedMax})
 	var list []embedImage
 	now := time.Now().Unix()
 	for _, im := range ims {

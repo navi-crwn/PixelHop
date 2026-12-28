@@ -281,7 +281,8 @@ func (a *App) help(w http.ResponseWriter, r *http.Request) {
 func (a *App) docs(w http.ResponseWriter, r *http.Request) {
 	a.renderPage(w, r, "docs", page{Title: "API & ShareX", Desc: a.tr(r, "Upload from scripts, apps and ShareX with the {site} API.", "site", a.cfg.SiteName),
 		Data: map[string]any{"HopID": a.cfg.SSOEnabled(), "MaxKeys": a.cfg.APIMaxKeys, "Limits": a.apiLimits(), "MaxWebhooks": maxWebhooks, "TrashDays": trashDays,
-			"ChunksPerMinute": chunksPerMinute, "ChunksPerHour": chunksPerHour, "RefusedPerMinute": refusedPerMinute}})
+			"ChunksPerMinute": chunksPerMinute, "ChunksPerHour": chunksPerHour, "RefusedPerMinute": refusedPerMinute,
+			"MaxSizes": maxVariants, "EmbedMax": embedMax}})
 }
 
 func (a *App) legal(w http.ResponseWriter, r *http.Request) {
