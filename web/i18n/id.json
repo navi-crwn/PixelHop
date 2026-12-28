@@ -1206,6 +1206,8 @@
   "send JSON": "kirim JSON",
   "send JSON like {example}": "kirim JSON seperti {example}",
   "couldn't save": "tidak bisa disimpan",
+  "This album was changed somewhere else after you opened this page.": "Album ini diubah di tempat lain setelah kamu membuka halaman ini.",
+  "This album was changed somewhere else after you opened this page. Save your changes over it?": "Album ini diubah di tempat lain setelah kamu membuka halaman ini. Timpa dengan perubahanmu?",
   "couldn't save this file": "file ini tidak bisa disimpan",
   "couldn't start the upload": "unggahan tidak bisa dimulai",
   "this upload expired; please start again": "unggahan ini sudah kedaluwarsa; mulai lagi dari awal",

@@ -313,7 +313,7 @@ func (a *App) fail(w http.ResponseWriter, r *http.Request, code int, msg string)
 }
 
 func (a *App) serverError(w http.ResponseWriter, r *http.Request, err error) {
-	a.log.Error("server error", "path", r.URL.Path, "err", err)
+	a.log.Error("server error", "path", logPath(r.URL.Path), "err", err)
 	a.fail(w, r, http.StatusInternalServerError, a.tr(r, "Something went wrong on our side. Please try again in a moment."))
 }
 

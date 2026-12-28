@@ -1000,4 +1000,6 @@ table.files .tag-chip { background: var(--panel-2); color: var(--muted); border:
 /* Album editor: Details, Files and Add from my images are tabs (the set-tabs look of Settings). */
 .ae-panel[hidden] { display: none !important; }
 .ae-details { max-width: 720px; }
+/* A long label takes two lines instead of pushing the page sideways. */
+@media (max-width: 480px) { .page-head .btn, .ae-details .btn { max-width: 100%; height: auto; min-height: var(--hop-ctl-h-sm); padding-block: 6px; white-space: normal; text-align: center; flex-shrink: 1; } .page-head .btn:not(.sm) { min-height: var(--hop-ctl-h); } }
 .ae-panel > h2:first-child { margin-top: 0; }

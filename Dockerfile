@@ -1,4 +1,4 @@
-# Two stages: build a static binary, then ship it on a distroless base (~25 MB image).
+# Two stages: build a static binary, then ship it on a distroless base (~46 MB image).
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./

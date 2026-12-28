@@ -23,6 +23,8 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Command line, pixelhop login.** It accepts keys from HOP ID, and keys that can only upload. Before, an upload-only key was refused although pushing files with it worked.
 - **Uploading the same file again.** You get the old link only when the new upload asks for the same things. With another expiry, album, content warning or profile setting, or when the old one is private or has a password, the file gets a new link. Before, "Delete after 1 hour" on a file you already had gave you the old link, which never expired.
 - **API, deleting a file twice.** Deleting a file that is already in the trash now changes nothing and answers 200, so a script that repeats a call does not lose it. Before, the second call removed the file for good. Add permanent=1 to do that.
+- **All pages, loading.** Styles, scripts and the pages for visitors without an account are now sent compressed, about a quarter of the size, also on a server of your own without a CDN.
+- **Settings, "Export my data".** account.json now also has the tags, content warning and expiry of each file, and the description, note, cover and content warning of each album.
 - **All pages in Indonesian.** Every page, message and help text now says "kamu". Before, some said "Anda" and some "kamu", at times on the same page. The legal page stays formal.
 
 ### Fixed
@@ -53,6 +55,10 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Signing out, what stays on the device.** Files you uploaded with your account are no longer listed under "Uploaded from this device" after you sign out. What you uploaded without an account stays there, with its delete link.
 - **Signing out, other tabs.** A tab that still shows your account now notices that you signed out, here or at HOP ID, and goes to the sign-in page. A picture that is open in the studio stays open.
 - **PixelHop as an app on your phone.** The page that says there is no connection is now in your language and has a "Try again" button. It also comes after four seconds when a connection hangs; before, the screen stayed empty. The shortcuts of the app icon are in your language too.
+- **Album editor and file details, open in two tabs.** Saving now sends only what you changed, so an older tab no longer undoes what you saved in another one. In the album editor, if both tabs changed the same thing, you are asked before it is written over. A picture that you made private in one tab stays private when you save a new title in another.
+- **Album editor and My albums on a phone.** Long button labels no longer push the page sideways in French, Russian, Spanish and Portuguese.
+- **Album ZIP.** A long title in Japanese, Chinese or Russian is no longer cut inside a letter, which made the name of the file unreadable.
+- **ShareX.** The settings file no longer asks for a link to delete the upload. Uploads with a key belong to your account and are deleted there.
 - **All pages, language.** Dates, error messages, the result of a webhook and the text of link previews are now in the language of the page. Before, many were in English, such as "28 Dec 2026" on a Japanese page.
 - **Counting one.** It now says "1 image" or "1 file", not "1 images", in every language that makes the difference.
 - **Settings, adding a webhook.** Refreshing the page after you add a webhook no longer adds it a second time. The secret is still shown once, on the API tab. You can now have up to 10 webhooks (before: 5), and sending more than 6 tests in a minute asks you to wait.
@@ -101,6 +107,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 
 ### Security
 
+- **Log of your own server.** The link a guest gets to delete a file is no longer written to the log in full. It works until the file is gone, so somebody who could read the log could have used it.
 - **API keys.** A key no longer opens the pages of your account (dashboard, settings, making more keys, deleting the account). It works for the API only.
 - **Photos with a second picture inside.** Phones can put a second picture or a short clip behind a photo, with its own location and camera details. PixelHop now removes that part, and everything else in a JPEG, PNG or WebP file that is not needed to show the picture. Before, it was stored with the photo.
 - **Files already on your own server.** Run "pixelhop clean-media" once after the update to take such data out of the pictures and videos you stored before. Add --dry-run to count them first. The site can stay online, every link keeps working, and you can stop it and go on later.

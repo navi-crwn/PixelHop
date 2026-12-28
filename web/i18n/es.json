@@ -1206,6 +1206,8 @@
   "send JSON": "envía JSON",
   "send JSON like {example}": "envía JSON como {example}",
   "couldn't save": "no se pudo guardar",
+  "This album was changed somewhere else after you opened this page.": "Este álbum se cambió en otro lugar después de que abrieras esta página.",
+  "This album was changed somewhere else after you opened this page. Save your changes over it?": "Este álbum se cambió en otro lugar después de que abrieras esta página. ¿Guardar tus cambios encima?",
   "couldn't save this file": "no se pudo guardar este archivo",
   "couldn't start the upload": "no se pudo iniciar la subida",
   "this upload expired; please start again": "esta subida caducó; empieza de nuevo",

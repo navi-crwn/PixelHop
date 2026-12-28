@@ -27,7 +27,8 @@ import (
 	"github.com/navi-crwn/pixelhop/web"
 )
 
-var Version = "3.7.0"
+// Version is set by the build (see the Makefile and the Dockerfile).
+var Version = "dev"
 
 type App struct {
 	hotlinks hotlinkCache
@@ -256,6 +257,7 @@ func (a *App) Handler() http.Handler {
 	h = securityHeaders(h)
 	h = a.withIP(h)
 	h = a.recoverer(h)
+	h = compress(h)
 	h = a.accessLog(h)
 	return h
 }

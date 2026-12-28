@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/navi-crwn/pixelhop/internal/db"
 )
@@ -75,7 +76,7 @@ func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 	}
 
 	z := a.newZip(w, r, zipName(al.Title, al.ID))
-	used := map[string]int{}
+	used := map[string]bool{}
 	for _, im := range files {
 		z.add(im, func(im *db.Image) string { return zipEntryName(im, used) })
 	}
@@ -109,7 +110,7 @@ func zipName(title, id string) string {
 
 // zipEntryName names a file inside the ZIP after its title (or original name), with its real extension,
 // never a path, and made unique with " (2)", " (3)".
-func zipEntryName(im *db.Image, used map[string]int) string {
+func zipEntryName(im *db.Image, used map[string]bool) string {
 	base := strings.TrimSpace(im.Title)
 	if base == "" {
 		base = strings.TrimSuffix(path.Base(strings.ReplaceAll(im.OrigName, `\`, "/")), path.Ext(im.OrigName))
@@ -120,20 +121,25 @@ func zipEntryName(im *db.Image, used map[string]int) string {
 		}
 		return c
 	}, base)
-	base = strings.Trim(base, ". ")
-	if len(base) > 100 {
-		base = base[:100]
-	}
+	base = strings.Trim(shorten(strings.Trim(base, ". "), 200), ". ") // with " (2)" and .webp below the 255 bytes of most disks
 	if base == "" {
 		base = im.ID
 	}
 	name := base + "." + im.Ext
-	key := strings.ToLower(name)
-	if n := used[key]; n > 0 {
-		used[key] = n + 1
-		name = base + " (" + strconv.Itoa(n+1) + ")." + im.Ext
-	} else {
-		used[key] = 1
+	for n := 2; used[strings.ToLower(name)]; n++ {
+		name = base + " (" + strconv.Itoa(n) + ")." + im.Ext
 	}
+	used[strings.ToLower(name)] = true
 	return name
+}
+
+// shorten cuts s to n bytes at most, never inside a letter.
+func shorten(s string, n int) string {
+	if s = strings.ToValidUTF8(s, "_"); len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }

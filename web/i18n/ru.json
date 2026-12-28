@@ -1206,6 +1206,8 @@
   "send JSON": "отправьте JSON",
   "send JSON like {example}": "отправьте JSON вида {example}",
   "couldn't save": "не удалось сохранить",
+  "This album was changed somewhere else after you opened this page.": "Этот альбом изменили в другом месте после того, как вы открыли эту страницу.",
+  "This album was changed somewhere else after you opened this page. Save your changes over it?": "Этот альбом изменили в другом месте после того, как вы открыли эту страницу. Сохранить ваши изменения поверх?",
   "couldn't save this file": "не удалось сохранить этот файл",
   "couldn't start the upload": "не удалось начать загрузку",
   "this upload expired; please start again": "срок этой загрузки истёк; начните заново",

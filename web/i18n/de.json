@@ -1206,6 +1206,8 @@
   "send JSON": "sende JSON",
   "send JSON like {example}": "sende JSON wie {example}",
   "couldn't save": "Speichern nicht möglich",
+  "This album was changed somewhere else after you opened this page.": "Dieses Album wurde anderswo geändert, nachdem du diese Seite geöffnet hast.",
+  "This album was changed somewhere else after you opened this page. Save your changes over it?": "Dieses Album wurde anderswo geändert, nachdem du diese Seite geöffnet hast. Mit deinen Änderungen überschreiben?",
   "couldn't save this file": "Diese Datei konnte nicht gespeichert werden",
   "couldn't start the upload": "Der Upload konnte nicht gestartet werden",
   "this upload expired; please start again": "Dieser Upload ist abgelaufen; bitte beginne von vorn",

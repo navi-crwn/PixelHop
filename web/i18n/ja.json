@@ -1206,6 +1206,8 @@
   "send JSON": "JSONを送信してください",
   "send JSON like {example}": "{example} のようなJSONを送信してください",
   "couldn't save": "保存できませんでした",
+  "This album was changed somewhere else after you opened this page.": "このページを開いたあとに、別の場所でこのアルバムが変更されました。",
+  "This album was changed somewhere else after you opened this page. Save your changes over it?": "このページを開いたあとに、別の場所でこのアルバムが変更されました。自分の変更で上書きしますか？",
   "couldn't save this file": "このファイルを保存できませんでした",
   "couldn't start the upload": "アップロードを開始できませんでした",
   "this upload expired; please start again": "このアップロードは期限切れです。最初からやり直してください",

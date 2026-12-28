@@ -1206,6 +1206,8 @@
   "send JSON": "请发送 JSON",
   "send JSON like {example}": "请发送 JSON，例如 {example}",
   "couldn't save": "无法保存",
+  "This album was changed somewhere else after you opened this page.": "打开此页面后，此相册在别处被修改过。",
+  "This album was changed somewhere else after you opened this page. Save your changes over it?": "打开此页面后，此相册在别处被修改过。要用你的修改覆盖吗？",
   "couldn't save this file": "无法保存此文件",
   "couldn't start the upload": "无法开始上传",
   "this upload expired; please start again": "此次上传已过期，请重新开始",

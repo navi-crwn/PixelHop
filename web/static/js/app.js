@@ -880,14 +880,30 @@
         // nginx or Cloudflare can answer with an HTML page (file too large, timeout): say what happened.
         return r.json().catch(function () { throw new Error(r.status === 413 ? T('That is too large for the server') : T('The server answered {status}. Try again in a moment.', { status: r.status })); });
       })
-      .then(function (j) { if (!j.success) throw new Error(j.error || T('Failed')); return j.data; });
+      .then(function (j) { if (!j.success) { var er = new Error(j.error || T('Failed')); er.changed = j.changed; throw er; } return j.data; });
+  }
+  // edited says whether a field differs from what the server put in the page. Only such fields are sent, so a page
+  // that was open for a while does not undo what was changed elsewhere in the meantime.
+  function edited(el) {
+    if (!el) return false;
+    if (el.tagName === 'SELECT') return !(el.options[el.selectedIndex] || { defaultSelected: true }).defaultSelected;
+    return el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue;
+  }
+  // saved makes v, which the server now has, the value to compare with.
+  function saved(el, v) {
+    if (el.tagName === 'SELECT') $$('option', el).forEach(function (o) { o.defaultSelected = o.value === v; });
+    else if (el.type === 'checkbox') el.defaultChecked = v;
+    else el.defaultValue = v;
   }
   var ren = $('#rename');
   if (ren) ren.addEventListener('click', function () {
     phPrompt({ title: T('New name for this image:'), value: $('#title').textContent.trim(), maxlength: 200, anchor: ren })
       .then(function (t) {
         if (t === null) return;
-        api('PATCH', '/api/v1/images/' + ren.dataset.id, { title: t }).then(function (d) { $('#title').textContent = d.title || d.id; toast(T('Renamed')); }, function (e) { toast(e.message, true); });
+        api('PATCH', '/api/v1/images/' + ren.dataset.id, { title: t }).then(function (d) {
+          $('#title').textContent = d.title || d.id; toast(T('Renamed'));
+          if ($('#e-title')) { $('#e-title').value = d.title; saved($('#e-title'), d.title); }
+        }, function (e) { toast(e.message, true); });
       });
   });
   // dialogs opened by buttons
@@ -901,13 +917,15 @@
     ef.addEventListener('change', sync); sync();
     $('#edit-image').addEventListener('close', function () {
       if ($('#edit-image').returnValue !== 'save') return;
-      var body = { title: $('#e-title').value, alt: $('#e-alt').value, tags: $('#e-tags').value.split(','), visibility: vis() };
+      var body = {}, cwEl = ef.querySelector('[name=content_warning]:checked'), wrEl = $('#e-warning-reason');
+      if (edited($('#e-title'))) body.title = $('#e-title').value;
+      if (edited($('#e-alt'))) body.alt = $('#e-alt').value;
+      if (edited($('#e-tags'))) body.tags = $('#e-tags').value.split(',');
+      if (edited(ef.querySelector('[name=vis]:checked')) || (vis() === 'password' && $('#e-pass').value)) body.visibility = vis();
       if (vis() === 'password' && $('#e-pass').value) body.password = $('#e-pass').value;
-      if ($('#e-listed')) body.listed = $('#e-listed').checked;
-      var cwEl = ef.querySelector('[name=content_warning]:checked');
-      if (cwEl) body.content_warning = cwEl.value;
-      var wrEl = $('#e-warning-reason');
-      if (wrEl) body.warning_reason = wrEl.value;
+      if (edited($('#e-listed'))) body.listed = $('#e-listed').checked;
+      if (edited(cwEl)) body.content_warning = cwEl.value;
+      if (edited(wrEl)) body.warning_reason = wrEl.value;
       api('PATCH', '/api/v1/images/' + ef.dataset.id, body).then(function () { location.reload(); }, function (e) { toast(e.message, true); });
     });
   }
@@ -930,6 +948,7 @@
     var on = lt.dataset.listed !== '1';
     api('PATCH', '/api/v1/images/' + lt.dataset.id, { listed: on }).then(function () {
       lt.dataset.listed = on ? '1' : ''; lt.querySelector('span').textContent = on ? T('On my profile') : T('Show on my profile');
+      if ($('#e-listed')) { $('#e-listed').checked = on; saved($('#e-listed'), on); }
       toast(on ? T('Now shown on your public profile') : T('Removed from your profile'));
     }, function (e) { toast(e.message, true); });
   });
@@ -1169,12 +1188,13 @@
   // ---------- album editor ----------
   var ae = $('#album-edit');
   if (ae) {
-    var grid = $('#ae-order'), aid = ae.dataset.id, removed = [], cover = null, dragged = null;
+    var grid = $('#ae-order'), aid = ae.dataset.id, removed = [], cover = null, dragged = null, moved = false, was = JSON.parse(ae.dataset.was);
     var sv = function (body) { return api('PATCH', '/api/v1/albums/' + aid, body); };
     grid.phGone = function (id) { return removed.indexOf(id) >= 0; }; // "Show more" must not bring these back
     grid.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]'); if (!b) return;
       var it = b.closest('.order-item');
+      if (b.dataset.act === 'left' || b.dataset.act === 'right') moved = true;
       if (b.dataset.act === 'left' && it.previousElementSibling) grid.insertBefore(it, it.previousElementSibling);
       if (b.dataset.act === 'right' && it.nextElementSibling) grid.insertBefore(it.nextElementSibling, it);
       if (b.dataset.act === 'cover') { $$('.order-item', grid).forEach(function (x) { x.classList.remove('is-cover'); }); it.classList.add('is-cover'); cover = it.dataset.id; }
@@ -1185,13 +1205,25 @@
     grid.addEventListener('dragover', function (e) {
       e.preventDefault(); var over = e.target.closest('.order-item'); if (!dragged || !over || over === dragged) return;
       var r = over.getBoundingClientRect(), after = (e.clientX - r.left) > r.width / 2;
-      grid.insertBefore(dragged, after ? over.nextSibling : over);
+      grid.insertBefore(dragged, after ? over.nextSibling : over); moved = true;
     });
     $('#ae-save').addEventListener('click', function () {
-      var body = { content_warning: $('#ae-warning').value, warning_reason: ($('#ae-warning-reason') || { value: '' }).value, title: $('#ae-title').value, description: $('#ae-desc').value, admin_note: $('#ae-note').value, remove: removed,
-        order: $$('.order-item', grid).map(function (x) { return x.dataset.id; }) };
+      var body = { was: was }, fields = { title: $('#ae-title'), description: $('#ae-desc'), admin_note: $('#ae-note'), content_warning: $('#ae-warning'), warning_reason: $('#ae-warning-reason') };
+      Object.keys(fields).forEach(function (k) { if (edited(fields[k])) body[k] = fields[k].value; });
+      if (removed.length) body.remove = removed;
+      if (moved) body.order = $$('.order-item', grid).map(function (x) { return x.dataset.id; });
       if (cover) body.cover_id = cover;
-      sv(body).then(function () { toast(T('Album saved')); removed = []; }, function (e) { toast(e.message, true); });
+      var done = function (d) {
+        toast(T('Album saved')); removed = []; moved = false; cover = null; was = d.was;
+        Object.keys(fields).forEach(function (k) { if (k in body) saved(fields[k], body[k]); });
+      };
+      sv(body).catch(function (e) {
+        if (!e.changed) throw e;
+        return phConfirm(T('This album was changed somewhere else after you opened this page. Save your changes over it?'), { ok: T('common.save'), anchor: $('#ae-save') }).then(function (yes) {
+          if (!yes) return null;
+          body.force = true; return sv(body);
+        });
+      }).then(function (d) { if (d) done(d); }).catch(function (e) { toast(e.message, true); });
     });
     // Tabs (Details, Files, Add): the server shows the one in ?tab=, so they work as plain links; here they
     // switch without a reload, and an old link to #add opens the Add tab. Every field stays on the page,

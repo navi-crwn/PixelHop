@@ -309,6 +309,55 @@ test('the studio fits on a laptop, signed in', async (t) => {
   assert.ok(list.y + list.height <= pic.y + 1 || list.x + list.width <= pic.x + 1 || pic.x + pic.width <= list.x + 1 || pic.y + pic.height <= list.y + 1, 'the tools lie on the picture');
 });
 
+test('no page slides sideways on a narrow phone, in any language', async (t) => {
+  const p = await open(t, '/dashboard', { member: true, viewport: { width: 360, height: 740 } }), bad = [];
+  const i = await seed(p);
+  const paths = ['/dashboard', '/dashboard/albums', '/dashboard/trash', '/settings', '/tools', '/tools/batch', '/' + i.tagged, '/a/' + i.album, '/a/' + i.album + '/edit', '/a/' + i.album + '/edit?tab=files', '/a/' + i.album + '/edit?tab=add'];
+  for (const lang of ['fr', 'ru', 'de', 'id', 'es', 'pt-BR', 'ja']) for (const path of paths) {
+    await p.goto(base + path + (path.includes('?') ? '&' : '?') + 'lang=' + lang);
+    const over = await p.evaluate(() => {
+      const w = document.documentElement.clientWidth;
+      if (document.documentElement.scrollWidth <= w) return null;
+      return [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > w + 1).slice(0, 3).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(', ') || 'by ' + (document.documentElement.scrollWidth - w);
+    });
+    if (over) bad.push(lang + ' ' + path + ': ' + over);
+  }
+  assert.deepEqual(bad, []);
+});
+
+// ---------- the same thing open twice ----------
+test('a second tab does not undo what the first one saved', async (t) => {
+  const p = await open(t, '/dashboard', { member: true }), i = await seed(p), q = await p.context().newPage();
+  const read = (path) => p.evaluate(async (u) => (await (await fetch(u)).json()).data, path);
+  const save = async (page) => { await page.click('#ae-save'); await page.waitForSelector('.toast'); await page.evaluate(() => document.querySelectorAll('.toast').forEach((x) => x.remove())); };
+  const edit = '/a/' + i.album + '/edit';
+  await p.goto(base + edit); await q.goto(base + edit);
+  await p.fill('#ae-title', 'Title of the first tab'); await save(p);
+  await q.fill('#ae-desc', 'Text of the second tab'); await save(q);
+  let al = await read('/api/v1/albums/' + i.album);
+  assert.deepEqual([al.title, al.description], ['Title of the first tab', 'Text of the second tab']);
+
+  // the same field: ask first
+  const asked = []; let answer = false;
+  q.on('dialog', (d) => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
+  await q.fill('#ae-title', 'Title of the second tab');
+  await q.click('#ae-save'); await q.waitForTimeout(500);
+  assert.equal(asked.length, 1); assert.match(asked[0], /changed somewhere else/);
+  assert.equal((await read('/api/v1/albums/' + i.album)).title, 'Title of the first tab');
+  answer = true; await save(q);
+  assert.equal((await read('/api/v1/albums/' + i.album)).title, 'Title of the second tab');
+  await q.fill('#ae-title', 'Summer'); await save(q); assert.equal(asked.length, 2, 'asks again after its own save');
+
+  // a file made private in one tab stays private when the other one saves a title
+  await p.goto(base + '/' + i.plain); await q.goto(base + '/' + i.plain);
+  const change = async (page, f) => { await page.click('[data-open-dialog="#edit-image"]'); await f(page); await Promise.all([page.waitForNavigation(), page.click('#edit-form button[value=save]')]); };
+  await change(p, (x) => x.check('#edit-form [name=vis][value=private]'));
+  await change(q, (x) => x.fill('#e-title', 'A new title'));
+  const im = await read('/api/v1/images/' + i.plain);
+  assert.deepEqual([im.title, im.private], ['A new title', true]);
+  await change(q, (x) => x.check('#edit-form [name=vis][value=unlisted]'));
+});
+
 // ---------- signing out, and no connection ----------
 // keep: the browser may keep a page in memory for Back, as it does for people (off by default in tests).
 async function backForward(t) {

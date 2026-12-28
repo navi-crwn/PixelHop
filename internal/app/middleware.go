@@ -197,7 +197,7 @@ func (a *App) recoverer(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				a.log.Error("panic", "err", fmt.Sprint(v), "path", r.URL.Path, "stack", string(debug.Stack()))
+				a.log.Error("panic", "err", fmt.Sprint(v), "path", logPath(r.URL.Path), "stack", string(debug.Stack()))
 				http.Error(w, a.tr(r, "Something went wrong on our side."), http.StatusInternalServerError)
 			}
 		}()
@@ -230,8 +230,19 @@ func (a *App) accessLog(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/healthz" {
 			return
 		}
-		a.log.Info("req", "m", r.Method, "p", r.URL.Path, "s", sw.status, "b", sw.n, "ms", time.Since(start).Milliseconds())
+		a.log.Info("req", "m", r.Method, "p", logPath(r.URL.Path), "s", sw.status, "b", sw.n, "ms", time.Since(start).Milliseconds())
 	})
+}
+
+// logPath is the path as the log may have it. A guest's delete link works until the file is gone, so whoever reads
+// the log could delete the file: the secret part is left out.
+func logPath(p string) string {
+	if rest, ok := strings.CutPrefix(p, "/delete/"); ok {
+		if id, _, ok := strings.Cut(rest, "/"); ok {
+			return "/delete/" + id + "/***"
+		}
+	}
+	return p
 }
 
 // ---- rate limiting ----

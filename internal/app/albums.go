@@ -3,6 +3,7 @@ package app
 import (
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -152,6 +153,10 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 		Order          []string `json:"order"`
 		Add            []string `json:"add"`
 		Remove         []string `json:"remove"`
+		// Was says what the sender saw before the change (albumTags). A field that somebody changed since then is
+		// not written over, unless Force says so; without Was it always is.
+		Was   map[string]string `json:"was"`
+		Force bool              `json:"force"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, albumMaxBody)).Decode(&body); err != nil {
 		apiError(w, http.StatusBadRequest, a.tr(r, "send JSON"))
@@ -160,6 +165,22 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	if max(len(body.Order), len(body.Add), len(body.Remove)) > albumMaxIDs {
 		apiError(w, http.StatusBadRequest, tooManyIDs)
 		return
+	}
+	outdated := map[string]string{} // what the sender shows and somebody else changed: it keeps its old mark
+	if body.Was != nil {
+		now := a.albumTags(r, al)
+		for field, sent := range map[string]bool{"title": body.Title != nil, "description": body.Description != nil, "admin_note": body.AdminNote != nil,
+			"content_warning": body.ContentWarning != nil, "warning_reason": body.WarningReason != nil, "cover_id": body.CoverID != nil, "order": len(body.Order) > 0} {
+			was, ok := body.Was[field]
+			switch {
+			case !ok || was == now[field]:
+			case !sent:
+				outdated[field] = was
+			case !body.Force:
+				apiErrorWith(w, http.StatusConflict, a.tr(r, "This album was changed somewhere else after you opened this page."), map[string]any{"changed": true})
+				return
+			}
+		}
 	}
 	if body.Title != nil {
 		al.Title = trim(strings.TrimSpace(*body.Title), 120)
@@ -208,7 +229,29 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save"))
 		return
 	}
-	apiOK(w, a.albumJSON(r, al))
+	out := a.albumJSON(r, al)
+	if body.Was != nil {
+		was := a.albumTags(r, al)
+		maps.Copy(was, outdated)
+		out["was"] = was
+	}
+	apiOK(w, out)
+}
+
+// albumTags is a short mark for each part of an album that the editor can change. The editor sends back the marks it
+// was given, so that a second tab does not silently write over what the first one saved.
+func (a *App) albumTags(r *http.Request, al *db.Album) map[string]string {
+	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", All: true})
+	order := make([]string, len(ims))
+	for i, im := range ims {
+		order[i] = im.ID
+	}
+	tags := map[string]string{"title": al.Title, "description": al.Description, "admin_note": al.AdminNote, "content_warning": al.ContentWarning,
+		"warning_reason": al.WarningReason, "cover_id": al.CoverID, "order": strings.Join(order, ",")}
+	for k, v := range tags {
+		tags[k] = hashToken(v)[:12]
+	}
+	return tags
 }
 
 // apiDeleteAlbum removes the album; its images stay.
@@ -254,8 +297,9 @@ func (a *App) editAlbum(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in, more := showUpTo(r, in, albumPage)
+	was, _ := json.Marshal(a.albumTags(r, al))
 	// The "add files" picker pages through the rest of the owner's files itself (/api/v1/images?not_album=).
-	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in, "Total": total, "More": more, "Tab": albumEditTab(r.URL.Query().Get("tab"), total)})
+	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in, "Total": total, "More": more, "Was": string(was), "Tab": albumEditTab(r.URL.Query().Get("tab"), total)})
 }
 
 // albumEditTab is the album editor tab to show: ?tab= when it is one of details, files and add, else

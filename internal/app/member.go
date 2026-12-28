@@ -272,7 +272,7 @@ func (a *App) sharexConfig(w http.ResponseWriter, r *http.Request) {
 		"RequestMethod": "POST", "RequestURL": a.cfg.BaseURL + "/api/v1/upload",
 		"Headers": map[string]string{"Authorization": "Bearer PASTE_YOUR_API_KEY_HERE"}, "Body": "MultipartFormData",
 		"FileFormName": "file", "URL": "{json:data.url}", "ThumbnailURL": "{json:data.thumb_url}",
-		"DeletionURL": "{json:data.delete_url}", "ErrorMessage": "{json:error}",
+		"ErrorMessage": "{json:error}", // no DeletionURL: files of an account are deleted in the account
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ToLower(a.cfg.SiteName)+`.sxcu"`)
@@ -469,20 +469,38 @@ func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	ctx := r.Context()
 	type fileInfo struct {
-		ID        string `json:"id"`
-		File      string `json:"file"`
-		Title     string `json:"title,omitempty"`
-		Alt       string `json:"alt,omitempty"`
-		Mime      string `json:"mime"`
-		Bytes     int64  `json:"bytes"`
-		Width     int    `json:"width,omitempty"`
-		Height    int    `json:"height,omitempty"`
-		Views     int64  `json:"views"`
-		Album     string `json:"album,omitempty"`
-		Private   bool   `json:"private,omitempty"`
-		Protected bool   `json:"password_protected,omitempty"`
-		Page      string `json:"page"`
-		Uploaded  string `json:"uploaded"`
+		ID            string   `json:"id"`
+		File          string   `json:"file"`
+		Title         string   `json:"title,omitempty"`
+		Alt           string   `json:"alt,omitempty"`
+		Mime          string   `json:"mime"`
+		Bytes         int64    `json:"bytes"`
+		Width         int      `json:"width,omitempty"`
+		Height        int      `json:"height,omitempty"`
+		Views         int64    `json:"views"`
+		Album         string   `json:"album,omitempty"`
+		Private       bool     `json:"private,omitempty"`
+		Protected     bool     `json:"password_protected,omitempty"`
+		OnProfile     bool     `json:"on_profile,omitempty"`
+		Page          string   `json:"page"`
+		Uploaded      string   `json:"uploaded"`
+		Expires       string   `json:"expires,omitempty"`
+		Tags          []string `json:"tags,omitempty"`
+		Warning       string   `json:"content_warning,omitempty"`
+		WarningReason string   `json:"content_warning_reason,omitempty"`
+	}
+	day := func(t int64) string { return time.Unix(t, 0).UTC().Format(time.RFC3339) }
+	expires := func(t int64) string { // "" for a file that stays
+		if t == 0 {
+			return ""
+		}
+		return day(t)
+	}
+	warning := func(w string) string {
+		if w == "none" {
+			return ""
+		}
+		return w
 	}
 	var files []fileInfo
 	albums, err := a.db.Albums(ctx, u.ID)
@@ -504,19 +522,29 @@ func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		files = append(files, fileInfo{ID: im.ID, File: file, Title: im.Title, Alt: im.Alt, Mime: im.Mime, Bytes: im.Size, Width: im.Width, Height: im.Height,
-			Views: int64(im.Views), Album: im.AlbumID.String, Private: im.Private, Protected: im.PassHash != "", Page: a.pageURL(im.ID),
-			Uploaded: time.Unix(im.CreatedAt, 0).UTC().Format(time.RFC3339)})
+			Views: int64(im.Views), Album: im.AlbumID.String, Private: im.Private, Protected: im.PassHash != "", OnProfile: im.Listed, Page: a.pageURL(im.ID),
+			Uploaded: day(im.CreatedAt), Expires: expires(im.ExpiresAt), Tags: im.TagList(), Warning: warning(im.ContentWarning), WarningReason: im.WarningReason})
 	}
 	type albumInfo struct {
-		ID      string `json:"id"`
-		Title   string `json:"title"`
-		Images  int    `json:"images"`
-		Page    string `json:"page"`
-		Created string `json:"created"`
+		ID            string `json:"id"`
+		Title         string `json:"title"`
+		Description   string `json:"description,omitempty"`
+		Note          string `json:"note,omitempty"` // the note for the admin, written with a ticket
+		Cover         string `json:"cover,omitempty"`
+		Images        int    `json:"images"`
+		Page          string `json:"page"`
+		Created       string `json:"created"`
+		Warning       string `json:"content_warning,omitempty"`
+		WarningReason string `json:"content_warning_reason,omitempty"`
 	}
 	var al []albumInfo
 	for _, x := range albums {
-		al = append(al, albumInfo{ID: x.ID, Title: x.Title, Images: x.Count, Page: a.albumURL(x.ID), Created: time.Unix(x.CreatedAt, 0).UTC().Format(time.RFC3339)})
+		full, err := a.db.Album(ctx, x.ID)
+		if err != nil {
+			continue // deleted during the download
+		}
+		al = append(al, albumInfo{ID: x.ID, Title: x.Title, Description: full.Description, Note: full.AdminNote, Cover: full.CoverID, Images: x.Count, Page: a.albumURL(x.ID),
+			Created: day(x.CreatedAt), Warning: warning(full.ContentWarning), WarningReason: full.WarningReason})
 	}
 	account := map[string]any{
 		"exported": time.Now().UTC().Format(time.RFC3339), "site": a.cfg.SiteName,
