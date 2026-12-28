@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -29,7 +30,16 @@ func (a *App) trashPage(w http.ResponseWriter, r *http.Request) {
 func (a *App) ownTrashed(w http.ResponseWriter, r *http.Request) *db.Image {
 	u := currentUser(r)
 	im, err := a.db.Image(r.Context(), r.PathValue("id"))
-	if err != nil || im.UserID.Int64 != u.ID {
+	if errors.Is(err, db.ErrNotFound) {
+		// Already deleted for good (a double click or a second tab).
+		http.Redirect(w, r, "/dashboard/trash", http.StatusSeeOther)
+		return nil
+	}
+	if err != nil {
+		a.serverError(w, r, err)
+		return nil
+	}
+	if im.UserID.Int64 != u.ID {
 		a.notFound(w, r)
 		return nil
 	}
@@ -70,11 +80,20 @@ func (a *App) trashDelete(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) trashEmpty(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Trash: true, Limit: 200})
-	for _, im := range ims {
-		if err := a.removeImage(r.Context(), im); err != nil {
+	for { // the query lists 200 at a time
+		ims, _, err := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Trash: true, Limit: 200})
+		if err != nil {
 			a.serverError(w, r, err)
 			return
+		}
+		if len(ims) == 0 {
+			break
+		}
+		for _, im := range ims {
+			if err := a.removeImage(r.Context(), im); err != nil {
+				a.serverError(w, r, err)
+				return
+			}
 		}
 	}
 	a.db.DeleteEmptyAlbums(r.Context())
