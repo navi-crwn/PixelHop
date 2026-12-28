@@ -179,11 +179,7 @@
       $('#st-uploaded').classList.remove('hide');
       $('#st-link').value = j.data.view_url;
       window.phCopy(j.data.view_url);
-      try {
-        var h = JSON.parse(localStorage.getItem('ph_history') || '[]');
-        h.unshift({ id: j.data.id, page: j.data.view_url, thumb: j.data.thumb_url, del: j.data.delete_url || '', t: Date.now(), title: j.data.title });
-        localStorage.setItem('ph_history', JSON.stringify(h.slice(0, 200)));
-      } catch (e) {}
+      if (window.phRemember) window.phRemember(j.data);
     }).catch(function (e) { toast(e.message || T('Upload failed'), true); })
       .then(function () { btn.disabled = false; });
   });

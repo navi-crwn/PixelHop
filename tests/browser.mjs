@@ -5,6 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createServer as createTcp, connect } from 'node:net';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -306,4 +307,83 @@ test('the studio fits on a laptop, signed in', async (t) => {
   await p.mouse.wheel(0, 400); await p.waitForTimeout(200);
   const list = await box('.tool-list'), pic = await box('#st-canvas');
   assert.ok(list.y + list.height <= pic.y + 1 || list.x + list.width <= pic.x + 1 || pic.x + pic.width <= list.x + 1 || pic.y + pic.height <= list.y + 1, 'the tools lie on the picture');
+});
+
+// ---------- signing out, and no connection ----------
+// keep: the browser may keep a page in memory for Back, as it does for people (off by default in tests).
+async function backForward(t) {
+  const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }),
+    ignoreDefaultArgs: ['--disable-back-forward-cache'], args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', '--enable-features=BackForwardCache,CacheControlNoStoreEnterBackForwardCache'] });
+  t.after(() => b.close()); return b;
+}
+async function signIn(p) {
+  await p.goto(base + '/login');
+  await p.fill('input[name=email]', 'member@example.com'); await p.fill('input[name=password]', pass);
+  await Promise.all([p.waitForURL(/dashboard/), p.press('input[name=password]', 'Enter')]);
+}
+const signOut = async (p) => { await p.locator('#menu > button').click(); await Promise.all([p.waitForURL(base + '/'), p.locator('#menu form[action="/logout"] button').click()]); };
+const upload = async (p, name, w) => { await p.setInputFiles('#file', file(name, png(w, 30))); await p.locator('#uploads .link input').first().waitFor(); };
+
+test('after signing out nothing of the account stays: Back, other tabs, the list on this device', async (t) => {
+  const c = await (await backForward(t)).newContext({ serviceWorkers: 'block' }), p = await c.newPage();
+  await p.goto(base + '/'); await upload(p, 'made as a guest.png', 41);
+  await signIn(p); await p.goto(base + '/dashboard'); await upload(p, 'made as a member.png', 42);
+  const settings = await c.newPage(), studio = await c.newPage(), offline = await c.newPage();
+  await settings.goto(base + '/settings'); await offline.goto(base + '/dashboard/albums');
+  await studio.goto(base + '/tools'); await studio.setInputFiles('#st-file', file('open.png', png(77, 30)));
+  await studio.waitForFunction(() => document.querySelector('#st-canvas').width === 77);
+
+  // no answer is not a sign-out
+  await settings.route('**/api/v1/me', (r) => r.abort());
+  await settings.evaluate(() => dispatchEvent(new Event('focus'))); await settings.waitForTimeout(400);
+  assert.match(settings.url(), /settings/); await settings.unroute('**/api/v1/me');
+
+  await p.goto(base + '/dashboard'); await signOut(p);
+  const names = async () => { if (await p.locator('#device-history-wrap').isVisible()) await p.locator('#device-history-wrap').evaluate((d) => { d.querySelectorAll('details').forEach((x) => { x.open = true; }); }); return p.locator('#device-history .cap span').allTextContents(); };
+  assert.deepEqual(await names(), ['made as a guest'], 'the list on this device');
+  await p.goBack(); await p.waitForTimeout(500);
+  assert.equal(await p.locator('text=made as a member').count(), 0, 'Back shows My files'); assert.equal(new URL(p.url()).pathname, '/login');
+
+  await settings.evaluate(() => dispatchEvent(new Event('focus'))); await settings.waitForURL(/login/);
+  await studio.evaluate(() => dispatchEvent(new Event('focus')));
+  await studio.waitForFunction(() => !document.querySelector('#menu .who'));
+  assert.equal(await size(studio), '77x30', 'the open picture is lost');
+
+  // as when Back brings the page out of the browser's memory, and there is no connection to ask
+  await c.setOffline(true);
+  await offline.evaluate(() => { dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+  await offline.waitForTimeout(600);
+  assert.equal(await offline.evaluate(() => { const m = document.querySelector('#main'); return !!m && m.checkVisibility({ visibilityProperty: true }) && !!document.querySelector('.shell'); }).catch(() => false), false, 'Back without a connection shows a page of the account');
+});
+
+test('without a connection, or on one that hangs, the installed app says so and gets back', async (t) => {
+  // a way to the server that can hang, as a phone does at the edge of its network
+  const open_ = new Set(); let hang = false;
+  const way = createTcp((a) => {
+    if (hang) { open_.add(a); a.on('error', () => {}); return; }
+    const b = connect(+new URL(base).port, '127.0.0.1'); open_.add(a).add(b); a.pipe(b); b.pipe(a); for (const s of [a, b]) s.on('error', () => {});
+  });
+  await new Promise((ok) => way.listen(0, '127.0.0.1', ok));
+  const cut = () => { open_.forEach((s) => s.destroy()); open_.clear(); };
+  t.after(() => { cut(); way.close(); });
+  const here = 'http://localhost:' + way.address().port, c = await browser.newContext({ locale: 'de-DE' }); t.after(() => c.close());
+  await c.addCookies([{ name: 'hop_lang', value: 'de', url: here }]);
+  const p = await c.newPage(); await p.goto(here + '/tools');
+  await p.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; }); // the page does this itself, on https
+  await p.waitForFunction(() => navigator.serviceWorker.controller);
+  await p.reload(); assert.ok(await p.locator('#st-box').isVisible(), 'pages open as before');
+
+  await c.setOffline(true); await p.goto(here + '/dashboard');
+  assert.match(await p.locator('main').innerText(), /Keine Verbindung[^]*Prüfe deine Verbindung/);
+  await c.setOffline(false); await p.goto(here + '/tools');
+
+  hang = true; cut(); const at = Date.now();
+  await p.goto(here + '/help', { waitUntil: 'commit' });
+  assert.match(await p.locator('main').innerText(), /Keine Verbindung/); assert.ok(Date.now() - at < 8000, 'it took ' + (Date.now() - at) + ' ms');
+  // "Try again" waits longer than the first time, for a connection that is only slow
+  let shown = 0; p.on('framenavigated', () => { shown++; });
+  await p.getByRole('link', { name: 'Erneut versuchen' }).click({ noWaitAfter: true });
+  await new Promise((ok) => setTimeout(ok, 5500)); assert.equal(shown, 0, 'it gave up again after 4 seconds');
+  hang = false; cut(); while (!shown) await new Promise((ok) => setTimeout(ok, 50));
+  await p.goto(here + '/help'); assert.ok(await p.locator('#nav').isVisible());
 });

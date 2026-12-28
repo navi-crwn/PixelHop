@@ -277,10 +277,15 @@
 
   // ---------- device history (guests' uploads + delete links) ----------
   var HKEY = 'ph_history';
-  function loadHistory() { try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { return []; } }
+  // Only what was uploaded here without an account. What a member uploads is in My files, and must not stay behind on
+  // this device after signing out: such an entry (an older version kept them) has no delete link.
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HKEY) || '[]').filter(function (x) { return x && (x.del || x.spent); }); } catch (e) { return []; }
+  }
   function remember(img) {
+    if (!img.delete_url) return;
     var h = loadHistory().filter(function (x) { return x.id !== img.id; });
-    h.unshift({ id: img.id, page: img.view_url, thumb: img.thumb_url, del: img.delete_url || '', t: Date.now(), title: img.title || img.id });
+    h.unshift({ id: img.id, page: img.view_url, thumb: img.thumb_url, del: img.delete_url, t: Date.now(), title: img.title || img.id });
     try { localStorage.setItem(HKEY, JSON.stringify(h.slice(0, 200))); } catch (e) {}
   }
   function renderHistory() {
@@ -337,7 +342,9 @@
       renderHistory();
     });
   });
+  try { if (localStorage.getItem(HKEY)) localStorage.setItem(HKEY, JSON.stringify(loadHistory())); } catch (e) {}
   renderHistory();
+  window.phRemember = remember; // the studio uploads too
 
   // ---------- claim guest uploads after signing in ----------
   // The delete link of every guest upload is kept in this browser (ph_history). Its last two parts are
@@ -377,7 +384,7 @@
         (d.claimed || []).concat(d.already || []).forEach(function (id) { gone[id] = 1; });
         (d.skipped || []).forEach(function (s) { if (s.reason === 'invalid') dead[s.id] = 1; else kept++; });
         // Forget the tokens that are spent or useless; keep the ones that may still work later.
-        var h = loadHistory().filter(function (x) { return !gone[x.id]; }).map(function (x) { if (dead[x.id]) x.del = ''; return x; });
+        var h = loadHistory().filter(function (x) { return !gone[x.id]; }).map(function (x) { if (dead[x.id]) { x.del = ''; x.spent = 1; } return x; });
         try { localStorage.setItem(HKEY, JSON.stringify(h)); } catch (e) {}
         var n = (d.claimed || []).length;
         say(n ? T(kept ? 'claim.done_some' : 'claim.done', { n: n, k: kept }) : T('claim.none'));
@@ -1282,6 +1289,35 @@
 
   var warn = $('dialog[data-open]');
   if (warn && warn.showModal) { warn.showModal(); warn.addEventListener('cancel', function (e) { e.preventDefault(); }); }
+
+  // ---------- signed out meanwhile, here, in another tab or at HOP ID ----------
+  // The page of an account must not stay on the screen then, nor come back with Back. Only the server's "not signed in",
+  // or another account, counts: without an answer everything stays as it is.
+  (function () {
+    var me = document.body.dataset.member; if (!me) return;
+    var root = document.documentElement, asking = false;
+    // An open picture or an upload that runs would be lost with the page: there only the name and the account go.
+    function busy() { return !!($('#st-canvas:not(.hide)') || $('#b-list .up') || $('#uploads .up:not(.err):not([data-link])')); }
+    function out() {
+      if (!busy()) { root.style.visibility = 'hidden'; location.reload(); return; }
+      root.style.visibility = ''; delete document.body.dataset.member;
+      $$('#menu, a[href^="/u/"]').forEach(function (e) { e.remove(); });
+    }
+    function look(back) {
+      if (document.hidden || asking && !back) return;
+      asking = true;
+      var stop = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (stop) stop.abort(); }, 4000);
+      fetch('/api/v1/me', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: stop ? stop.signal : undefined }).then(function (r) {
+        if (r.status === 401) return true;
+        return r.ok ? r.json().then(function (j) { return !!(j.data && String(j.data.id) !== me); }) : back;
+      }).catch(function () { return back; }).then(function (gone) { clearTimeout(timer); asking = false; if (gone) out(); else root.style.visibility = ''; });
+    }
+    window.addEventListener('focus', function () { look(false); });
+    document.addEventListener('visibilitychange', function () { look(false); });
+    // Back can show the page as it was, out of the browser's memory: hidden until the server has answered.
+    window.addEventListener('pagehide', function () { root.style.visibility = 'hidden'; });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) look(true); else root.style.visibility = ''; });
+  })();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function () {});
 
