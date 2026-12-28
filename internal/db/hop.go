@@ -59,20 +59,22 @@ func (d *DB) Audit(ctx context.Context, since int64, limit, offset int) ([]Audit
 	return out, total, rows.Err()
 }
 
-// FirstEvent remembers a webhook id and reports whether it is new, so a
-// retried delivery is handled once.
-func (d *DB) FirstEvent(ctx context.Context, id string) bool {
+// FirstEvent remembers a hub event's id and reports whether it is new, so a repeated delivery is handled
+// once. Call it in the transaction that makes the event's change (InTx): both are kept, or neither.
+func (d *DB) FirstEvent(ctx context.Context, id string) (bool, error) {
 	res, err := d.ExecContext(ctx, `INSERT OR IGNORE INTO hop_events_seen (id,at) VALUES (?,?)`, id, now())
 	if err != nil {
-		return false
+		return false, err
 	}
-	n, _ := res.RowsAffected()
-	return n == 1
+	n, err := res.RowsAffected()
+	return n == 1, err
 }
 
-// ForgetEvent releases an id after a failed delivery so the sender can retry.
-func (d *DB) ForgetEvent(ctx context.Context, id string) {
-	d.ExecContext(ctx, `DELETE FROM hop_events_seen WHERE id=?`, id)
+// EventSeen reports whether an event has been handled before.
+func (d *DB) EventSeen(ctx context.Context, id string) (bool, error) {
+	var n int
+	err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM hop_events_seen WHERE id=?`, id).Scan(&n)
+	return n > 0, err
 }
 
 // ---- per-user counts for the user summary ----

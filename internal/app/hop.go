@@ -356,9 +356,10 @@ func (a *App) hopFindUser(w http.ResponseWriter, r *http.Request, hopID string) 
 func (a *App) hopUserJSON(ctx context.Context, u *db.User) map[string]any {
 	bytes, _ := a.db.UserStorage(ctx, u.ID)
 	sum := a.db.UserSummary(ctx, u.ID)
+	state, _ := a.db.AccountState(ctx, u)
 	return map[string]any{
 		"sub": u.HelinkID.String, "local_id": u.ID, "email": u.Email, "name": u.Name, "username": u.Username.String,
-		"status": u.Status, "status_note": u.StatusNote, "role": u.Role, "warning": u.Warning,
+		"status": u.Status, "status_note": u.StatusNote, "status_here": state.Local, "status_hub": state.Hub, "role": u.Role, "warning": u.Warning,
 		"quota_bytes": u.QuotaBytes, "storage_bytes": bytes,
 		"images": sum.Images + sum.Videos + sum.PDFs, "albums": sum.Albums,
 		"api_keys": a.db.CountAPIKeys(ctx, u.ID), "webhooks": a.db.CountWebhooks(ctx, u.ID), "sessions": a.db.CountSessions(ctx, u.ID),
@@ -392,7 +393,7 @@ func (a *App) hopUserAction(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch q.Action {
 	case "suspend", "lock", "activate":
-		err = a.setUserStatus(ctx, u, map[string]string{"suspend": "suspended", "lock": "locked", "activate": "active"}[q.Action], reason)
+		err = a.setLocalStatus(ctx, u, map[string]string{"suspend": "suspended", "lock": "locked", "activate": "active"}[q.Action], reason)
 	case "revoke_sessions":
 		a.db.DeleteUserSessions(ctx, u.ID)
 	case "revoke_keys":
@@ -441,22 +442,48 @@ func (a *App) hopUserAction(w http.ResponseWriter, r *http.Request) {
 	hopOK(w, out)
 }
 
-// setUserStatus applies a status the way the admin panel does: suspended
-// and locked accounts are signed out everywhere, suspended accounts' images
-// go offline, and activating brings back only what the suspension hid.
-func (a *App) setUserStatus(ctx context.Context, u *db.User, status, note string) error {
-	if status != "active" && status != "locked" && status != "suspended" {
-		return fmt.Errorf("unknown status %q", status)
+// setLocalStatus is a status decided here, in PixelHop (through its control center). Only the same way lifts
+// it again: no hub message and no sign-in does.
+func (a *App) setLocalStatus(ctx context.Context, u *db.User, status, note string) error {
+	return a.db.InTx(ctx, func(ctx context.Context) error {
+		s, err := a.db.AccountState(ctx, u)
+		if err != nil {
+			return err
+		}
+		s.Local = status
+		return a.applyStatus(ctx, u, s, note)
+	})
+}
+
+// setHubStatus is the status the hub gives, dated at (Unix milliseconds, 0 = it did not say). A message older
+// than the last one applied changes nothing: retries can arrive hours late and out of order.
+func (a *App) setHubStatus(ctx context.Context, u *db.User, status string, at int64) (applied bool, err error) {
+	s, err := a.db.AccountState(ctx, u)
+	if err != nil || at > 0 && at < s.StatusAt {
+		return false, err
 	}
-	u.Status = status
+	s.Hub, s.StatusAt = status, max(at, s.StatusAt)
+	return true, a.applyStatus(ctx, u, s, u.StatusNote)
+}
+
+// applyStatus stores who set what and puts the stricter of the two into effect: suspended and locked accounts
+// are signed out everywhere, a suspended account's images go offline, and becoming active brings back only
+// what the suspension hid.
+func (a *App) applyStatus(ctx context.Context, u *db.User, s db.AccountState, note string) error {
+	if err := a.db.SaveAccountState(ctx, u.ID, s); err != nil {
+		return err
+	}
+	u.Status = s.Effective()
 	u.StatusNote = trim(note, 300)
 	if err := a.db.UpdateUser(ctx, u); err != nil {
 		return err
 	}
-	if status != "active" {
-		a.db.DeleteUserSessions(ctx, u.ID)
+	if u.Status != "active" {
+		if err := a.db.DeleteUserSessions(ctx, u.ID); err != nil {
+			return err
+		}
 	}
-	if status == "suspended" {
+	if u.Status == "suspended" {
 		return a.db.SuspendUserImages(ctx, u.ID)
 	}
 	return a.db.RestoreUserImages(ctx, u.ID)
@@ -485,7 +512,8 @@ func (p *hopProfilePush) id() string {
 	return p.Sub
 }
 
-// applyProfilePush updates the local account linked to a pushed profile.
+// applyProfilePush updates the local account linked to a pushed profile. The status in it is not used: it is
+// the one from the moment the profile changed, and account.status is what says the present one.
 func (a *App) applyProfilePush(ctx context.Context, p *hopProfilePush) (*db.User, error) {
 	u, err := a.db.UserByHelink(ctx, p.id())
 	if err != nil {
@@ -506,12 +534,6 @@ func (a *App) applyProfilePush(ctx context.Context, p *hopProfilePush) (*db.User
 	}
 	if err := a.db.UpdateUser(ctx, u); err != nil {
 		return nil, err
-	}
-	switch st := hopStatus(p.Status); {
-	case st != "" && st != u.Status:
-		if err := a.setUserStatus(ctx, u, st, u.StatusNote); err != nil {
-			return nil, err
-		}
 	}
 	return u, nil
 }
@@ -575,27 +597,12 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	eventID := trim(ev.ID, 200)
-	if !a.db.FirstEvent(ctx, eventID) {
-		hopOK(w, map[string]any{"handled": false, "duplicate": true})
-		return
-	}
-	failed := true
-	defer func() {
-		if failed {
-			a.db.ForgetEvent(context.WithoutCancel(ctx), eventID)
-		}
-	}()
-	if !hopEvents[ev.Type] { // a newer hub may send more than this version knows, with any data
-		failed = false
-		hopOK(w, map[string]any{"handled": false})
-		return
-	}
 	var data struct {
 		hopProfilePush
 		User        string   `json:"user"`
 		TokenHashes []string `json:"token_hashes"`
 	}
-	if len(ev.Data) > 0 {
+	if hopEvents[ev.Type] && len(ev.Data) > 0 { // a newer hub may send more types than these, with any data
 		if err := json.Unmarshal(ev.Data, &data); err != nil {
 			hopFail(w, http.StatusBadRequest, "bad_json", "data is not an object: "+err.Error())
 			return
@@ -605,60 +612,124 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		id = data.User
 	}
-	handled := false
-	switch ev.Type {
-	case "profile.updated":
-		data.HopID = id
-		u, err := a.applyProfilePush(ctx, &data.hopProfilePush)
-		if err != nil && !errors.Is(err, db.ErrNotFound) {
-			hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
-			return
-		}
-		if handled = err == nil; handled {
-			a.audit(r, "event.profile.updated", id, map[string]any{"event": ev.ID, "role": u.Role, "status": u.Status})
-		}
-	case "api_tokens.revoked":
-		// HOP ID keys stop at once instead of when the kept answer runs out; no hashes = all of the account's.
-		a.hubKeys.drop(id, data.TokenHashes)
-		handled = true
-		a.audit(r, "event.api_tokens.revoked", id, map[string]any{"event": ev.ID, "keys": len(data.TokenHashes)})
-	case "account.status":
-		a.hubKeys.drop(id, nil)
-		u, err := a.db.UserByHelink(ctx, id)
-		if st := hopStatus(data.Status); err == nil && st != "" {
-			if err := a.setUserStatus(ctx, u, st, u.StatusNote); err != nil {
-				hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
-				return
-			}
-			handled = true
-			a.audit(r, "event.account.status", id, map[string]any{"event": ev.ID, "status": st})
-		}
-	case "account.deleted":
-		a.hubKeys.drop(id, nil) // or a kept answer would make the account again
-		if u, err := a.db.UserByHelink(ctx, id); err == nil {
-			images, perr := a.purgeUser(ctx, u)
-			if perr != nil {
-				hopFail(w, http.StatusInternalServerError, "purge_failed", perr.Error())
-				return
-			}
-			counts := map[string]any{"images": images}
-			handled = true
-			a.audit(r, "event.account.deleted", id, map[string]any{"event": ev.ID, "counts": counts})
-			failed = false
-			hopOK(w, map[string]any{"handled": true, "purged": true, "counts": counts})
-			return
-		}
-	case "session.revoked":
-		if u, err := a.db.UserByHelink(ctx, id); err == nil {
-			a.db.DeleteUserSessions(ctx, u.ID)
-			handled = true
-			a.audit(r, "event.session.revoked", id, map[string]any{"event": ev.ID})
-		}
-	case "app.secret_rotated":
-		// The secret lives in the environment; an operator must update it.
+	var at int64 // when it happened at the hub; 0 = it does not say
+	if t, err := time.Parse(time.RFC3339, ev.At); err == nil {
+		at = t.UnixMilli()
 	}
-	failed = false
+	// What was kept about HOP ID keys goes first: doing that twice, or for nothing, harms nobody.
+	switch ev.Type {
+	case "api_tokens.revoked":
+		a.hubKeys.drop(id, data.TokenHashes)
+	case "account.status", "account.deleted":
+		a.hubKeys.drop(id, nil)
+	}
+	if ev.Type == "account.deleted" {
+		a.hopAccountDeleted(w, r, eventID, id)
+		return
+	}
+
+	// The change and the event's id are kept together or not at all, so an answer of 5xx (the hub tries again)
+	// never leaves an event that counts as handled but was not.
+	first, handled := false, false
+	var detail map[string]any
+	err := a.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if first, err = a.db.FirstEvent(ctx, eventID); err != nil || !first {
+			return err
+		}
+		if ev.Type == "api_tokens.revoked" {
+			handled, detail = true, map[string]any{"keys": len(data.TokenHashes)}
+			return nil
+		}
+		if ev.Type != "profile.updated" && ev.Type != "account.status" && ev.Type != "session.revoked" {
+			return nil // app.secret_rotated: the secret lives in the environment; an operator must update it
+		}
+		u, err := a.db.UserByHelink(ctx, id)
+		if errors.Is(err, db.ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		switch ev.Type {
+		case "profile.updated":
+			s, err := a.db.AccountState(ctx, u)
+			if err != nil || at > 0 && at < s.ProfileAt {
+				return err // an older profile than the one we have
+			}
+			data.HopID = id
+			if u, err = a.applyProfilePush(ctx, &data.hopProfilePush); err != nil {
+				return err
+			}
+			s.ProfileAt = max(at, s.ProfileAt)
+			handled, detail = true, map[string]any{"role": u.Role}
+			return a.db.SaveAccountState(ctx, u.ID, s)
+		case "account.status":
+			st := hopStatus(data.Status)
+			if st == "" {
+				return nil
+			}
+			handled, err = a.setHubStatus(ctx, u, st, at)
+			detail = map[string]any{"status": st}
+			return err
+		default:
+			handled = true
+			return a.db.DeleteUserSessions(ctx, u.ID)
+		}
+	})
+	if err != nil {
+		hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+		return
+	}
+	if !first {
+		hopOK(w, map[string]any{"handled": false, "duplicate": true})
+		return
+	}
+	if handled {
+		if detail == nil {
+			detail = map[string]any{}
+		}
+		detail["event"] = ev.ID
+		a.audit(r, "event."+ev.Type, id, detail)
+	}
 	hopOK(w, map[string]any{"handled": handled})
+}
+
+// hopAccountDeleted removes everything of a deleted HOP ID. Files are deleted along the way, so this cannot be
+// one transaction: the event counts as handled only when all of it is gone, and a repeat goes on where the
+// last try stopped.
+func (a *App) hopAccountDeleted(w http.ResponseWriter, r *http.Request, eventID, id string) {
+	ctx := r.Context()
+	seen, err := a.db.EventSeen(ctx, eventID)
+	if seen {
+		hopOK(w, map[string]any{"handled": false, "duplicate": true})
+		return
+	}
+	var u *db.User
+	if err == nil {
+		if u, err = a.db.UserByHelink(ctx, id); errors.Is(err, db.ErrNotFound) {
+			u, err = nil, nil
+		}
+	}
+	if err != nil {
+		hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+		return
+	}
+	out := map[string]any{"handled": false}
+	if u != nil {
+		images, err := a.purgeUser(ctx, u)
+		if err != nil {
+			hopFail(w, http.StatusInternalServerError, "purge_failed", err.Error())
+			return
+		}
+		counts := map[string]any{"images": images}
+		out = map[string]any{"handled": true, "purged": true, "counts": counts}
+		a.audit(r, "event.account.deleted", id, map[string]any{"event": eventID, "counts": counts})
+	}
+	if _, err := a.db.FirstEvent(ctx, eventID); err != nil {
+		hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+		return
+	}
+	hopOK(w, out)
 }
 
 // ---- content ----

@@ -283,6 +283,22 @@ func (a *App) helinkCallback(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
+	// The hub issued this ticket just now, so its status repairs one whose message never arrived. It does not
+	// lift a suspension made here, nor one the hub sent after it wrote the ticket.
+	if t.Status == "active" {
+		err := a.db.InTx(r.Context(), func(ctx context.Context) error {
+			s, err := a.db.AccountState(ctx, u)
+			if err != nil || s.Hub == "active" {
+				return err
+			}
+			_, err = a.setHubStatus(ctx, u, "active", t.Iat*1000)
+			return err
+		})
+		if err != nil {
+			a.serverError(w, r, err)
+			return
+		}
+	}
 	if msg := a.statusMessage(r, u); msg != "" {
 		a.fail(w, r, http.StatusForbidden, msg)
 		return
@@ -295,8 +311,9 @@ func (a *App) helinkCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, safeNext(next), http.StatusSeeOther)
 }
 
-// errLinkConflict means the HOP ID cannot be linked without touching a PixelHop account that is not
-// its own: its e-mail belongs to a row linked to another HOP ID, or to another row altogether.
+// errLinkConflict means the HOP ID cannot use its e-mail here: it already has an account, and the address
+// belongs to another one that has no HOP ID (an old local account). Which of the two is whose, only the site
+// owner can tell.
 var errLinkConflict = errors.New("this HOP ID's e-mail belongs to another PixelHop account")
 
 const linkConflictMsg = "This HOP ID can't be linked to PixelHop because its e-mail already belongs to another PixelHop account. Please contact the site owner."
@@ -307,21 +324,39 @@ const linkConflictMsg = "This HOP ID can't be linked to PixelHop because its e-m
 // Linking an older account by e-mail is the one moment a local row changes hands. That row never had a
 // verified e-mail, so whoever knows its old password or Google login must not come along: both are
 // cleared and every session of the row ends (the new one is started by the caller), and what the person
-// filled in here (bio, website) is not wiped by an empty profile on the hub. A row already
-// linked to a different HOP ID is never taken over, and a hub e-mail that another row holds changes nothing.
-func (a *App) linkHelinkUser(ctx context.Context, t *helinkTicket) (*db.User, error) {
+// filled in here (bio, website) is not wiped by an empty profile on the hub.
+//
+// A row linked to a different HOP ID is never taken over. At the hub an address belongs to one account, so
+// when such a row still shows this one, its person changed or gave up the address and the message about it
+// never arrived: the row loses the address (db.ReleaseEmail) and nothing else, and the newcomer gets a row of
+// their own.
+func (a *App) linkHelinkUser(ctx context.Context, t *helinkTicket) (u *db.User, err error) {
+	err = a.db.InTx(ctx, func(ctx context.Context) error {
+		u, err = a.linkHelinkRow(ctx, t)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+func (a *App) linkHelinkRow(ctx context.Context, t *helinkTicket) (*db.User, error) {
 	u, err := a.db.UserByHelink(ctx, t.Sub)
 	firstLink := false
 	if errors.Is(err, db.ErrNotFound) {
 		u, err = a.db.UserByEmail(ctx, t.Email)
 		if err == nil {
 			if u.HelinkID.Valid {
-				return nil, errLinkConflict // another HOP ID already owns this row
+				if err = a.db.ReleaseEmail(ctx, u); err == nil {
+					u, err = nil, db.ErrNotFound // the newcomer's row is made below
+				}
+			} else {
+				u.HelinkID = sql.NullString{String: t.Sub, Valid: true}
+				u.PassHash = ""
+				u.GoogleID = sql.NullString{}
+				firstLink = true
 			}
-			u.HelinkID = sql.NullString{String: t.Sub, Valid: true}
-			u.PassHash = ""
-			u.GoogleID = sql.NullString{}
-			firstLink = true
 		}
 	}
 	if errors.Is(err, db.ErrNotFound) {
@@ -347,8 +382,20 @@ func (a *App) linkHelinkUser(ctx context.Context, t *helinkTicket) (*db.User, er
 		return nil, err
 	}
 	// HEL.ink owns the email. Another row holding it would break the unique index: say so, change nothing.
-	if !strings.EqualFold(u.Email, t.Email) && a.db.EmailTaken(ctx, t.Email, u.ID) {
-		return nil, errLinkConflict
+	if !strings.EqualFold(u.Email, t.Email) {
+		other, err := a.db.UserByEmail(ctx, t.Email)
+		switch {
+		case errors.Is(err, db.ErrNotFound):
+		case err != nil:
+			return nil, err
+		case other.ID == u.ID:
+		case !other.HelinkID.Valid:
+			return nil, errLinkConflict
+		default:
+			if err := a.db.ReleaseEmail(ctx, other); err != nil {
+				return nil, err
+			}
+		}
 	}
 	u.Email = t.Email
 	// The public name and photo were edited here, so HEL.ink's only fill them in when they're empty.

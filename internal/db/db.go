@@ -24,7 +24,8 @@ type DB struct {
 func Open(dir string) (*DB, error) {
 	dbPath := filepath.Join(dir, "pixelhop.db")
 	dsn := "file:" + dbPath +
-		"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
+		"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)" +
+		"&_txlock=immediate" // a transaction waits for its turn at the start; one that reads first and writes later would fail instead
 	sqlDB, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -293,6 +294,10 @@ CREATE INDEX guest_uploads_ip ON guest_uploads (ip_hash, at);`,
 	// 23: who has used a HOP ID key here. Those keys live at the hub, so this is how the getting-started card
 	// knows its API step is done.
 	`CREATE TABLE IF NOT EXISTS hub_key_use (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, first_used INTEGER NOT NULL);`,
+	// 24: who set an account's status, and the time of the last hub messages applied to it (account_state.go).
+	`CREATE TABLE IF NOT EXISTS account_state (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		local_status TEXT NOT NULL DEFAULT 'active', hub_status TEXT NOT NULL DEFAULT 'active',
+		status_at INTEGER NOT NULL DEFAULT 0, profile_at INTEGER NOT NULL DEFAULT 0);`,
 }
 
 func (d *DB) migrate() error {

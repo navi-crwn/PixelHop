@@ -298,8 +298,9 @@ func (d *DB) DeleteSession(ctx context.Context, tokenHash string) {
 	d.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash=?`, tokenHash)
 }
 
-func (d *DB) DeleteUserSessions(ctx context.Context, userID int64) {
-	d.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, userID)
+func (d *DB) DeleteUserSessions(ctx context.Context, userID int64) error {
+	_, err := d.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, userID)
+	return err
 }
 
 func (d *DB) PurgeSessions(ctx context.Context) {
