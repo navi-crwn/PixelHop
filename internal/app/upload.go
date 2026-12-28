@@ -278,7 +278,13 @@ func (a *App) tooLarge(ctx context.Context, name string, u *db.User, limit int64
 	return userError{a.trc(ctx, "{name} is larger than {mb} MB.", "name", name, "mb", limit>>20)}
 }
 
+// partName is the file name of a form part as the person knows it. Browsers and curl write a double quote
+// in it as %22 and a line break as %0D%0A (and leave a plain % alone), so a"b.png arrived as a%22b.png and
+// its address read a-22b.
+var partName = strings.NewReplacer("%22", `"`, "%0D%0A", " ", "%0D", " ", "%0A", " ")
+
 func (a *App) readPart(ctx context.Context, fh *multipart.FileHeader, u *db.User) uploadInput {
+	fh.Filename = partName.Replace(fh.Filename)
 	in := uploadInput{name: fh.Filename}
 	if fh.Size == 0 {
 		in.err = userError{a.trc(ctx, "{name} is empty (0 bytes).", "name", fh.Filename)}
