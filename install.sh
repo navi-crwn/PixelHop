@@ -83,9 +83,11 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
+# Pipes: with pipefail, "| grep -q" and "| head" can end with an error although all is well: they stop reading, and the
+# program before them is cut off. So "| grep ... >/dev/null" and "| sed -n 1,9p", which read to the end.
 # q PATH: quoted for a command line, for commands that are printed to be copied.
 q() { printf '%q' "$1"; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -v -tx1 | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" (or "#KEY=" when no line is in use) in place, or append. The new file is made
 # next to FILE (same owner, group and mode) and moved over it, so FILE is never cut off half way. Anything but plain
@@ -110,7 +112,7 @@ get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" 2>/dev/null | head 
 # A program of another user, such as Docker, does not show in lsof: so knock on the port first.
 port_free() {
   if (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; then return 1; fi
-  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   elif have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
@@ -261,7 +263,7 @@ hub_register() {
   local here; here="$(pwd)"
   if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$HUB_DIR") && $(q "$PHP_BIN") artisan hop:app-add $HOP_SLUG --url $(q "$URL") --dir $(q "$here") --port $PORT --print-secret"; return 0; fi
   have "$PHP_BIN" || die "PHP ($PHP_BIN) is needed to add $APP to the hub in $HUB_DIR."
-  (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep -q '^hop:app-add ') \
+  (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep '^hop:app-add ' >/dev/null) \
     || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $(q "$HUB_DIR") && ./update.sh   (then run this again)"
   local s
   s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan hop:app-add "$HOP_SLUG" --url "$URL" --dir "$here" --port "$PORT" --print-secret)" \

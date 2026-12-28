@@ -157,8 +157,16 @@ if command -v python3 >/dev/null 2>&1; then
   installed; : >"$tmp/listens"
   python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",18931)); s.listen(9); print(1,flush=True); time.sleep(60)' >"$tmp/listens" & old=$!
   for i in 1 2 3 4 5 6 7 8 9 10; do [ ! -s "$tmp/listens" ] || break; sleep 1; done
-  again; kill $old; wait $old 2>/dev/null || true
+  again; kill $old 2>/dev/null || true; wait $old 2>/dev/null || true
   check "while the old program holds the port, the new one is tested on another" "$([ "$rc" = 0 ] && grep -q '/healthz' "$tmp/asked" && ! grep -q ':18931/healthz' "$tmp/asked" && echo 1 || echo 0)"
   check "it says that the old one goes on, and .env keeps the port" "$(grep -q 'old program' "$tmp/log" && has PIXELHOP_ADDR=0.0.0.0:18931 && echo 1 || echo 0)"
 fi
+
+# a program that goes on writing after the line was found is not an error
+installed; printf '#!/bin/sh\ncase "$*" in *list*) echo "hop:app-add x"; i=0; while [ $i -lt 20000 ]; do echo "hop:command-$i with a sentence about it" || exit 1; i=$((i+1)); done;; *) echo %s;; esac\n' "$secret" >"$tmp/bin/php"; again
+check "a hub with a long list of commands is not called too old" "$([ "$rc" = 0 ] && ! grep -q 'too old' "$tmp/log" && echo 1 || echo 0)"
+for f in install.sh update.sh uninstall.sh; do
+  sed -n '/^rand_hex()/p' "$root/$f" >"$tmp/log"
+  check "$f makes a secret without openssl" "$(bash -c 'set -eu -o pipefail; . "$1"; have() { false; }; x="$(rand_hex 20)"; [ ${#x} = 40 ] && case "$x" in *[!0-9a-f]*) exit 1;; esac' _ "$tmp/log" && echo 1 || echo 0)"
+done
 exit "$bad"

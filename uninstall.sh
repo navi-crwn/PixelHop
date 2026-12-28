@@ -73,9 +73,11 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
+# Pipes: with pipefail, "| grep -q" and "| head" can end with an error although all is well: they stop reading, and the
+# program before them is cut off. So "| grep ... >/dev/null" and "| sed -n 1,9p", which read to the end.
 # q PATH: quoted for a command line, for commands that are printed to be copied.
 q() { printf '%q' "$1"; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -v -tx1 | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" (or "#KEY=" when no line is in use) in place, or append. The new file is made
 # next to FILE (same owner, group and mode) and moved over it, so FILE is never cut off half way. Anything but plain
@@ -100,7 +102,7 @@ get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" 2>/dev/null | head 
 # A program of another user, such as Docker, does not show in lsof: so knock on the port first.
 port_free() {
   if (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; then return 1; fi
-  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   elif have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
@@ -242,7 +244,7 @@ scan() {
 }
 lines() { sed -n "s/^$1 //p" "$LISTS/data"; }
 # some WHAT: the first eight names, a line each, and how many more there are
-some() { local n; n="$(lines "$1" | wc -l | tr -d ' ')"; lines "$1" | head -8 | sed 's/^/      /'; [ "$n" -le 8 ] || say "      … and $((n - 8)) more"; }
+some() { local n; n="$(lines "$1" | wc -l | tr -d ' ')"; lines "$1" | sed -n '1,8s/^/      /p'; [ "$n" -le 8 ] || say "      … and $((n - 8)) more"; }
 
 # What install.sh and update.sh make here, by name: a file of yours in one of these folders stays.
 PROGRAM=(); for f in bin/pixelhop start.sh compose.local.yml compose.local.yml.old deploy/generated/pixelhop.service; do [ ! -e "$f" ] || PROGRAM+=("$f"); done
@@ -296,7 +298,7 @@ rmdir_() {
 if [ -f compose.local.yml ] && have docker; then
   if [ "$DRY" = 1 ]; then say "   (dry run) docker compose down"; else docker compose -f compose.local.yml down >/dev/null 2>&1 && ok "Stopped the docker container"; fi
 fi
-if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^pixelhop.service'; then
+if have systemctl && systemctl list-unit-files 2>/dev/null | grep '^pixelhop.service' >/dev/null; then
   warn "A systemd service named pixelhop is installed. Remove it yourself:  sudo systemctl disable --now pixelhop && sudo rm /etc/systemd/system/pixelhop.service && sudo systemctl daemon-reload"
 fi
 rm_ ${PROGRAM[@]+"${PROGRAM[@]}"}; rmdir_ bin; rmdir_ deploy/generated

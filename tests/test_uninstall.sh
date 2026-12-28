@@ -93,6 +93,13 @@ if [ -n "$sql" ]; then   # the database knows its files, whatever they are calle
   check "files the database lists go, whatever their name" eval 'gone "$disk/images/2019" "$disk/pixelhop.db" && kept "$disk"'
 fi
 
+install "$tmp/w/app" "PIXELHOP_DATA=$disk"; ours "$disk"; mkdir -p "$disk/many"
+(cd "$disk" && i=0; while [ $i -lt 3000 ]; do : >"a file of somebody else with quite a long name $i"; i=$((i+1)); done)
+printf '#!/bin/sh\necho "pixelhop.service enabled"; i=0; while [ $i -lt 20000 ]; do echo "other-$i.service enabled enabled" || exit 1; i=$((i+1)); done\n' >"$tmp/bin/systemctl"; run --purge
+check "thousands of files of others: it goes through, and names some" eval '[ "$rc" = 0 ] && gone "$disk/pixelhop.db" "$app/.env" && says "and 2993 more"'
+check "a computer with many services: it still tells of the one of PixelHop" says "A systemd service named pixelhop is installed"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/systemctl"
+
 install "$tmp/w/app" "PIXELHOP_DATA=$disk"; ours "$disk"; run
 check "without --purge the data and the settings stay" there "$app/.env" "$disk/pixelhop.db" "$disk/$up/xY7zKm.webp" "$app/backups/pixelhop-20261227-101500.db"
 exit $bad

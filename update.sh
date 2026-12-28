@@ -73,9 +73,11 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
+# Pipes: with pipefail, "| grep -q" and "| head" can end with an error although all is well: they stop reading, and the
+# program before them is cut off. So "| grep ... >/dev/null" and "| sed -n 1,9p", which read to the end.
 # q PATH: quoted for a command line, for commands that are printed to be copied.
 q() { printf '%q' "$1"; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -v -tx1 | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" (or "#KEY=" when no line is in use) in place, or append. The new file is made
 # next to FILE (same owner, group and mode) and moved over it, so FILE is never cut off half way. Anything but plain
@@ -100,7 +102,7 @@ get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" 2>/dev/null | head 
 # A program of another user, such as Docker, does not show in lsof: so knock on the port first.
 port_free() {
   if (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; then return 1; fi
-  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   elif have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
@@ -177,7 +179,7 @@ DOCKER=0; [ -f compose.local.yml ] && DOCKER=1
 hdr "Updating PixelHop"
 BEFORE="$(git describe --tags --always 2>/dev/null || git rev-parse --short HEAD)"
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "$FORCE" = 0 ]; then
-  git status --short --untracked-files=no | head -10
+  git status --short --untracked-files=no | sed -n 1,10p
   die "You changed files here (listed above). Commit or stash them, or run ./update.sh --force."
 fi
 confirm "Update now? (a copy of the database is saved first)" y || { say "Nothing was changed."; exit 0; }
