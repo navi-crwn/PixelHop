@@ -4,6 +4,8 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-29 - Big pictures, private details, and steadier uploads
+
 One API key from HOP ID now works in PixelHop too, limits count for the whole account, and a file you delete or lock is gone from browser and CDN copies at once.
 
 ### Added

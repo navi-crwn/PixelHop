@@ -1,9 +1,527 @@
 {
   "schema": 2,
   "sources": {
-    "PixelHop": "3.15.0"
+    "PixelHop": "3.16.0"
   },
   "entries": [
+    {
+      "kind": "tag",
+      "date": "2026-12-29T00:00:00Z",
+      "title": "Big pictures, private details, and steadier uploads",
+      "url": "https://github.com/navi-crwn/PixelHop/releases/tag/v3.16.0",
+      "id": "v3.16.0",
+      "app": "PixelHop",
+      "repo": "PixelHop",
+      "version": "3.16.0",
+      "summary": "One API key from HOP ID now works in PixelHop too, limits count for the whole account, and a file you delete or lock is gone from browser and CDN copies at once.",
+      "items": [
+        {
+          "type": "added",
+          "where": "API, keys from HOP ID",
+          "text": "A key you make at HOP ID (it starts with hlk_) now works here. Its scope decides what it can do: pixel:upload only uploads, pixel:read lists and reads your files, pixel:write uploads, edits and deletes. The first use sets up your PixelHop account if you never opened PixelHop. When HOP ID can't be reached, a key used in the last 10 minutes keeps working, and others get \"try again in a minute\" instead of \"wrong key\"."
+        },
+        {
+          "type": "added",
+          "where": "API, limits per account",
+          "text": "All keys of an account together may send 60 requests a minute and 600 an hour, of which 30 and 300 may be uploads or changes. Every answer says what is left in the RateLimit headers, and a refused call says how long to wait. Using the site in your browser is not counted."
+        },
+        {
+          "type": "added",
+          "where": "API, hidden files",
+          "text": "The list of your files now says which ones the moderators removed, and which content warnings a moderator set."
+        },
+        {
+          "type": "added",
+          "where": "Album page, album editor, trash and public profile",
+          "text": "A list with more files than fit now ends with \"Show more\" and says how many you are looking at, such as \"Showing 200 of 450 files\". Before, an album page and its editor stopped at 200 files, the trash at 200 and a public profile at 120, and nothing on the page let you reach the rest. \"Copy all links\" on an album also takes every file. All nine languages."
+        },
+        {
+          "type": "added",
+          "where": "Uploading a video or PDF",
+          "text": "If the server cannot store a file at that moment, the upload tries again a few times and then shows a \"Try again\" button. The file itself is not sent a second time. Before, you had to start the whole upload over."
+        },
+        {
+          "type": "added",
+          "where": "Updating your own server",
+          "text": "update.sh has a new option --no-backup, which goes on when no copy of the database can be made."
+        },
+        {
+          "type": "changed",
+          "where": "Settings, API keys (HOP ID accounts)",
+          "text": "New keys are made at HOP ID: the button opens the right page with upload access ticked. Paste the key back in Settings to download a ShareX config with it; the key stays in your browser. Keys you made here before keep working and can still be deleted here."
+        },
+        {
+          "type": "changed",
+          "where": "Settings, API keys (accounts without a HOP ID)",
+          "text": "You can now have up to 10 keys (before: 20). If you have more, they all keep working, but you can add one only when you are below 10."
+        },
+        {
+          "type": "changed",
+          "where": "API page",
+          "text": "The whole page is now in all nine languages; before, its text was English only. It lists what each kind of key can do, the limits of this server and the headers that report them, and says what deleting or restoring the same file twice does. It also names the upload fields and calls that were missing, such as content warnings, a note, adding to an album, your files for other pages and the check whether uploads are open. The OpenAPI file has them too. In the tables, a word in the first column is no longer cut in two on a phone."
+        },
+        {
+          "type": "changed",
+          "where": "Command line, pixelhop login",
+          "text": "It accepts keys from HOP ID, and keys that can only upload. Before, an upload-only key was refused although pushing files with it worked."
+        },
+        {
+          "type": "changed",
+          "where": "Uploading the same file again",
+          "text": "You get the old link only when the new upload asks for the same things. With another expiry, album, content warning or profile setting, or when the old one is private or has a password, the file gets a new link. Before, \"Delete after 1 hour\" on a file you already had gave you the old link, which never expired."
+        },
+        {
+          "type": "changed",
+          "where": "API, deleting a file twice",
+          "text": "Deleting a file that is already in the trash now changes nothing and answers 200, so a script that repeats a call does not lose it. Before, the second call removed the file for good. Add permanent=1 to do that."
+        },
+        {
+          "type": "changed",
+          "where": "All pages, loading",
+          "text": "Styles, scripts and the pages for visitors without an account are now sent compressed, about a quarter of the size, also on a server of your own without a CDN."
+        },
+        {
+          "type": "changed",
+          "where": "Settings, \"Export my data\"",
+          "text": "account.json now also has the tags, content warning and expiry of each file, and the description, note, cover and content warning of each album."
+        },
+        {
+          "type": "changed",
+          "where": "All pages in Indonesian",
+          "text": "Every page, message and help text now says \"kamu\". Before, some said \"Anda\" and some \"kamu\", at times on the same page. The legal page stays formal."
+        },
+        {
+          "type": "fixed",
+          "where": "Uploading while somebody else has a slow connection",
+          "text": "Uploads no longer wait for each other. Before, one person sending a file slowly held up the uploads of the whole site."
+        },
+        {
+          "type": "fixed",
+          "where": "Uploading several files",
+          "text": "When one of two files with the same name is refused, the other one now shows its link. The progress bar goes away when files are refused, and each refused file says why."
+        },
+        {
+          "type": "fixed",
+          "where": "Batch",
+          "text": "A picture the server refuses is now marked with the reason. Before, it said \"Uploaded\" although the album did not have it. Batch also tells you when it leaves pictures out because there are more than 200, and shows the album link when the connection breaks half way."
+        },
+        {
+          "type": "fixed",
+          "where": "Studio, tools on the server",
+          "text": "If you open another picture or change it while the server is working, the old picture no longer comes back. The button is off until the answer is there, so a double click no longer uses up two of the day's uses. When an upscale fails, your picture keeps its size."
+        },
+        {
+          "type": "fixed",
+          "where": "Studio, format",
+          "text": "A PNG that you only crop or turn is saved as PNG again. Before, it became a WebP unless you chose another format."
+        },
+        {
+          "type": "fixed",
+          "where": "Studio without a mouse",
+          "text": "You can now type the part to crop or hide in numbers, and screen readers say the name of every slider and field."
+        },
+        {
+          "type": "fixed",
+          "where": "Settings, \"Do not let other websites show my images\"",
+          "text": "A link to your file that somebody follows from another website now opens, as the settings and the help say. Showing the file inside another website stays off."
+        },
+        {
+          "type": "fixed",
+          "where": "Big pictures, resizing by address and profile photos",
+          "text": "The memory for a picture is counted before it is opened, so many big ones at once now wait for their turn, and after 45 seconds the site asks you to try again. A photo taken sideways needs far less memory than before. Kinds of files that take much more memory have a lower limit: a 16-bit PNG may have 67 megapixels, other pictures 80 as before."
+        },
+        {
+          "type": "fixed",
+          "where": "Resizing by address",
+          "text": "Adding ?w= to the link of a WebP picture now works on servers without the AI service too; you get a JPEG, or a PNG when parts are see-through. A picture keeps its 24 newest sizes, and asking for another one always works. Before, it was refused once there were 24."
+        },
+        {
+          "type": "fixed",
+          "where": "Photos taken sideways",
+          "text": "They keep their colour profile when they are turned upright, so photos from an iPhone keep their full colours."
+        },
+        {
+          "type": "fixed",
+          "where": "Page of a picture, \"Removed\"",
+          "text": "It now lists the hidden data that was taken out, in your language. Before, the list never appeared."
+        },
+        {
+          "type": "fixed",
+          "where": "Running install.sh again",
+          "text": "It now keeps the port, the folder of your files, the site name, the way it runs and the hub of the install that is there. Before, \"./install.sh -y\" ignored the hub you had joined and started to install a new, empty one next to it. An option without its value now says so."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing or updating while the disk with your files is not connected",
+          "text": "install.sh and update.sh now stop and say where the database should be. Before, they could start PixelHop with an empty one. The same goes for --data with a folder that does not hold your database, and for a Docker volume of your own. The systemd service waits for that disk when the computer starts."
+        },
+        {
+          "type": "fixed",
+          "where": "Changing how your own server runs",
+          "text": "\"./install.sh --run docker\" over an install that used start.sh or systemd, and the other way round, now keeps the database and the port. Before, Docker started with an empty database."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server",
+          "text": "install.sh, update.sh and uninstall.sh no longer end without a word when there is no settings file yet."
+        },
+        {
+          "type": "fixed",
+          "where": "Removing PixelHop from your own server",
+          "text": "\"uninstall.sh --purge\" now deletes only what PixelHop made, by name, and tells you first what goes and what stays. Your own files in the data folder stay, and the folder itself is removed only when it is empty."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing in a folder with a space in its name",
+          "text": "The commands that install.sh, update.sh and uninstall.sh print now work when you copy them, and so does the systemd service."
+        },
+        {
+          "type": "fixed",
+          "where": "Joining a hub, updating and removing on your own server",
+          "text": "install.sh no longer calls a hub of the right version too old now and then. update.sh always lists the files you changed before it stops, and uninstall.sh always tells you about the systemd service."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing while PixelHop runs",
+          "text": "install.sh now tests the program it has just built, on another port when yours is taken, and says that the old one goes on until you start it again. Before, an answer of the old program counted as a good test."
+        },
+        {
+          "type": "fixed",
+          "where": "Updating with Docker",
+          "text": "update.sh now waits until the new version answers, and stops with a message if it doesn't. The status page names the new version; before, it kept the one you installed first."
+        },
+        {
+          "type": "fixed",
+          "where": "Site names and settings with special characters, on your own server",
+          "text": "install.sh and update.sh now keep a name such as \"Tom & Mia's\" or a secret with $ or a backslash as you typed it. Before, start.sh could stop on such a line, or the value changed when you ran the script again."
+        },
+        {
+          "type": "fixed",
+          "where": "Comments in the settings file of your own server",
+          "text": "When install.sh or update.sh changes a setting, it now changes the line in use. Before, a comment above it that began with the name of the setting was replaced, and the setting kept its old value."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing out on your own server",
+          "text": "With a hub without https, such as http://localhost:8000 or an address in your home network, signing out now goes through every app. Before, it stopped at PixelHop. On a domain like example.co.uk, a prepared sign-out link can no longer send you to somebody else's site."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing out, what stays on the device",
+          "text": "Files you uploaded with your account are no longer listed under \"Uploaded from this device\" after you sign out. What you uploaded without an account stays there, with its delete link."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing out, other tabs",
+          "text": "A tab that still shows your account now notices that you signed out, here or at HOP ID, and goes to the sign-in page. A picture that is open in the studio stays open."
+        },
+        {
+          "type": "fixed",
+          "where": "PixelHop as an app on your phone",
+          "text": "The page that says there is no connection is now in your language and has a \"Try again\" button. It also comes after four seconds when a connection hangs; before, the screen stayed empty. The shortcuts of the app icon are in your language too."
+        },
+        {
+          "type": "fixed",
+          "where": "Album editor and file details, open in two tabs",
+          "text": "Saving now sends only what you changed, so an older tab no longer undoes what you saved in another one. In the album editor, if both tabs changed the same thing, you are asked before it is written over. A picture that you made private in one tab stays private when you save a new title in another."
+        },
+        {
+          "type": "fixed",
+          "where": "Album editor and My albums on a phone",
+          "text": "Long button labels no longer push the page sideways in French, Russian, Spanish and Portuguese."
+        },
+        {
+          "type": "fixed",
+          "where": "Album ZIP",
+          "text": "A long title in Japanese, Chinese or Russian is no longer cut inside a letter, which made the name of the file unreadable."
+        },
+        {
+          "type": "fixed",
+          "where": "ShareX",
+          "text": "The settings file no longer asks for a link to delete the upload. Uploads with a key belong to your account and are deleted there."
+        },
+        {
+          "type": "fixed",
+          "where": "All pages, language",
+          "text": "Dates, error messages, the result of a webhook and the text of link previews are now in the language of the page. Before, many were in English, such as \"28 Dec 2026\" on a Japanese page."
+        },
+        {
+          "type": "fixed",
+          "where": "Counting one",
+          "text": "It now says \"1 image\" or \"1 file\", not \"1 images\", in every language that makes the difference."
+        },
+        {
+          "type": "fixed",
+          "where": "Settings, adding a webhook",
+          "text": "Refreshing the page after you add a webhook no longer adds it a second time. The secret is still shown once, on the API tab. You can now have up to 10 webhooks (before: 5), and sending more than 6 tests in a minute asks you to wait."
+        },
+        {
+          "type": "fixed",
+          "where": "Trash, \"Delete forever\" clicked twice",
+          "text": "Clicking it again, or in a second tab after the file is gone, now takes you back to the trash. Before, you got a \"not found\" page."
+        },
+        {
+          "type": "fixed",
+          "where": "Trash, \"Empty the trash\"",
+          "text": "It now deletes every file in the trash. Before, it stopped after 200 files and you had to press it again."
+        },
+        {
+          "type": "fixed",
+          "where": "File names with a quote",
+          "text": "A new file called a\"b.png now gets an address that starts with a-b and keeps its real name as title. Before, the address started with a-22b. Addresses you already shared keep working."
+        },
+        {
+          "type": "fixed",
+          "where": "Long tags saved before 3.15.0",
+          "text": "A long tag that was saved with a dash at its end now counts as the same tag everywhere: in the tag row, the filter and the search. Links you saved with the old spelling still open the same files."
+        },
+        {
+          "type": "fixed",
+          "where": "Links of deleted and locked files",
+          "text": "Browsers and CDNs now ask PixelHop before they show a copy of a file, so a file that is deleted, made private, locked, expired or taken down is gone at the next look, in every size. Before, a copy could stay visible for up to 30 days. Files that did not change are still not sent again."
+        },
+        {
+          "type": "fixed",
+          "where": "My albums",
+          "text": "The number of files no longer counts files in the trash, and the cover is a file that can be shown. Before, an album could show a deleted picture, or a broken one."
+        },
+        {
+          "type": "fixed",
+          "where": "My files and the album editor",
+          "text": "A file the moderators removed is marked as hidden without a broken picture."
+        },
+        {
+          "type": "fixed",
+          "where": "My files, tiles",
+          "text": "The marks for videos, PDFs, your profile and locked files now stand in a row at the top, and the name stays readable at the bottom. Before, they lay on each other."
+        },
+        {
+          "type": "fixed",
+          "where": "Content warnings",
+          "text": "The card in front of a file or an album can now be read in the light theme too."
+        },
+        {
+          "type": "fixed",
+          "where": "Studio on a laptop",
+          "text": "When you are signed in, the tools now stand in columns above the picture on screens up to 1360 pixels wide. Before, the picture started below the edge of the screen and slid over the buttons."
+        },
+        {
+          "type": "fixed",
+          "where": "All pages, colours",
+          "text": "Links, small grey text and labels are darker in the light theme and lighter in the dark one, so they are easier to read. Links inside a sentence are underlined."
+        },
+        {
+          "type": "fixed",
+          "where": "All pages, with the keyboard",
+          "text": "A clear ring now shows which button, link or field is chosen, in every theme and colour set and in the high contrast mode of Windows."
+        },
+        {
+          "type": "fixed",
+          "where": "Screen readers",
+          "text": "Small pictures that are links now say the name of the file, and the upload box no longer calls itself a button that holds buttons."
+        },
+        {
+          "type": "fixed",
+          "where": "Top bar on a phone",
+          "text": "The buttons lay over the PixelHop name, most of all on a site connected to HOP ID. A phone now shows only the logo."
+        },
+        {
+          "type": "fixed",
+          "where": "Home page on a narrow phone",
+          "text": "In German, French, Portuguese and Russian the upload buttons stuck out of their box and the page could slide sideways. They now take two rows."
+        },
+        {
+          "type": "fixed",
+          "where": "My files on a phone, Details view",
+          "text": "The page no longer slides sideways. Only the table does."
+        },
+        {
+          "type": "fixed",
+          "where": "\"pixelhop help\"",
+          "text": "It now also lists the commands login and push."
+        },
+        {
+          "type": "fixed",
+          "where": "Running PixelHop with systemd",
+          "text": "The service starts again after two seconds however often it stopped, and a video converter that runs out of memory no longer takes the site down. If you copied deploy/pixelhop.service by hand, copy it again."
+        },
+        {
+          "type": "fixed",
+          "where": "IP bans from Imperium",
+          "text": "A ban with an end date now ends on that date, and the list shows it. Before, PixelHop ignored the date and the address stayed blocked until somebody lifted the ban. A date that is not in the future is refused. PixelHop now also tells the control center that it knows end dates, so the form asks for one, and names the content warnings and \"Take down\" among what it can do."
+        },
+        {
+          "type": "fixed",
+          "where": "IP bans",
+          "text": "A visitor who cut the connection at the wrong moment could switch off every ban for up to 30 seconds. Bans now stay on."
+        },
+        {
+          "type": "fixed",
+          "where": "Suspended accounts",
+          "text": "When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing in with an e-mail address someone else used before",
+          "text": "You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them."
+        },
+        {
+          "type": "fixed",
+          "where": "Privacy page, FAQ and Help",
+          "text": "They now say that a deleted file waits in your trash for 7 days, and that files uploaded without an account can have a time limit. Before, they said files were removed straight away, or kept forever."
+        },
+        {
+          "type": "fixed",
+          "where": "Privacy page, what is removed and what is sent",
+          "text": "It now says that hidden data is taken out of photos and videos, while GIFs and the properties of a PDF stay as they are. It also says that background removal, face blur, the magic eraser and HD upscale send the picture to this server, that a report keeps the sender's address, and which cookies there are. The home, Features, About, Help, FAQ, studio and batch pages now say the same. Before, some of them promised that every tool worked on your device."
+        },
+        {
+          "type": "fixed",
+          "where": "Help and Features, limits and buttons",
+          "text": "They now give the right size for videos and PDFs, every file type you can upload, and the names the buttons have today. Private files, content warnings, moving guest uploads to your account and the album ZIP are described too."
+        },
+        {
+          "type": "fixed",
+          "where": "Settings, \"Download everything\"",
+          "text": "The text now says that files in the trash are not included."
+        },
+        {
+          "type": "fixed",
+          "where": "Videos and PDFs, \"Show on my profile\"",
+          "text": "The choice you make in the upload box now also counts for videos and PDFs. Before, they never appeared on your profile until you edited them."
+        },
+        {
+          "type": "fixed",
+          "where": "Album frame on another website",
+          "text": "If you don't let other websites show your images, the frame now shows only a link to the album, and the album page no longer offers the code. Before, the frame still showed the thumbnails."
+        },
+        {
+          "type": "fixed",
+          "where": "README and project website",
+          "text": "They now give the right program size, the ways to sign in with and without a hub, and which studio tools need the server. The website says to report a security problem privately on GitHub; before, it named an e-mail address."
+        },
+        {
+          "type": "fixed",
+          "where": "\"Download all (ZIP)\", ticked files and \"Download everything\"",
+          "text": "The ZIP now holds every file of an album. Before, it stopped after 200 without saying so. If a file cannot be read, the ZIP has a MISSING.txt that names it with its link. If something breaks halfway, the browser now reports a failed download instead of keeping a ZIP that looks complete. A large ZIP on a slow connection is no longer cut off after five minutes."
+        },
+        {
+          "type": "fixed",
+          "where": "Album editor, large albums",
+          "text": "Saving the order no longer mixes up the files after the first 200, and files you add go to the end."
+        },
+        {
+          "type": "fixed",
+          "where": "Image page, strip of an album",
+          "text": "The strip under a picture now shows the pictures around it. Before, it always showed the first 50 of the album."
+        },
+        {
+          "type": "fixed",
+          "where": "Trash, \"Restore\" and \"Restore all\"",
+          "text": "A file you restore while the trash is being emptied, in another tab or by the weekly cleanup, keeps its file. Before, it could come back in the list and still lose its picture or video. The same goes for a guest upload you add to your account just as it expires."
+        },
+        {
+          "type": "fixed",
+          "where": "Videos",
+          "text": "A restart of the server while a video is being made smaller no longer leaves it as it was. The work starts again, and a failure is tried up to three times. Before, a video from an iPhone could stay in a format that many browsers do not play. A video you delete during this work no longer leaves a copy in storage."
+        },
+        {
+          "type": "fixed",
+          "where": "Uploading a video or PDF",
+          "text": "An upload now carries on after the server restarts, from the last part that arrived. Before, it failed with \"this upload expired\". An unfinished upload is kept for 6 hours after its last part."
+        },
+        {
+          "type": "fixed",
+          "where": "Albums removed by a moderator",
+          "text": "Every file of the album is removed. Before, files after the first 200 stayed online, and the size shown to the moderator counted only those 200."
+        },
+        {
+          "type": "fixed",
+          "where": "Updating your own server",
+          "text": "update.sh now stops, with the reason, when it cannot copy the database first, for example because the disk is full. Before, it showed the error and updated anyway, without a copy to go back to. It also checks the copy, and without sqlite3 it copies the newest changes too, which were left out before."
+        },
+        {
+          "type": "fixed",
+          "where": "Running PixelHop with Docker",
+          "text": "A new Docker install now starts. Before, it stopped at once with \"unable to open database file\", both with install.sh and with the docker run command of the README. If yours does, run install.sh again. When the data folder belongs to another user, the message now says so."
+        },
+        {
+          "type": "fixed",
+          "where": "Running PixelHop with docker-compose.yml",
+          "text": "With the settings of .env.example, the database and files now go into the data folder next to it. Before, they went into the container and were lost when the container was made anew. If you run it that way, save them before you update: stop the container, run \"sudo docker compose cp pixelhop:/home/nonroot/data/. ./data\", then \"sudo chown -R 65532:65532 data\"."
+        },
+        {
+          "type": "fixed",
+          "where": "Updating or joining a hub on your own server",
+          "text": "update.sh and install.sh now say that there is no database to copy only when that is certain. Before, they could look in the wrong folder with a Docker volume of your own or without PIXELHOP_DATA in .env, and go on without a copy. If the database cannot be found, both now stop and say where they looked. uninstall.sh no longer ends without a word in that case, and never deletes a folder it is not sure about."
+        },
+        {
+          "type": "fixed",
+          "where": "Joining a HOP hub on your own server",
+          "text": "install.sh copies the database before it changes anything at the hub, says why when that fails, and now also copies the database of a Docker install. Before, a Docker install joined without a copy and without a word about it."
+        },
+        {
+          "type": "fixed",
+          "where": "Disk space",
+          "text": "Temporary files that a stop or a broken upload left behind are now removed when PixelHop starts and after six hours. Before, they stayed on the disk for good."
+        },
+        {
+          "type": "security",
+          "where": "Log of your own server",
+          "text": "The link a guest gets to delete a file is no longer written to the log in full. It works until the file is gone, so somebody who could read the log could have used it."
+        },
+        {
+          "type": "security",
+          "where": "API keys",
+          "text": "A key no longer opens the pages of your account (dashboard, settings, making more keys, deleting the account). It works for the API only."
+        },
+        {
+          "type": "security",
+          "where": "Photos with a second picture inside",
+          "text": "Phones can put a second picture or a short clip behind a photo, with its own location and camera details. PixelHop now removes that part, and everything else in a JPEG, PNG or WebP file that is not needed to show the picture. Before, it was stored with the photo."
+        },
+        {
+          "type": "security",
+          "where": "Files already on your own server",
+          "text": "Run \"pixelhop clean-media\" once after the update to take such data out of the pictures and videos you stored before. Add --dry-run to count them first. The site can stay online, every link keeps working, and you can stop it and go on later."
+        },
+        {
+          "type": "security",
+          "where": "Videos on a server without ffmpeg, such as the Docker image",
+          "text": "A video now loses its location, camera and dates there too, and the page shows its size. One whose structure PixelHop can't follow is refused. Before, only servers with ffmpeg removed that data."
+        },
+        {
+          "type": "security",
+          "where": "Videos",
+          "text": "A video that does not fit in an MP4 file (some WebM and camera files) now loses its location and dates as well. If they can't be removed, the upload is refused. Before, such a video was stored as it came."
+        },
+        {
+          "type": "security",
+          "where": "Signing in with Google, on a server without a hub",
+          "text": "When you sign in with Google for the first time and an account with your address exists already, its old password, sessions, API keys and webhooks end, and Settings tells you so. Nobody had checked that address when the account was made. An address that moved to another Google account no longer opens the account of the person who had it before."
+        },
+        {
+          "type": "security",
+          "where": "Limits and blocked addresses",
+          "text": "A visitor can no longer pretend to have another address by sending Cloudflare's header: it counts only when Cloudflare made the connection. Nothing has to change in your nginx or Cloudflare settings. An IPv6 visitor now counts by connection (the /64 block), so changing the address inside it does not give a new allowance, and a block on one address holds for all of it."
+        },
+        {
+          "type": "security",
+          "where": "Content warnings set by a moderator",
+          "text": "The owner of a file or album can no longer remove them, also not by uploading the file again or taking it out of the album, and the edit form says why."
+        },
+        {
+          "type": "security",
+          "where": "Videos and PDFs that were taken down",
+          "text": "The same file can no longer be uploaded again. Before, this worked for images only."
+        },
+        {
+          "type": "security",
+          "where": "Suspended accounts, files",
+          "text": "Unhiding one file of a suspended account no longer puts it back online before the suspension ends."
+        }
+      ]
+    },
     {
       "kind": "tag",
       "date": "2026-12-27T00:00:00Z",
