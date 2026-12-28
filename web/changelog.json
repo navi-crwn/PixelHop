@@ -48,7 +48,7 @@
         {
           "type": "added",
           "where": "Albums, \"Download all (ZIP)\"",
-          "text": "An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file. Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file."
+          "text": "An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file (the first 200 in this version). Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file."
         },
         {
           "type": "changed",
@@ -681,7 +681,7 @@
         {
           "type": "added",
           "where": "Account export, API keys and sign-outs",
-          "text": "API keys can be limited to uploads only, owners can refuse embedding of their images on other websites, Settings lists where you are signed in and can sign out everywhere else, and everything you have can be exported as one ZIP."
+          "text": "API keys can be limited to uploads only, owners can refuse embedding of their images on other websites, Settings lists where you are signed in and can sign out everywhere else, and the files in your library can be exported as one ZIP."
         },
         {
           "type": "added",
@@ -1291,7 +1291,7 @@
         {
           "type": "added",
           "where": "Privacy",
-          "text": "Location and camera data are removed from photos without changing the picture, after the rotation is applied."
+          "text": "Location and camera data are removed from photos without changing the picture. Only a rotated photo is turned upright and saved again."
         },
         {
           "type": "added",

@@ -19,7 +19,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 
 - **Settings, API keys (HOP ID accounts).** New keys are made at HOP ID: the button opens the right page with upload access ticked. Paste the key back in Settings to download a ShareX config with it; the key stays in your browser. Keys you made here before keep working and can still be deleted here.
 - **Settings, API keys (accounts without a HOP ID).** You can now have up to 10 keys (before: 20). If you have more, they all keep working, but you can add one only when you are below 10.
-- **API page.** It now lists what each kind of key can do, the limits of this server and the headers that report them, and says what deleting or restoring the same file twice does.
+- **API page.** The whole page is now in all nine languages; before, its text was English only. It lists what each kind of key can do, the limits of this server and the headers that report them, and says what deleting or restoring the same file twice does. It also names the upload fields and calls that were missing, such as content warnings, a note, adding to an album, your files for other pages and the check whether uploads are open. The OpenAPI file has them too.
 - **Command line, pixelhop login.** It accepts keys from HOP ID, and keys that can only upload. Before, an upload-only key was refused although pushing files with it worked.
 - **Uploading the same file again.** You get the old link only when the new upload asks for the same things. With another expiry, album, content warning or profile setting, or when the old one is private or has a password, the file gets a new link. Before, "Delete after 1 hour" on a file you already had gave you the old link, which never expired.
 - **API, deleting a file twice.** Deleting a file that is already in the trash now changes nothing and answers 200, so a script that repeats a call does not lose it. Before, the second call removed the file for good. Add permanent=1 to do that.
@@ -38,6 +38,12 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
 - **Signing in with an e-mail address someone else used before.** You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them.
 - **Privacy page, FAQ and Help.** They now say that a deleted file waits in your trash for 7 days, and that files uploaded without an account can have a time limit. Before, they said files were removed straight away, or kept forever.
+- **Privacy page, what is removed and what is sent.** It now says that hidden data is taken out of photos and videos, while GIFs and the properties of a PDF stay as they are. It also says that background removal, face blur, the magic eraser and HD upscale send the picture to this server, that a report keeps the sender's address, and which cookies there are. The home, Features, About, Help, FAQ, studio and batch pages now say the same. Before, some of them promised that every tool worked on your device.
+- **Help and Features, limits and buttons.** They now give the right size for videos and PDFs, every file type you can upload, and the names the buttons have today. Private files, content warnings, moving guest uploads to your account and the album ZIP are described too.
+- **Settings, "Download everything".** The text now says that files in the trash are not included.
+- **Videos and PDFs, "Show on my profile".** The choice you make in the upload box now also counts for videos and PDFs. Before, they never appeared on your profile until you edited them.
+- **Album frame on another website.** If you don't let other websites show your images, the frame now shows only a link to the album, and the album page no longer offers the code. Before, the frame still showed the thumbnails.
+- **README and project website.** They now give the right program size, the ways to sign in with and without a hub, and which studio tools need the server. The website says to report a security problem privately on GitHub; before, it named an e-mail address.
 - **"Download all (ZIP)", ticked files and "Download everything".** The ZIP now holds every file of an album. Before, it stopped after 200 without saying so. If a file cannot be read, the ZIP has a MISSING.txt that names it with its link. If something breaks halfway, the browser now reports a failed download instead of keeping a ZIP that looks complete. A large ZIP on a slow connection is no longer cut off after five minutes.
 - **Album editor, large albums.** Saving the order no longer mixes up the files after the first 200, and files you add go to the end.
 - **Image page, strip of an album.** The strip under a picture now shows the pictures around it. Before, it always showed the first 50 of the album.
@@ -58,6 +64,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Videos.** A video that does not fit in an MP4 file (some WebM and camera files) now loses its location and dates as well. If they can't be removed, the upload is refused. Before, such a video was stored as it came.
 - **Limits and blocked addresses.** A visitor can no longer pretend to have another address by sending Cloudflare's header: it counts only when Cloudflare made the connection. Nothing has to change in your nginx or Cloudflare settings. An IPv6 visitor now counts by connection (the /64 block), so changing the address inside it does not give a new allowance, and a block on one address holds for all of it.
 - **Content warnings set by a moderator.** The owner of a file or album can no longer remove them, also not by uploading the file again or taking it out of the album, and the edit form says why.
+- **Videos and PDFs that were taken down.** The same file can no longer be uploaded again. Before, this worked for images only.
 - **Suspended accounts, files.** Unhiding one file of a suspended account no longer puts it back online before the suspension ends.
 
 ## [3.15.0] - 2026-12-27 - Album downloads, tags on every file and a tabbed album editor
@@ -72,7 +79,7 @@ Albums can be downloaded as one ZIP file, My files shows tags on every file and 
 - **API.** GET /api/v1/images accepts kind (image, video or pdf) and not_album (leave out the files of one album).
 - **Trash, "Restore all".** A new button next to "Empty the trash" brings every file in the trash back in one go (it says how many). Before, you had to restore files one at a time.
 - **My files, tags on every file.** Details, Tiles, Large icons and Small icons now show each file's tags as small chips (Small icons shows the first one). Click a chip to see only the files with that tag. Before, tags were only visible in the tag row above the list and on the file's own page.
-- **Albums, "Download all (ZIP)".** An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file. Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file.
+- **Albums, "Download all (ZIP)".** An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file (the first 200 in this version). Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file.
 
 ### Changed
 
@@ -250,7 +257,7 @@ Albums can be downloaded as one ZIP file, My files shows tags on every file and 
 - **Interface style.** An optional Clean style with flat surfaces and quiet tables can be chosen. The usual HOP look stays the default.
 - **FileHop in the family.** FileHop is listed in the sidebar, the app switcher, the footer and the About page, with its texts in all nine languages.
 - **Picker for BioHop.** BioHop's "Choose from PixelHop" button can now list a member's own pictures and PDFs, leaving out anything private, protected, expiring, hidden or behind a content warning. The files stay here and the other app only keeps their address.
-- **Account export, API keys and sign-outs.** API keys can be limited to uploads only, owners can refuse embedding of their images on other websites, Settings lists where you are signed in and can sign out everywhere else, and everything you have can be exported as one ZIP.
+- **Account export, API keys and sign-outs.** API keys can be limited to uploads only, owners can refuse embedding of their images on other websites, Settings lists where you are signed in and can sign out everywhere else, and the files in your library can be exported as one ZIP.
 - **Albums.** An album can be embedded on another website, and the album page copies the code.
 - **Keyboard shortcuts.** Press the question mark key for shortcuts: upload, studio, dashboard, search and copy link.
 - **Trash and tags.** Deleted files go to a trash for 7 days first, and files can have tags that you can search and filter by.
@@ -423,7 +430,7 @@ PixelHop was rebuilt from scratch as one small program.
 
 ### Added
 - **One program.** The web server, the database and the cleanup job are one file of about 16 MB, with a Docker image and service files included.
-- **Privacy.** Location and camera data are removed from photos without changing the picture, after the rotation is applied.
+- **Privacy.** Location and camera data are removed from photos without changing the picture. Only a rotated photo is turned upright and saved again.
 - **Studio.** A studio in the browser for compressing, resizing, cropping, converting, adjusting, blurring, finding colors, reading text and removing backgrounds, all on your own device.
 - **Albums and links.** Albums for multi-file uploads, QR codes, Markdown, HTML and BBCode embeds, and readable links such as beach-sunset-x7Kp2Q.
 - **Self-destruct and delete links.** Files can disappear after a time from 10 minutes to 90 days, guests get a private delete link, and each device keeps an upload history.
