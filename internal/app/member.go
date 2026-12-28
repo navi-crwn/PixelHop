@@ -114,6 +114,7 @@ var settingsNotices = map[string]string{
 	"photo":           "Profile photo updated.",
 	"photo-removed":   "Profile photo removed.",
 	"password":        "Password changed. Other devices were signed out.",
+	"google":          "You now sign in with Google. The password, API keys, webhooks and other sign-ins this account had are gone, because its email address had never been confirmed. You can set a new password and make new keys here.",
 	"key-deleted":     "API key deleted.",
 	"webhook-deleted": "Webhook deleted.",
 	"webhook-test":    "Test sent; refresh in a few seconds to see the result.",

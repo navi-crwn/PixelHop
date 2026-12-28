@@ -449,11 +449,13 @@ func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u, err := a.db.UserByGoogle(ctx, info.Sub)
-	if errors.Is(err, db.ErrNotFound) && info.EmailVerified {
-		// Link to an existing account with the same (verified) email.
-		if u, err = a.db.UserByEmail(ctx, info.Email); err == nil {
-			u.GoogleID = sql.NullString{String: info.Sub, Valid: true}
+	linked := false
+	if errors.Is(err, db.ErrNotFound) {
+		if !info.EmailVerified { // the address decides from here on which account it is
+			a.fail(w, r, http.StatusForbidden, a.tr(r, "Confirm your email address with Google first, then sign in again."))
+			return
 		}
+		u, linked, err = a.linkGoogleUser(ctx, info)
 	}
 	if errors.Is(err, db.ErrNotFound) {
 		first := a.db.CountUsers(ctx) == 0
@@ -479,12 +481,57 @@ func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 	if u.AvatarURL == "" {
 		u.AvatarURL = info.Picture
 	}
+	if info.EmailVerified && strings.HasSuffix(u.Email, db.MovedEmail) { // somebody else came with the old address
+		if _, err := a.db.UserByEmail(ctx, info.Email); errors.Is(err, db.ErrNotFound) {
+			u.Email = info.Email
+		}
+	}
 	if err := a.startSession(w, r, u); err != nil {
 		a.serverError(w, r, err)
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: googleState, Path: "/auth/", MaxAge: -1})
+	if linked { // say what is gone
+		next = "/settings?ok=google"
+	}
 	http.Redirect(w, r, safeNext(next), http.StatusSeeOther)
+}
+
+// linkGoogleUser finds the account that has the (verified) address of somebody who comes in with Google for the first
+// time. As with a HOP ID (linkHelinkUser), nobody ever checked the address of an account with a password. Whoever made
+// it may be somebody else, so its password, sessions, API keys and webhooks end here (linked). An account that already
+// belongs to another Google account is not taken over: its person had the address before, and only loses the address.
+func (a *App) linkGoogleUser(ctx context.Context, info *googleInfo) (u *db.User, linked bool, err error) {
+	err = a.db.InTx(ctx, func(ctx context.Context) error {
+		if u, err = a.db.UserByEmail(ctx, info.Email); err != nil {
+			return err
+		}
+		if u.GoogleID.Valid {
+			if err := a.db.ReleaseEmail(ctx, u); err != nil {
+				return err
+			}
+			u = nil
+			return nil
+		}
+		u.GoogleID = sql.NullString{String: info.Sub, Valid: true}
+		if linked = !u.HelinkID.Valid; !linked { // an address from HOP ID was checked there
+			return a.db.UpdateUser(ctx, u)
+		}
+		u.PassHash = ""
+		if err := a.db.UpdateUser(ctx, u); err != nil {
+			return err
+		}
+		if err := a.db.DeleteUserSessions(ctx, u.ID); err != nil {
+			return err
+		}
+		a.db.DeleteUserAPIKeys(ctx, u.ID)
+		a.db.DeleteUserWebhooks(ctx, u.ID)
+		return nil
+	})
+	if err == nil && u == nil {
+		err = db.ErrNotFound // the address is free now
+	}
+	return u, linked, err
 }
 
 type googleInfo struct {

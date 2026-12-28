@@ -1357,5 +1357,7 @@
   "hidden comment": "comentário oculto",
   "embedded text": "texto incorporado",
   "second picture or clip in the file": "segunda imagem ou clipe dentro do arquivo",
-  "The server is busy with other pictures right now. Please try again in a minute.": "O servidor está ocupado com outras imagens. Tente de novo em um minuto."
+  "The server is busy with other pictures right now. Please try again in a minute.": "O servidor está ocupado com outras imagens. Tente de novo em um minuto.",
+  "Confirm your email address with Google first, then sign in again.": "Confirme primeiro seu e-mail no Google e depois entre de novo.",
+  "You now sign in with Google. The password, API keys, webhooks and other sign-ins this account had are gone, because its email address had never been confirmed. You can set a new password and make new keys here.": "Agora você entra com o Google. A senha, as chaves de API, os webhooks e os outros acessos desta conta foram removidos, porque o e-mail dela nunca tinha sido confirmado. Aqui você pode definir uma senha nova e criar chaves novas."
 }

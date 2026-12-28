@@ -1357,5 +1357,7 @@
   "hidden comment": "komentar tersembunyi",
   "embedded text": "teks tersemat",
   "second picture or clip in the file": "gambar atau klip kedua di dalam file",
-  "The server is busy with other pictures right now. Please try again in a minute.": "Server sedang sibuk mengolah gambar lain. Coba lagi sebentar lagi."
+  "The server is busy with other pictures right now. Please try again in a minute.": "Server sedang sibuk mengolah gambar lain. Coba lagi sebentar lagi.",
+  "Confirm your email address with Google first, then sign in again.": "Konfirmasi dulu alamat emailmu di Google, lalu masuk lagi.",
+  "You now sign in with Google. The password, API keys, webhooks and other sign-ins this account had are gone, because its email address had never been confirmed. You can set a new password and make new keys here.": "Sekarang kamu masuk dengan Google. Kata sandi, kunci API, webhook, dan sesi masuk lain di akun ini sudah dihapus, karena alamat emailnya belum pernah dikonfirmasi. Kamu bisa membuat kata sandi dan kunci baru di sini."
 }

@@ -1357,5 +1357,7 @@
   "hidden comment": "隐藏的注释",
   "embedded text": "嵌入的文字",
   "second picture or clip in the file": "文件中的第二张图片或片段",
-  "The server is busy with other pictures right now. Please try again in a minute.": "服务器正在处理其他图片，请一分钟后再试。"
+  "The server is busy with other pictures right now. Please try again in a minute.": "服务器正在处理其他图片，请一分钟后再试。",
+  "Confirm your email address with Google first, then sign in again.": "请先在 Google 验证你的邮箱地址，然后重新登录。",
+  "You now sign in with Google. The password, API keys, webhooks and other sign-ins this account had are gone, because its email address had never been confirmed. You can set a new password and make new keys here.": "你现在使用 Google 登录。这个账户的邮箱地址从未验证过，因此原来的密码、API 密钥、Webhook 和其他登录都已删除。你可以在这里设置新密码并创建新密钥。"
 }

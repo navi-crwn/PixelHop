@@ -1357,5 +1357,7 @@
   "hidden comment": "隠れたコメント",
   "embedded text": "埋め込まれたテキスト",
   "second picture or clip in the file": "ファイル内の2枚目の画像またはクリップ",
-  "The server is busy with other pictures right now. Please try again in a minute.": "サーバーがほかの画像を処理しています。1分ほどしてからもう一度お試しください。"
+  "The server is busy with other pictures right now. Please try again in a minute.": "サーバーがほかの画像を処理しています。1分ほどしてからもう一度お試しください。",
+  "Confirm your email address with Google first, then sign in again.": "先にGoogleでメールアドレスを確認してから、もう一度ログインしてください。",
+  "You now sign in with Google. The password, API keys, webhooks and other sign-ins this account had are gone, because its email address had never been confirmed. You can set a new password and make new keys here.": "これからはGoogleでログインします。このアカウントのメールアドレスは一度も確認されていなかったため、パスワード、APIキー、Webhook、ほかのログインはすべて削除しました。新しいパスワードとキーはここで作れます。"
 }

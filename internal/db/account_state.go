@@ -95,10 +95,13 @@ func (d *DB) SaveAccountState(ctx context.Context, userID int64, s AccountState)
 	return err
 }
 
-// ReleaseEmail takes an address off an account that no longer has it at the hub, so the person who has it now
-// can use it. Nothing else about the account changes: it stays with its own HOP ID, which gives it its present
-// address at the next sign-in or profile message. The stand-in can never receive mail (RFC 2606).
+// MovedEmail ends the stand-in address of an account that lost its own. It can never receive mail (RFC 2606).
+const MovedEmail = "@moved.invalid"
+
+// ReleaseEmail takes an address off an account that no longer has it at the hub (or at Google), so the person who has
+// it now can use it. Nothing else about the account changes: it stays with its own HOP ID or Google account, which gives
+// it its present address at the next sign-in or profile message.
 func (d *DB) ReleaseEmail(ctx context.Context, u *User) error {
-	_, err := d.ExecContext(ctx, `UPDATE users SET email='hop-id-' || id || '@moved.invalid' WHERE id=? AND helink_id IS NOT NULL`, u.ID)
+	_, err := d.ExecContext(ctx, `UPDATE users SET email='hop-id-' || id || ? WHERE id=? AND (helink_id IS NOT NULL OR google_id IS NOT NULL)`, MovedEmail, u.ID)
 	return err
 }

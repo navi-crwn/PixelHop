@@ -1357,5 +1357,7 @@
   "hidden comment": "hidden comment",
   "embedded text": "embedded text",
   "second picture or clip in the file": "second picture or clip in the file",
-  "The server is busy with other pictures right now. Please try again in a minute.": "The server is busy with other pictures right now. Please try again in a minute."
+  "The server is busy with other pictures right now. Please try again in a minute.": "The server is busy with other pictures right now. Please try again in a minute.",
+  "Confirm your email address with Google first, then sign in again.": "Confirm your email address with Google first, then sign in again.",
+  "You now sign in with Google. The password, API keys, webhooks and other sign-ins this account had are gone, because its email address had never been confirmed. You can set a new password and make new keys here.": "You now sign in with Google. The password, API keys, webhooks and other sign-ins this account had are gone, because its email address had never been confirmed. You can set a new password and make new keys here."
 }
