@@ -13,7 +13,7 @@ flowchart LR
   Q --> ST
   V2[Visitor] -->|/i/id.jpg| CDN[CDN or browser cache]
   CDN -->|miss| S
-  S -->|immutable file| ST
+  S -->|file under a fixed name| ST
   S -->|count view in memory| M[View counter]
   M -->|every 10 s, one transaction| DB
 ```
@@ -27,7 +27,7 @@ flowchart LR
 
 ## What happens on a view
 
-- A direct file is served with long cache headers; behind a CDN almost no visit reaches the server.
+- A direct file comes from the browser's or the CDN's own copy after a short check with the server (a 304 without the file), so a file that is seen often is sent once.
 - Views are **counted in memory** and written together every ten seconds in one transaction, so a viral image costs one write per flush instead of three per visitor. A crash loses at most the last few seconds of counts.
 - Referrers are stored by host name only, and no visitor profile is kept.
 

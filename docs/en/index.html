@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; Image hosting & photo studio</p>
         <h1>Drop an image, strip metadata, share in seconds</h1>
-        <p class="lede">PixelHop uploads your images, sorts them into albums and has a photo studio that runs in your browser. Short links live at p.hel.ink and your dashboard at pixel.hel.ink. It is one Go program you can run on your own server, open source under the MIT license.</p>
+        <p class="lede">PixelHop uploads your images, sorts them into albums and has a photo studio that works mostly in your browser. Short links live at p.hel.ink and your dashboard at pixel.hel.ink. It is one Go program you can run on your own server, open source under the MIT license.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">Try PixelHop</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">View the code</a>
@@ -79,14 +79,14 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">What PixelHop does</h2>
       <ul class="features">
-        <li><strong>Fast uploads & clean links</strong><p>Drop photos, screenshots, or artwork to get readable short links at p.hel.ink/{slug}, direct image links, Markdown, and embed codes.</p></li>
-        <li><strong>Metadata stripped by default</strong><p>GPS position, device serial numbers and other EXIF tags are removed by rewriting the file container, so the picture itself is never compressed again.</p></li>
-        <li><strong>Private browser photo studio</strong><p>Compress, resize, crop, convert to WebP or AVIF, blur private details and read text with OCR in your browser, before anything is uploaded. When you are signed in, you can also open a picture you already uploaded.</p></li>
+        <li><strong>Fast uploads & clean links</strong><p>Drop photos, screenshots or artwork to get readable short links at p.hel.ink/{slug}, direct links, Markdown, and embed codes. Signed in, you can upload videos and PDFs too.</p></li>
+        <li><strong>Metadata stripped by default</strong><p>GPS position, device serial numbers and other EXIF tags are removed by rewriting the file container, so the picture itself is not compressed again. Only a photo that has to be turned upright is saved anew.</p></li>
+        <li><strong>Private browser photo studio</strong><p>Compress, resize, crop, convert to WebP or AVIF, blur private details and read text with OCR in your browser, before anything is uploaded. When you are signed in, you can also open a picture you already uploaded. Background removal, face blur, eraser and upscale run on the server, for signed-in members.</p></li>
         <li><strong>One sign-in for every app: HOP ID</strong><p>Sign in with HOP ID and use the same account in every HOP app, or upload as a guest without an account.</p></li>
         <li><strong>Albums, tags and ZIP downloads</strong><p>Upload several images at once into an album, copy all links in one click, or download a whole album as one ZIP file. My files shows the tags of every file, and clicking a tag shows only the files that have it.</p></li>
         <li><strong>Expiring & private links</strong><p>Let a link delete itself after 10 minutes, 24 hours or 30 days, or protect it with a password. Guests get a private link to delete what they uploaded.</p></li>
         <li><strong>ShareX & REST API</strong><p>Ready-made ShareX settings, uploads from the command line with pixelhop push, and personal API tokens for scripts.</p></li>
-        <li><strong>Single Go binary self-hosting</strong><p>Runs as one Go program of about 16 MB with SQLite built in, and keeps files on the local disk or in any S3-compatible storage.</p></li>
+        <li><strong>Single Go binary self-hosting</strong><p>Runs as one Go program of about 26 MB with SQLite built in, and keeps files on the local disk or in any S3-compatible storage.</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">FAQ</h2>
       <details>
         <summary>Does PixelHop recompress or alter my image quality?</summary>
-        <p>No. PixelHop removes the EXIF and GPS data by rewriting the file container without encoding the pixels again, so the picture looks exactly as it did.</p>
+        <p>Almost never. PixelHop removes the EXIF and GPS data without encoding the pixels again, so the picture looks exactly as it did. Only a photo that the camera marked as rotated is turned upright and saved again, as JPEG at quality 92. Videos and PDFs are made smaller after the upload.</p>
       </details>
       <details>
         <summary>Do I need an account to upload images?</summary>
@@ -112,11 +112,11 @@
       </details>
       <details>
         <summary>Can I host PixelHop on my own server?</summary>
-        <p>Yes. PixelHop builds into one Go program that needs nothing else installed to run. The README in the repository explains the setup.</p>
+        <p>Yes. PixelHop builds into one Go program, and that is enough for hosting images. Making videos and PDFs smaller needs ffmpeg and Ghostscript, and the server's photo tools need a small extra service. The README explains the setup.</p>
       </details>
       <details>
         <summary>Where do I report bugs or security issues?</summary>
-        <p>Open an issue on GitHub or email security@hel.ink for responsible vulnerability disclosure.</p>
+        <p>Open an issue on GitHub for a bug. Report a security problem privately, with Report a vulnerability on the repository's Security page.</p>
       </details>
     </section>
 

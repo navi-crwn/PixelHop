@@ -2,7 +2,7 @@
 
 # PixelHop
 
-Hospedagem de imagens de código aberto em um único programa Go. Ele remove a localização GPS e os dados da câmera das fotos antes que alguém as veja, e tem um estúdio de fotos que roda no navegador, então a foto fica no seu dispositivo até você enviá-la.
+Hospedagem de imagens de código aberto em um único programa Go. Ele remove a localização GPS e os dados da câmera das fotos antes que alguém as veja, e tem um estúdio de fotos. A maioria das ferramentas roda no navegador, então a foto fica no seu dispositivo até você enviá-la.
 
 No ar em [pixel.hel.ink](https://pixel.hel.ink). Os links curtos usam [p.hel.ink](https://p.hel.ink).
 
@@ -31,7 +31,7 @@ No ar em [pixel.hel.ink](https://pixel.hel.ink). Os links curtos usam [p.hel.ink
 - Recebe imagens, vídeos e PDFs por arrastar e soltar, colar, seleção de arquivo ou link, e dá a cada arquivo um link curto e legível, como `beach-sunset-x7Kp2Q`.
 - Remove metadados ocultos de fotos e vídeos (o que acontece exatamente em cada tipo de arquivo está em [O que é removido](#what-gets-removed)).
 - Reúne vários arquivos em um álbum com um único link.
-- Inclui um estúdio de fotos que comprime, redimensiona, corta, converte, desfoca, lê texto e remove fundos no navegador.
+- Inclui um estúdio de fotos que comprime, redimensiona, corta, converte, desfoca e lê texto no navegador. A remoção de fundo e outras três ferramentas rodam no seu servidor.
 - Roda como um único arquivo estático, com SQLite embutido. Não precisa de PHP, Python, MySQL nem cron. As imagens ficam em disco ou em qualquer bucket compatível com S3.
 
 Serve para quem compartilha capturas de tela e fotos em chats, fóruns ou no GitHub, para quem quer um destino do [ShareX](https://getsharex.com) sob seu controle e para quem se preocupa com o que uma foto revela.
@@ -62,7 +62,7 @@ A partir de um clone, rode `./install.sh`. Depois, `./update.sh` baixa a nova ve
 
 Você também pode instalar à mão.
 
-**Binário** (Linux, macOS e Windows, amd64 e arm64, na página de [Releases](../../releases)):
+**Binário** (Linux e macOS para amd64 e arm64, Windows para amd64, na página de [Releases](../../releases)):
 
 ```bash
 curl -L -o pixelhop https://github.com/navi-crwn/pixelhop/releases/latest/download/pixelhop-linux-amd64
@@ -114,9 +114,10 @@ Depois de um envio, a página diz que tipos de dados foram removidos. A verifica
 
 Compartilhamento:
 - Cada arquivo tem link direto, link da página, Markdown, HTML, BBCode e QR code, além de tags Open Graph para que as prévias funcionem no Discord, no X e no WhatsApp.
-- Álbuns a partir de vários arquivos, com título, descrição, capa e ordem que você pode editar depois. Um álbum pode ser incorporado em outro site com um iframe (`/a/{id}/embed`).
+- Álbuns a partir de vários arquivos, com título, descrição, capa e ordem que você pode editar depois. Um álbum pode ser incorporado em outro site com um iframe (`/a/{id}/embed`), que mostra as primeiras 60 miniaturas.
 - Um álbum inteiro pode ser baixado como um único arquivo ZIP. Um arquivo que não pôde ser lido aparece no MISSING.txt dentro do ZIP. O dono recebe todos os arquivos, e os visitantes só os que qualquer pessoa com o link pode abrir. A lixeira tem um botão Restaurar tudo, e Meus arquivos mostra as tags de cada arquivo como chips que filtram com um clique.
 - Copie todos os links de um álbum ou de um envio em lote, em um formato, com um clique.
+- Com a conta conectada, você pode incluir em um envio um número de ticket e uma nota para os moderadores. Os visitantes nunca os veem.
 - Expiração após 10 minutos, 1 hora, 1 dia, 7 dias, 30 dias ou 90 dias.
 - Cada arquivo pode ficar fora das listas (padrão), visível só para você ou protegido por senha. Um arquivo pode ter um aviso de conteúdo (sensível ou adulto); os visitantes confirmam antes de vê-lo. Os donos podem recusar que suas imagens sejam incorporadas em outros sites.
 - Tags, busca e filtro por tag no painel. Os arquivos apagados ficam 7 dias na lixeira.
@@ -125,13 +126,13 @@ Compartilhamento:
 - Perfis públicos em `/u/username`, oEmbed e um sitemap.
 
 Contas:
-- Visitantes podem enviar arquivos (por padrão, até 20 MB cada, 25 arquivos por dia por endereço e 10 imagens por álbum) e recebem um link de exclusão privado para cada um, que o navegador também lembra.
-- Membros ganham uma galeria com busca, ordenação, renomeação e ações em lote, uma cota de armazenamento (128 MB por padrão), um cartão de primeiros passos e uma exportação em ZIP de tudo o que enviaram.
+- Visitantes podem enviar arquivos (por padrão, até 20 MB cada, 25 arquivos por dia por endereço e 10 imagens por álbum) e recebem um link de exclusão privado para cada um, que o navegador também lembra. Arquivos de visitantes são apagados após 30 dias por padrão. Quem entrar depois no mesmo navegador pode movê-los para a própria conta.
+- Membros ganham uma galeria com busca, ordenação, renomeação e ações em lote, uma cota de armazenamento (128 MB por padrão), um cartão de primeiros passos e uma exportação em ZIP de tudo o que enviaram, exceto o que está na lixeira.
 - As configurações mostram onde você está conectado, encerram a sessão em todos os outros lugares e gerenciam chaves de API, webhooks, seu perfil e a exclusão da conta.
-- Login com e-mail e senha, Google ou uma conta HEL.ink (o hub HOP ID), tudo opcional. Sem `HELINK_URL`, o PixelHop nunca contata o HEL.ink. O Cloudflare Turnstile pode proteger os formulários de login e de cadastro.
+- Login com e-mail e senha ou com Google. Com `HELINK_URL` definido, o HOP ID (o hub HEL.ink) é a única forma de entrar. Sem isso, o PixelHop nunca contata um hub, e o Cloudflare Turnstile pode proteger os formulários de login e de cadastro.
 
 Estúdio:
-- No navegador: comprimir, redimensionar, cortar, converter (JPG, PNG, WebP e AVIF, onde o navegador consegue codificar), ajustar e girar, desfocar e pixelizar, marca d'água, paleta de cores, QR code, texto a partir de imagens (OCR, 30 idiomas, até cinco ao mesmo tempo) e remoção de fundo. Nada é enviado até você apertar Enviar resultado.
+- No navegador: comprimir, redimensionar, cortar, converter (JPG, PNG, WebP e AVIF, onde o navegador consegue codificar), ajustar e girar, desfocar e pixelizar, marca d'água, paleta de cores e texto a partir de imagens (OCR, inglês; até 30 idiomas se você os instalar, cinco ao mesmo tempo). Ele também abre arquivos SVG e imagens que você já enviou. Nada é enviado até você apertar Enviar resultado.
 - Lote: redimensionar, converter, aplicar marca d'água ou rodar os passos de IA em um conjunto de imagens e depois baixar um ZIP ou enviar um álbum.
 - No servidor, para usuários conectados, se você rodar o `tools/ai-server.py`: remoção de fundo, desfoque automático de rostos, borracha mágica e ampliação 2x. Uma imagem por vez, com limite diário, e nada é guardado.
 
@@ -156,7 +157,7 @@ Segurança:
 - Arquivos removidos pelos moderadores não podem ser enviados de novo, porque o SHA-256 deles fica registrado.
 - Como um envio é processado e como o servidor se mantém estável sob carga: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A história por trás da versão 3: [AUDIT.md](AUDIT.md). Para relatar uma vulnerabilidade, leia o [SECURITY.md](SECURITY.md).
 
-Moderação: as páginas de administração embutidas foram aposentadas na 3.7.0. Toda página tem um botão Denunciar. A fila de denúncias, ocultar e apagar conteúdo, bloqueios de IP, ações em contas, configurações em tempo de execução e a barra de avisos ficam com a central de controle HOP, que conversa com o PixelHop pela API assinada `/hop/*` (o HOP App Protocol). Ela é usada com o login do HEL.ink, assinada com `HELINK_SSO_SECRET`, e os chamadores permitidos ficam em `HOP_ADMIN_CLIENTS` (padrão `imperium,helink`). Toda alteração feita desse modo é gravada na tabela `hop_audit`. A central de controle em si é privada do projeto HOP. Uma instalação independente tem o botão Denunciar, os comandos `pixelhop user` (`add`, `passwd`, `admin`, `merge`) e os direitos extras do papel de administrador pela API, mas não tem uma tela para a fila de denúncias.
+Moderação: as páginas de administração embutidas foram aposentadas na 3.7.0. Toda página de arquivo tem um botão Denunciar. A fila de denúncias, ocultar e apagar conteúdo, bloqueios de IP, ações em contas, configurações em tempo de execução e a barra de avisos ficam com a central de controle HOP, que conversa com o PixelHop pela API assinada `/hop/*` (o HOP App Protocol). Ela é usada com o login do HEL.ink, assinada com `HELINK_SSO_SECRET`, e os chamadores permitidos ficam em `HOP_ADMIN_CLIENTS` (padrão `imperium,helink`). Toda alteração feita desse modo é gravada na tabela `hop_audit`. A central de controle é o [Imperium](https://github.com/navi-crwn/Imperium). Uma instalação independente tem o botão Denunciar, os comandos `pixelhop user` (`add`, `passwd`, `admin`, `merge`) e os direitos extras do papel de administrador pela API, mas não tem uma tela para a fila de denúncias.
 
 ## Configurações
 
@@ -183,8 +184,10 @@ As configurações são variáveis de ambiente, todas opcionais. O [`.env.exampl
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | - | Entrar com o Google |
 | `HELINK_URL`, `HELINK_SSO_SECRET` | - | Entrar com uma conta HEL.ink. O segredo tem pelo menos 32 caracteres e é igual ao `PIXELHOP_SSO_SECRET` no `.env` do HEL.ink |
 | `PIXELHOP_CONTROL_URL` | - | Endereço da central de controle HOP; admins que abrem `/admin` são enviados para lá |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile no login e no cadastro. Com contas HEL.ink ativas, esses formulários recusam toda tentativa sem as chaves |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile nos formulários de login e cadastro do próprio PixelHop. Não é usado com `HELINK_URL`, porque nesse caso esses formulários não aparecem |
 | `PIXELHOP_REMBG_URL` | - | Endereço do `tools/ai-server.py`, por exemplo `http://127.0.0.1:7001` |
+| `PIXELHOP_REMBG_PER_DAY` | `30` | Remoções de fundo por membro por dia. Desfocar rostos (100), a borracha (30) e ampliar (10) têm limites fixos |
+| `PIXELHOP_STORE_CLIENTS`, `HOP_STORE_SECRET_<APP>` | - | Aplicativos que podem salvar um arquivo na biblioteca de um membro (“Save to PixelHop” do FileHop), cada um com seu próprio segredo de pelo menos 32 caracteres |
 | `HOP_API_MAX_KEYS` | `10` | Chaves de API por conta criadas neste site. Quem já tem mais continua com elas |
 | `HOP_API_PER_MINUTE`, `HOP_API_PER_HOUR` | `60`, `600` | Requisições à API por conta, somando todas as chaves (0 = sem limite) |
 | `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | Dessas, envios e alterações |
@@ -226,7 +229,7 @@ curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.he
 
 | Endpoint | O que faz |
 |---|---|
-| `POST /api/v1/upload` | Envia arquivos (`file`, repetível) ou links (`url`). Opções: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` deixa o nome do arquivo fora do link), `title`, `alt`, `album_id`, `album` (`force` ou `0`), `listed`, `content_warning` (`sensitive` ou `adult`), `warning_reason` |
+| `POST /api/v1/upload` | Envia arquivos (`file`, repetível) ou links (`url`). Opções: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` deixa o nome do arquivo fora do link), `title`, `note`, `alt`, `album_id`, `album` (`force` ou `0`), `listed`, `content_warning` (`sensitive` ou `adult`), `warning_reason` |
 | `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Envia um arquivo grande em partes de 8 MB. Um envio não terminado fica guardado por 6 horas, mesmo após reiniciar |
 | `GET /api/v1/images` | Suas imagens (`page`, `limit`, `q`, `sort`, `kind`, `not_album`) |
 | `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Lê, altera ou apaga uma imagem. O `PATCH` aceita `title`, `alt`, `listed`, `visibility` (`unlisted`, `private` ou `password` com `password`), `tags`, `content_warning` e `warning_reason`. O `DELETE` move seu próprio arquivo para a lixeira (repetir não muda nada); acrescente `?permanent=1` para removê-lo de vez |
@@ -293,7 +296,7 @@ Pode. Defina `PIXELHOP_GUEST_UPLOADS=false` ou `PIXELHOP_REGISTRATION=false`. Co
 
 <details><summary>O que ele exige de recursos?</summary>
 
-Um servidor pequeno basta. Um processo `pixelhop` recém-iniciado usou cerca de 16 MB de memória em um teste no macOS, e os binários das versões têm de 16 a 17 MB. Imagens grandes são decodificadas poucas por vez, então uma rajada de envios não consegue usar toda a memória.
+Um servidor pequeno basta. Um processo `pixelhop` recém-iniciado usa cerca de 60 MB de memória no Linux, e o programa em si tem cerca de 26 MB. Imagens grandes são decodificadas poucas por vez, então uma rajada de envios não consegue usar toda a memória.
 </details>
 
 ## A família HOP
@@ -327,7 +330,7 @@ Tudo o que o PixelHop precisa está em repositórios públicos: nenhum repositó
 
 - **Ordem de instalação**: o `./install.sh` pergunta se o PixelHop deve entrar num hub HOP que você já tem (`--hub existing`) ou instalar o [hub](https://github.com/navi-crwn/HEL.ink) junto com o PixelHop (`--hub new`). Instalar o PixelHop sozinho não é mais oferecido.
 - **Configuração mínima**: `PIXELHOP_BASE_URL`; com o hub: `HELINK_URL`, `HELINK_SSO_SECRET`; com o Imperium: `PIXELHOP_CONTROL_URL`.
-- **Sozinho ou na família**: o PixelHop funciona sozinho, com contas próprias. Com um hub, as pessoas também podem entrar com HOP ID e sair de todos os apps de uma vez.
+- **Sozinho ou na família**: o PixelHop funciona sozinho, com contas próprias. Com um hub, o HOP ID é a única forma de entrar, e as pessoas podem sair de todos os apps de uma vez.
 - **Sem o Imperium**: `/admin` mostra um aviso. Use `pixelhop user add` e a API assinada `/hop/*` (a primeira conta é a de administrador).
 <!-- self-hosting:end -->
 

@@ -2,7 +2,7 @@
 
 # PixelHop
 
-Open-source image hosting in one Go program. It removes GPS location and camera details from photos before anyone can see them, and it has a photo studio that runs in the browser, so the photo stays on your device until you upload it.
+Open-source image hosting in one Go program. It removes GPS location and camera details from photos before anyone can see them, and it has a photo studio. Most of its tools run in the browser, so the photo stays on your device until you upload it.
 
 Live at [pixel.hel.ink](https://pixel.hel.ink). Short links use [p.hel.ink](https://p.hel.ink).
 
@@ -31,7 +31,7 @@ Live at [pixel.hel.ink](https://pixel.hel.ink). Short links use [p.hel.ink](http
 - Takes images, videos and PDFs by drop, paste, file picker or link, and gives each one a short readable link such as `beach-sunset-x7Kp2Q`.
 - Removes hidden metadata from photos and videos (see [What gets removed](#what-gets-removed) for exactly what, per file type).
 - Groups several files into an album with one link.
-- Includes a photo studio that compresses, resizes, crops, converts, blurs, reads text and removes backgrounds in the browser.
+- Includes a photo studio that compresses, resizes, crops, converts, blurs and reads text in the browser. Background removal and three other tools run on your server.
 - Runs as one static binary with SQLite built in. No PHP, Python, MySQL or cron jobs are needed. Images live on disk or in any S3-compatible bucket.
 
 It suits people who share screenshots and photos in chats, forums or on GitHub, who want a [ShareX](https://getsharex.com) destination they control, or who care about what a photo gives away.
@@ -60,7 +60,7 @@ From a clone, run `./install.sh`. Later, `./update.sh` pulls the new version, co
 
 You can also install by hand.
 
-**Binary** (Linux, macOS and Windows, amd64 and arm64, on the [Releases](../../releases) page):
+**Binary** (Linux and macOS for amd64 and arm64, Windows for amd64, on the [Releases](../../releases) page):
 
 ```bash
 curl -L -o pixelhop https://github.com/navi-crwn/pixelhop/releases/latest/download/pixelhop-linux-amd64
@@ -110,9 +110,10 @@ After an upload, the page says which kinds of data were removed. The check is by
 
 Sharing:
 - Direct link, page link, Markdown, HTML, BBCode and a QR code for every file, and Open Graph tags so previews work in Discord, X and WhatsApp.
-- Albums from several files, with a title, description, cover and order you can edit later. An album can be embedded on another site with an iframe (`/a/{id}/embed`).
+- Albums from several files, with a title, description, cover and order you can edit later. An album can be embedded on another site with an iframe (`/a/{id}/embed`), which shows its first 60 thumbnails.
 - A whole album can be downloaded as one ZIP file, and a file that could not be read is named in MISSING.txt inside it. The owner gets every file, and visitors get only the files anyone with the link can open. The trash has a Restore all button, and My files shows each file's tags as chips you can click to filter.
 - Copy every link of an album or a bulk upload in one format.
+- Signed in, you can add a ticket number and a note for the moderators to an upload. Visitors never see them.
 - Expiry after 10 minutes, 1 hour, 1 day, 7 days, 30 days or 90 days.
 - Each file is unlisted (the default), private to you, or behind a password. A file can carry a content warning (sensitive or adult); visitors confirm before they see it. Owners can refuse embedding of their images on other websites.
 - Tags, search and a tag filter on the dashboard. Deleted files wait in the trash for 7 days.
@@ -121,13 +122,13 @@ Sharing:
 - Public profiles at `/u/username`, oEmbed and a sitemap.
 
 Accounts:
-- Guests can upload (up to 20 MB per file, 25 files a day per address and 10 images per album by default) and get a private delete link for each file, which the browser also remembers.
-- Members get a gallery with search, sorting, renaming and bulk actions, a storage quota (128 MB by default), a getting-started card, and a ZIP export of everything they uploaded.
+- Guests can upload (up to 20 MB per file, 25 files a day per address and 10 images per album by default) and get a private delete link for each file, which the browser also remembers. Guest files are deleted after 30 days by default. A guest who signs in on the same browser can move those files to their account.
+- Members get a gallery with search, sorting, renaming and bulk actions, a storage quota (128 MB by default), a getting-started card, and a ZIP export of everything they uploaded, except what is in the trash.
 - Settings lists where you are signed in, lets you sign out everywhere else, and manages API keys, webhooks, your profile and account deletion.
-- Sign-in with email and password, Google, or a HEL.ink account (the HOP ID hub), all optional. Without `HELINK_URL` PixelHop never contacts HEL.ink. Cloudflare Turnstile can protect the sign-in and sign-up forms.
+- Sign-in with email and password or with Google. When `HELINK_URL` is set, HOP ID (the HEL.ink hub) is the only way to sign in. Without it PixelHop never contacts a hub, and Cloudflare Turnstile can protect the sign-in and sign-up forms.
 
 Studio:
-- In the browser: compress, resize, crop, convert (JPG, PNG, WebP, and AVIF where the browser can encode it), adjust and rotate, blur and pixelate, watermark, colour palette, QR code, text from images (OCR, 30 languages, up to five at once) and background removal. Nothing is uploaded until you press Upload result.
+- In the browser: compress, resize, crop, convert (JPG, PNG, WebP, and AVIF where the browser can encode it), adjust and rotate, blur and pixelate, watermark, colour palette and text from images (OCR, English; up to 30 languages when you install them, five at once). It opens SVG files and pictures you already uploaded. Nothing is uploaded until you press Upload result.
 - Batch: resize, convert, watermark or run the AI steps on a set of images, then download one ZIP or upload an album.
 - On the server, for signed-in users, if you run `tools/ai-server.py`: background removal, automatic face blur, magic eraser and 2x upscale. One image at a time, with a daily limit, and nothing is stored.
 
@@ -152,7 +153,7 @@ Safety:
 - Files taken down by moderators cannot be uploaded again, because their SHA-256 is remembered.
 - How an upload is processed, and how the server stays steady under load: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The history behind version 3: [AUDIT.md](AUDIT.md). To report a vulnerability, read [SECURITY.md](SECURITY.md).
 
-Moderation: the built-in admin pages were retired in 3.7.0. Every page has a Report button. The report queue, hiding and deleting content, IP bans, account actions, runtime settings and the announcement bar belong to the HOP control center, which talks to PixelHop through the signed `/hop/*` API (the HOP App Protocol). It is used with HEL.ink sign-in, signed with `HELINK_SSO_SECRET`, and the callers are listed in `HOP_ADMIN_CLIENTS` (default `imperium,helink`). Every change made that way is written to the `hop_audit` table. The control center itself is private to the HOP project. A standalone install has the Report button, the `pixelhop user` commands (`add`, `passwd`, `admin`, `merge`) and the admin role's extra rights through the API, but no screen for the report queue.
+Moderation: the built-in admin pages were retired in 3.7.0. Every file page has a Report button. The report queue, hiding and deleting content, IP bans, account actions, runtime settings and the announcement bar belong to the HOP control center, which talks to PixelHop through the signed `/hop/*` API (the HOP App Protocol). It is used with HEL.ink sign-in, signed with `HELINK_SSO_SECRET`, and the callers are listed in `HOP_ADMIN_CLIENTS` (default `imperium,helink`). Every change made that way is written to the `hop_audit` table. The control center is [Imperium](https://github.com/navi-crwn/Imperium). A standalone install has the Report button, the `pixelhop user` commands (`add`, `passwd`, `admin`, `merge`) and the admin role's extra rights through the API, but no screen for the report queue.
 
 ## Settings
 
@@ -194,9 +195,10 @@ Settings are environment variables, and all of them are optional. [`.env.example
 | `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | Of those, uploads and changes |
 | `HOP_ADMIN_CLIENTS` | `imperium,helink` | App names allowed to call the signed `/hop/*` API |
 | `PIXELHOP_CONTROL_URL` | none | Address of the HOP control center; admins who open `/admin` are sent there |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | none | Cloudflare Turnstile on sign-in and sign-up. With HEL.ink accounts on, these forms refuse every attempt without the keys |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | none | Cloudflare Turnstile on PixelHop's own sign-in and sign-up forms. Not used with `HELINK_URL`, because those forms are not shown then |
 | `PIXELHOP_REMBG_URL` | none | Address of `tools/ai-server.py`, for example `http://127.0.0.1:7001` |
-| `PIXELHOP_REMBG_PER_DAY` | `30` | Server AI uses per member per day |
+| `PIXELHOP_REMBG_PER_DAY` | `30` | Background removals per member per day. Face blur (100), eraser (30) and upscale (10) have fixed limits |
+| `PIXELHOP_STORE_CLIENTS`, `HOP_STORE_SECRET_<APP>` | none | Apps that may save a file to a member's library (FileHop's Save to PixelHop), each with its own secret of at least 32 characters |
 
 The names `HOP_SSO_SECRET_PIXELHOP` and `HOP_SSO_SECRET` also work for the HEL.ink secret, and `HOP_SSO_SECRET_PREV` for the previous one.
 
@@ -233,7 +235,7 @@ curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.he
 
 | Endpoint | What it does |
 |---|---|
-| `POST /api/v1/upload` | Upload files (`file`, repeatable) or links (`url`). Options: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` keeps the file name out of the link), `title`, `alt`, `album_id`, `album` (`force` or `0`), `listed`, `content_warning` (`sensitive` or `adult`), `warning_reason` |
+| `POST /api/v1/upload` | Upload files (`file`, repeatable) or links (`url`). Options: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` keeps the file name out of the link), `title`, `note`, `alt`, `album_id`, `album` (`force` or `0`), `listed`, `content_warning` (`sensitive` or `adult`), `warning_reason` |
 | `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Upload a big file in 8 MB pieces. An unfinished upload is kept for 6 hours, also across a restart |
 | `GET /api/v1/images` | Your images (`page`, `limit`, `q`, `sort`, `kind`, `not_album`) |
 | `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Read, change or delete one. `PATCH` takes `title`, `alt`, `listed`, `visibility` (`unlisted`, `private`, or `password` with `password`), `tags`, `content_warning` and `warning_reason`. `DELETE` moves your own file to the trash (again: nothing changes); add `?permanent=1` to remove it for good |
@@ -298,7 +300,7 @@ Yes. Set `PIXELHOP_GUEST_UPLOADS=false` or `PIXELHOP_REGISTRATION=false`. With t
 
 <details><summary>How much does it need?</summary>
 
-A small server is enough. A fresh `pixelhop` process used about 16 MB of memory in a test on macOS, and the release binaries are 16 to 17 MB. Large images are decoded a few at a time, so a burst of uploads cannot use all memory.
+A small server is enough. A fresh `pixelhop` process uses about 60 MB of memory on Linux, and the program itself is about 26 MB. Large images are decoded a few at a time, so a burst of uploads cannot use all memory.
 </details>
 
 ## Self-hosting
@@ -314,7 +316,7 @@ Everything PixelHop needs is in public repositories: no private repository, no t
 
 - **Install order**: `./install.sh` asks whether PixelHop should join a HOP hub you already run (`--hub existing`) or install the [hub](https://github.com/navi-crwn/HEL.ink) together with PixelHop (`--hub new`). Installing PixelHop on its own is no longer offered.
 - **Minimum settings**: `PIXELHOP_BASE_URL`; with the hub: `HELINK_URL`, `HELINK_SSO_SECRET`; with Imperium: `PIXELHOP_CONTROL_URL`.
-- **Alone or in the family**: PixelHop runs alone with its own accounts. With a hub, people can also sign in with HOP ID and sign out of every app at once.
+- **Alone or in the family**: PixelHop runs alone with its own accounts. With a hub, HOP ID is the only way to sign in, and people can sign out of every app at once.
 - **Without Imperium**: `/admin` shows a notice. Use `pixelhop user add` and the signed `/hop/*` API (the first account is the admin).
 <!-- self-hosting:end -->
 

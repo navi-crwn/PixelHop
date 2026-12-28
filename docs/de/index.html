@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; Bilderhosting & Fotostudio</p>
         <h1>Bild ablegen, Metadaten entfernen, in Sekunden teilen</h1>
-        <p class="lede">PixelHop lädt deine Bilder hoch, sortiert sie in Alben und hat ein Fotostudio, das im Browser läuft. Kurzlinks liegen unter p.hel.ink, dein Dashboard unter pixel.hel.ink. PixelHop ist ein einzelnes Go-Programm, das du auf deinem eigenen Server betreiben kannst, quelloffen unter der MIT-Lizenz.</p>
+        <p class="lede">PixelHop lädt deine Bilder hoch, sortiert sie in Alben und hat ein Fotostudio, das größtenteils im Browser läuft. Kurzlinks liegen unter p.hel.ink, dein Dashboard unter pixel.hel.ink. PixelHop ist ein einzelnes Go-Programm, das du auf deinem eigenen Server betreiben kannst, quelloffen unter der MIT-Lizenz.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">PixelHop ausprobieren</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">Code ansehen</a>
@@ -79,14 +79,14 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">Was PixelHop kann</h2>
       <ul class="features">
-        <li><strong>Schnelle Uploads & saubere Links</strong><p>Lege Fotos, Screenshots oder Grafiken ab und erhalte lesbare Kurzlinks auf p.hel.ink/{slug}, direkte Bildlinks, Markdown und Einbettungscodes.</p></li>
-        <li><strong>Metadaten standardmäßig entfernt</strong><p>GPS-Position, Seriennummern von Geräten und andere EXIF-Tags werden entfernt, indem der Dateicontainer neu geschrieben wird. Das Bild selbst wird dabei nie neu komprimiert.</p></li>
-        <li><strong>Privates Fotostudio im Browser</strong><p>Komprimieren, Größe ändern, zuschneiden, in WebP oder AVIF umwandeln, private Details weichzeichnen und Text per OCR lesen, alles im Browser und vor dem Hochladen. Angemeldet kannst du auch ein Bild öffnen, das du schon hochgeladen hast.</p></li>
+        <li><strong>Schnelle Uploads & saubere Links</strong><p>Lege Fotos, Screenshots oder Grafiken ab und erhalte lesbare Kurzlinks auf p.hel.ink/{slug}, direkte Links, Markdown und Einbettungscodes. Angemeldet kannst du auch Videos und PDFs hochladen.</p></li>
+        <li><strong>Metadaten standardmäßig entfernt</strong><p>GPS-Position, Seriennummern von Geräten und andere EXIF-Tags werden entfernt, indem der Dateicontainer neu geschrieben wird. Das Bild selbst wird dabei nicht neu komprimiert. Nur ein Foto, das aufrecht gedreht werden muss, wird neu gespeichert.</p></li>
+        <li><strong>Privates Fotostudio im Browser</strong><p>Komprimieren, Größe ändern, zuschneiden, in WebP oder AVIF umwandeln, private Details weichzeichnen und Text per OCR lesen, alles im Browser und vor dem Hochladen. Angemeldet kannst du auch ein Bild öffnen, das du schon hochgeladen hast. Hintergrund entfernen, Gesichter weichzeichnen, Radierer und Vergrößern laufen auf dem Server, für angemeldete Mitglieder.</p></li>
         <li><strong>Eine Anmeldung für alle Apps: HOP ID</strong><p>Melde dich mit HOP ID an und nutze dasselbe Konto in jeder HOP-App, oder lade als Gast ohne Konto hoch.</p></li>
         <li><strong>Alben, Tags und ZIP-Downloads</strong><p>Lade mehrere Bilder auf einmal in ein Album, kopiere alle Links mit einem Klick oder lade ein ganzes Album als eine ZIP-Datei herunter. Meine Dateien zeigt die Tags jeder Datei, und ein Klick auf einen Tag zeigt nur die Dateien mit diesem Tag.</p></li>
         <li><strong>Ablaufende & private Links</strong><p>Lass einen Link nach 10 Minuten, 24 Stunden oder 30 Tagen von selbst verschwinden oder schütze ihn mit einem Passwort. Gäste bekommen einen privaten Link, um ihre Uploads zu löschen.</p></li>
         <li><strong>ShareX & REST-API</strong><p>Fertige ShareX-Einstellungen, Uploads von der Kommandozeile mit pixelhop push und persönliche API-Tokens für Skripte.</p></li>
-        <li><strong>Selbst hosten mit einem einzigen Go-Programm</strong><p>Läuft als ein Go-Programm von etwa 16 MB mit eingebautem SQLite und speichert Dateien auf der lokalen Festplatte oder in jedem S3-kompatiblen Speicher.</p></li>
+        <li><strong>Selbst hosten mit einem einzigen Go-Programm</strong><p>Läuft als ein Go-Programm von etwa 26 MB mit eingebautem SQLite und speichert Dateien auf der lokalen Festplatte oder in jedem S3-kompatiblen Speicher.</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">FAQ</h2>
       <details>
         <summary>Komprimiert PixelHop meine Bilder neu oder verändert die Qualität?</summary>
-        <p>Nein. PixelHop entfernt EXIF- und GPS-Daten, indem der Dateicontainer neu geschrieben wird, ohne die Pixel neu zu kodieren. Das Bild sieht genau so aus wie vorher.</p>
+        <p>Fast nie. PixelHop entfernt EXIF- und GPS-Daten, ohne die Pixel neu zu kodieren. Das Bild sieht genau so aus wie vorher. Nur ein Foto, das die Kamera als gedreht markiert hat, wird aufgerichtet und als JPEG mit Qualität 92 neu gespeichert. Videos und PDFs werden nach dem Hochladen verkleinert.</p>
       </details>
       <details>
         <summary>Brauche ich ein Konto, um Bilder hochzuladen?</summary>
@@ -112,11 +112,11 @@
       </details>
       <details>
         <summary>Kann ich PixelHop auf meinem eigenen Server betreiben?</summary>
-        <p>Ja. PixelHop wird zu einem einzelnen Go-Programm gebaut, das sonst nichts installiert braucht. Die README im Repository erklärt die Einrichtung.</p>
+        <p>Ja. PixelHop wird zu einem einzelnen Go-Programm gebaut, und das genügt, um Bilder zu hosten. Zum Verkleinern von Videos und PDFs braucht es ffmpeg und Ghostscript, für die Fotowerkzeuge auf dem Server einen kleinen Zusatzdienst. Die README erklärt die Einrichtung.</p>
       </details>
       <details>
         <summary>Wo melde ich Fehler oder Sicherheitsprobleme?</summary>
-        <p>Eröffne ein Issue auf GitHub oder schreibe an security@hel.ink, um eine Schwachstelle verantwortungsvoll zu melden.</p>
+        <p>Für einen Fehler öffnest du ein Issue auf GitHub. Ein Sicherheitsproblem meldest du vertraulich über „Report a vulnerability“ auf der Security-Seite des Repositorys.</p>
       </details>
     </section>
 
