@@ -219,9 +219,8 @@ hub_join_backup() {
   [ "${JOINING:-0}" = 1 ] && [ -n "${JOIN_DB:-}" ] || return 0
   if [ "$DRY" = 1 ]; then say "   (dry run) copy $JOIN_DB to backups/"; return 0; fi
   if [ ! -f "$JOIN_DB" ]; then
-    # never started: nothing to copy. A folder that cannot be read may well hold one.
-    if [ -d "$(dirname "$JOIN_DB")" ] && [ -x "$(dirname "$JOIN_DB")" ]; then say "   No database at $JOIN_DB yet, so there is nothing to copy."; return 0; fi
-    die "The database $JOIN_DB cannot be reached from this account, so it cannot be copied first and $APP did not join the hub."
+    if no_db_yet "$JOIN_DB"; then say "   No database at $JOIN_DB yet, so there is nothing to copy."; return 0; fi
+    die "The database $JOIN_DB cannot be found or reached from this account, so it cannot be copied first and $APP did not join the hub."
   fi
   { mkdir -p backups && chmod 700 backups; } || die "The folder backups/ cannot be made or changed, so the database cannot be copied first."
   local out done=0; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
@@ -387,10 +386,24 @@ URL="${URL%/}"
 ask DATA "Where should the database and files live?" "$DIR/data"
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
-JOIN_DB=""; if [ "$JOINING" = 1 ]; then JOIN_DB="$(get_env "$DIR/.env" PIXELHOP_DATA)"; JOIN_DB="${JOIN_DB:-./data}/pixelhop.db"; fi
-# in docker the .env has the path inside the container; the file itself is in the folder that is mounted there
-MNT="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$DIR/compose.local.yml" 2>/dev/null | head -1)" || MNT=""
-case "$JOIN_DB" in /data/*) [ -z "$MNT" ] || JOIN_DB="$MNT/${JOIN_DB#/data/}" ;; esac
+# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
+# container, and the file is in the folder that compose.local.yml mounts there. When that file names no folder,
+# /data/... is kept as it stands: it may be a real folder here, but when no database is in it, nobody can say that
+# there is none. Without PIXELHOP_DATA the server uses ./data, and /data in docker, where ./data is the same folder.
+find_db() {
+  local mnt data; DB_UNSURE=0
+  data="$(get_env "$1/.env" PIXELHOP_DATA)" || data=""
+  if [ -f "$1/compose.local.yml" ]; then case "$data" in ''|data|data/|./data|./data/) data=/data ;; esac; fi
+  FOUND_DB="${data:-./data}/pixelhop.db"
+  case "$FOUND_DB" in /data/*)
+    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
+  esac
+  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
+}
+# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
+no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
+JOIN_DB=""; if [ "$JOINING" = 1 ]; then find_db "$DIR"; JOIN_DB="$FOUND_DB"; fi
 RUN_DEFAULT=foreground
 choose RUN "How will it run?" "$RUN_DEFAULT" foreground systemd docker none
 if [ "$RUN" = docker ] && [ "$HAVE_DOCKER" = 0 ]; then die "Docker is not available here. Choose foreground or systemd, or install Docker."; fi
@@ -469,6 +482,12 @@ exec ./bin/pixelhop
 START
   chmod +x start.sh
   if [ "$RUN" = docker ]; then
+    # The image runs as a user of its own, who may not write into the data folder made here, and then the server stops
+    # at once. So it runs as the owner of the database, or of the folder when there is none yet. An empty folder made
+    # by root goes to the image's own user: the server does not need root.
+    OWN="$DATA"; [ -f "$DATA/pixelhop.db" ] && OWN="$DATA/pixelhop.db"
+    RUN_AS="$(stat -c '%u:%g' "$OWN" 2>/dev/null || stat -f '%u:%g' "$OWN")"
+    case "$RUN_AS" in 0:*) if [ "$OWN" = "$DATA" ] && [ -z "$(ls -A "$DATA")" ] && chown 65532:65532 "$DATA" 2>/dev/null; then RUN_AS=65532:65532; fi ;; esac
     cat >compose.local.yml <<COMPOSE
 # Written by install.sh. Start: docker compose -f compose.local.yml up -d --build
 services:
@@ -478,6 +497,7 @@ services:
       args:
         VERSION: "$VERSION"
     restart: unless-stopped
+    user: "$RUN_AS"
     ports:
       - "127.0.0.1:$PORT:8080"
     env_file: .env

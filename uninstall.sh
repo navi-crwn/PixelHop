@@ -169,9 +169,23 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 cd "$SELF_DIR"
 [ -f go.mod ] || die "Run this from the PixelHop folder (go.mod not found here)."
 hdr "Uninstalling PixelHop from $SELF_DIR"
-DATADIR="$(get_env .env PIXELHOP_DATA 2>/dev/null || true)"; DBF="$(get_env .env PIXELHOP_DB 2>/dev/null || true)"
-[ -n "$DATADIR" ] || DATADIR="$(dirname "${DBF:-$SELF_DIR/data/x}")"
-case "$DATADIR" in /data) DATADIR="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)" ;; esac
+# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
+# container, and the file is in the folder that compose.local.yml mounts there. When that file names no folder,
+# /data/... is kept as it stands: it may be a real folder here, but when no database is in it, nobody can say that
+# there is none. Without PIXELHOP_DATA the server uses ./data, and /data in docker, where ./data is the same folder.
+find_db() {
+  local mnt data; DB_UNSURE=0
+  data="$(get_env "$1/.env" PIXELHOP_DATA)" || data=""
+  if [ -f "$1/compose.local.yml" ]; then case "$data" in ''|data|data/|./data|./data/) data=/data ;; esac; fi
+  FOUND_DB="${data:-./data}/pixelhop.db"
+  case "$FOUND_DB" in /data/*)
+    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
+  esac
+  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
+}
+find_db "$SELF_DIR"; DATADIR="$(dirname "$FOUND_DB")"
+[ "$DB_UNSURE" = 0 ] || DATADIR=""   # nobody can say which folder it is: name none, delete none
 say "  Will remove:     bin/  start.sh  compose.local.yml  deploy/generated/  (and stop the docker container, if there is one)"
 if [ "$PURGE" = 1 ]; then
   say "  ${R}Will also delete your data:${Z}  .env  backups/  ${DATADIR:-(data folder not found)}"
@@ -196,6 +210,7 @@ rm_ bin start.sh compose.local.yml deploy/generated
 if [ "$PURGE" = 1 ]; then
   rm_ .env backups
   [ -n "$DATADIR" ] && [ "$DATADIR" != "/" ] && [ "$DATADIR" != "$HOME" ] && rm_ "$DATADIR"
+  [ -n "$DATADIR" ] || warn "Your data was not deleted: .env says /data, and compose.local.yml does not say which folder that is on this computer. If it is a docker volume, see:  docker volume ls"
 fi
 hdr "Done"
 if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was removed"; else ok "PixelHop was removed from this folder."; fi
