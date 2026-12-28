@@ -322,13 +322,9 @@ func TestHopUserAndActions(t *testing.T) {
 	if rec, out := hopCall(t, h, "imperium", "POST", "/hop/users/42/actions", map[string]any{"action": "fly"}); rec.Code != 400 || out.Error != "unknown_action" {
 		t.Fatalf("unknown action: %d %s", rec.Code, rec.Body.String())
 	}
-	var exp struct {
-		URL     *string
-		Message string
-	}
-	decode(t, act("export", nil).Data, &exp)
-	if exp.URL != nil || exp.Message != "not implemented" {
-		t.Fatalf("export: %+v", exp)
+	// The manifest offers only what the app can do.
+	if rec, out := hopCall(t, h, "imperium", "POST", "/hop/users/42/actions", map[string]any{"action": "export"}); rec.Code != 400 || out.Error != "unknown_action" {
+		t.Fatalf("export: %d %s", rec.Code, rec.Body.String())
 	}
 
 	var purged struct {

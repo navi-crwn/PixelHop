@@ -281,7 +281,7 @@ func (a *App) hopManifest(w http.ResponseWriter, r *http.Request) {
 		"settings_schema": hopSettingSchema,
 		"extensions":      []string{"ip"},
 		"actions": map[string]any{
-			"user":    []string{"suspend", "lock", "activate", "revoke_sessions", "revoke_keys", "set_quota", "warn", "purge", "export"},
+			"user":    []string{"suspend", "lock", "activate", "revoke_sessions", "revoke_keys", "set_quota", "warn", "purge"},
 			"report":  []string{"dismiss", "resolve", "delete"},
 			"content": []string{"hide", "unhide", "delete", "ban_ip", "transfer"},
 		},
@@ -421,9 +421,6 @@ func (a *App) hopUserAction(w http.ResponseWriter, r *http.Request) {
 		detail["counts"] = counts
 		a.audit(r, "user.purge", u.HelinkID.String, detail)
 		hopOK(w, map[string]any{"purged": true, "counts": counts, "local_id": u.ID})
-		return
-	case "export":
-		hopOK(w, map[string]any{"url": nil, "message": "not implemented"})
 		return
 	default:
 		hopFail(w, http.StatusBadRequest, "unknown_action", "Unknown user action "+strconv.Quote(q.Action)+".")
