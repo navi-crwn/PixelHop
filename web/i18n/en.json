@@ -1270,7 +1270,7 @@
   "docs.upload_1": "Send <code>multipart/form-data</code> with one or more files in <code>file</code>, or links in <code>url</code> (one per line).",
   "docs.th_field": "Field",
   "docs.th_meaning": "Meaning",
-  "docs.f_file": "An image up to {max_mb} MB, or a video or PDF up to {media_mb} MB with a key. Repeat the field for several files, up to {n}.",
+  "docs.f_file": "An image, video or PDF up to {max_mb} MB. With a key, a video or PDF can be up to {media_mb} MB. Repeat the field for several files, up to {n}.",
   "docs.f_url": "Instead of a file: links to files on the web, up to {max_mb} MB each.",
   "docs.f_expire": "Delete automatically after <code>10m</code> <code>1h</code> <code>1d</code> <code>7d</code> <code>30d</code> <code>90d</code>. Left out, a member's file stays until it is deleted.",
   "docs.f_slug": "<code>0</code> to use only random characters in the link instead of the file name.",

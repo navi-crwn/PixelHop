@@ -585,6 +585,7 @@ td select, td input { height: var(--hop-ctl-h-sm); font-size: .85rem; width: aut
 .method.post { background: var(--lime); } .method.get { background: var(--cyan); } .method.del { background: var(--red); color: #fff; } .method.patch { background: var(--amber); }
 .prose { max-width: 720px; min-width: 0; overflow-wrap: anywhere; }
 .prose table { display: block; max-width: 100%; overflow-x: auto; }
+.prose th, .prose td:first-child { overflow-wrap: break-word; }
 .prose td:first-child code { white-space: nowrap; }
 .endpoint { flex-wrap: wrap; }
 @media (max-width: 760px) {

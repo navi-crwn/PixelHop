@@ -1270,7 +1270,7 @@
   "docs.upload_1": "发送 <code>multipart/form-data</code>：在 <code>file</code> 中放一个或多个文件，或在 <code>url</code> 中放链接（每行一个）。",
   "docs.th_field": "字段",
   "docs.th_meaning": "含义",
-  "docs.f_file": "最大 {max_mb} MB 的图片；使用密钥时，也可以是最大 {media_mb} MB 的视频或 PDF。多个文件请重复该字段，最多 {n} 个。",
+  "docs.f_file": "最大 {max_mb} MB 的图片、视频或 PDF。使用密钥时，视频或 PDF 最大可到 {media_mb} MB。多个文件请重复该字段，最多 {n} 个。",
   "docs.f_url": "代替文件：网上文件的链接，每个最大 {max_mb} MB。",
   "docs.f_expire": "在 <code>10m</code> <code>1h</code> <code>1d</code> <code>7d</code> <code>30d</code> <code>90d</code> 后自动删除。不填时，会员的文件会一直保留到被删除。",
   "docs.f_slug": "设为 <code>0</code> 时，链接只使用随机字符，不使用文件名。",

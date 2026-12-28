@@ -1270,7 +1270,7 @@
   "docs.upload_1": "Envía <code>multipart/form-data</code> con uno o más archivos en <code>file</code>, o enlaces en <code>url</code> (uno por línea).",
   "docs.th_field": "Campo",
   "docs.th_meaning": "Significado",
-  "docs.f_file": "Una imagen de hasta {max_mb} MB o, con clave, un vídeo o PDF de hasta {media_mb} MB. Repite el campo para varios archivos, hasta {n}.",
+  "docs.f_file": "Una imagen, un vídeo o un PDF de hasta {max_mb} MB. Con clave, un vídeo o PDF puede llegar a {media_mb} MB. Repite el campo para varios archivos, hasta {n}.",
   "docs.f_url": "En lugar de un archivo: enlaces a archivos de la web, de hasta {max_mb} MB cada uno.",
   "docs.f_expire": "Eliminar automáticamente tras <code>10m</code> <code>1h</code> <code>1d</code> <code>7d</code> <code>30d</code> <code>90d</code>. Si se omite, el archivo de un miembro se queda hasta que se elimine.",
   "docs.f_slug": "<code>0</code> para que el enlace use solo caracteres aleatorios en lugar del nombre del archivo.",

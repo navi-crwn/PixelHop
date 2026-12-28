@@ -1270,7 +1270,7 @@
   "docs.upload_1": "Envoyez du <code>multipart/form-data</code> avec un ou plusieurs fichiers dans <code>file</code>, ou des liens dans <code>url</code> (un par ligne).",
   "docs.th_field": "Champ",
   "docs.th_meaning": "Signification",
-  "docs.f_file": "Une image jusqu'à {max_mb} Mo ou, avec une clé, une vidéo ou un PDF jusqu'à {media_mb} Mo. Répétez le champ pour plusieurs fichiers, {n} au maximum.",
+  "docs.f_file": "Une image, une vidéo ou un PDF jusqu'à {max_mb} Mo. Avec une clé, une vidéo ou un PDF peut aller jusqu'à {media_mb} Mo. Répétez le champ pour plusieurs fichiers, {n} au maximum.",
   "docs.f_url": "À la place d'un fichier : des liens vers des fichiers sur le web, {max_mb} Mo chacun au maximum.",
   "docs.f_expire": "Supprimer automatiquement après <code>10m</code> <code>1h</code> <code>1d</code> <code>7d</code> <code>30d</code> <code>90d</code>. Sans ce champ, le fichier d'un membre reste jusqu'à sa suppression.",
   "docs.f_slug": "<code>0</code> pour n'avoir que des caractères aléatoires dans le lien, sans le nom du fichier.",

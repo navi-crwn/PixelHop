@@ -1270,7 +1270,7 @@
   "docs.upload_1": "<code>multipart/form-data</code> で、<code>file</code> に1つ以上のファイル、または <code>url</code> にリンク（1行に1つ）を入れて送ります。",
   "docs.th_field": "項目",
   "docs.th_meaning": "意味",
-  "docs.f_file": "{max_mb} MB までの画像。キーがあれば {media_mb} MB までの動画または PDF も送れます。複数のファイルを送るときは項目を繰り返します（最大 {n} 件）。",
+  "docs.f_file": "{max_mb} MB までの画像、動画、PDF。キーがあれば、動画と PDF は {media_mb} MB まで送れます。複数のファイルを送るときは項目を繰り返します（最大 {n} 件）。",
   "docs.f_url": "ファイルの代わりに、Web 上のファイルへのリンク。1つ {max_mb} MB まで。",
   "docs.f_expire": "<code>10m</code> <code>1h</code> <code>1d</code> <code>7d</code> <code>30d</code> <code>90d</code> の後に自動で削除します。省略すると、会員のファイルは削除するまで残ります。",
   "docs.f_slug": "<code>0</code> にすると、リンクにファイル名を使わずランダムな文字だけにします。",
