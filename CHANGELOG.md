@@ -4,6 +4,22 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+One API key from HOP ID now works in PixelHop too, limits count for the whole account, and a file you delete or lock is gone from browser and CDN copies at once.
+
+### Added
+
+- **API, keys from HOP ID.** A key you make at HOP ID (it starts with hlk_) now works here. Its scope decides what it can do: pixel:upload only uploads, pixel:read lists and reads your files, pixel:write uploads, edits and deletes. The first use sets up your PixelHop account if you never opened PixelHop. When HOP ID can't be reached, a key used in the last 10 minutes keeps working, and others get "try again in a minute" instead of "wrong key".
+- **API, limits per account.** All keys of an account together may send 60 requests a minute and 600 an hour, of which 30 and 300 may be uploads or changes. Every answer says what is left in the RateLimit headers, and a refused call says how long to wait. Using the site in your browser is not counted.
+- **API, hidden files.** The list of your files now says which ones the moderators removed, and which content warnings a moderator set.
+
+### Changed
+
+- **Settings, API keys (HOP ID accounts).** New keys are made at HOP ID: the button opens the right page with upload access ticked. Paste the key back in Settings to download a ShareX config with it; the key stays in your browser. Keys you made here before keep working and can still be deleted here.
+- **Settings, API keys (accounts without a HOP ID).** You can now have up to 10 keys (before: 20). If you have more, they all keep working, but you can add one only when you are below 10.
+- **API page.** It now lists what each kind of key can do, the limits of this server and the headers that report them, and says what deleting or restoring the same file twice does.
+- **Command line, pixelhop login.** It accepts keys from HOP ID, and keys that can only upload. Before, an upload-only key was refused although pushing files with it worked.
+- **Uploading the same file again.** You get the old link only when the new upload asks for the same things. With another expiry, album, content warning or profile setting, or when the old one is private or has a password, the file gets a new link. Before, "Delete after 1 hour" on a file you already had gave you the old link, which never expired.
+
 ### Fixed
 
 - **Settings, adding a webhook.** Refreshing the page after you add a webhook no longer adds it a second time. The secret is still shown once, on the API tab. You can now have up to 10 webhooks (before: 5), and sending more than 6 tests in a minute asks you to wait.
@@ -11,6 +27,21 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 - **Trash, "Empty the trash".** It now deletes every file in the trash. Before, it stopped after 200 files and you had to press it again.
 - **File names with a quote.** A new file called a"b.png now gets an address that starts with a-b and keeps its real name as title. Before, the address started with a-22b. Addresses you already shared keep working.
 - **Long tags saved before 3.15.0.** A long tag that was saved with a dash at its end now counts as the same tag everywhere: in the tag row, the filter and the search. Links you saved with the old spelling still open the same files.
+- **Links of deleted and locked files.** Browsers and CDNs now ask PixelHop before they show a copy of a file, so a file that is deleted, made private, locked, expired or taken down is gone at the next look, in every size. Before, a copy could stay visible for up to 30 days. Files that did not change are still not sent again.
+- **My albums.** The number of files no longer counts files in the trash, and the cover is a file that can be shown. Before, an album could show a deleted picture, or a broken one.
+- **My files and the album editor.** A file the moderators removed is marked as hidden without a broken picture.
+- **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
+- **Signing in with an e-mail address someone else used before.** You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them.
+- **Disk space.** Pieces of big uploads that were never finished are now removed when PixelHop starts and after six hours. Before, a restart left them on the disk for good.
+- **Privacy page, FAQ and Help.** They now say that a deleted file waits in your trash for 7 days, and that files uploaded without an account can have a time limit. Before, they said files were removed straight away, or kept forever.
+
+### Security
+
+- **API keys.** A key no longer opens the pages of your account (dashboard, settings, making more keys, deleting the account). It works for the API only.
+- **Videos.** A video that does not fit in an MP4 file (some WebM and camera files) now loses its location and dates as well. If they can't be removed, the upload is refused. Before, such a video was stored as it came.
+- **Limits and blocked addresses.** A visitor can no longer pretend to have another address by sending Cloudflare's header: it counts only when Cloudflare made the connection. Nothing has to change in your nginx or Cloudflare settings. An IPv6 visitor now counts by connection (the /64 block), so changing the address inside it does not give a new allowance, and a block on one address holds for all of it.
+- **Content warnings set by a moderator.** The owner of a file or album can no longer remove them, also not by uploading the file again or taking it out of the album, and the edit form says why.
+- **Suspended accounts, files.** Unhiding one file of a suspended account no longer puts it back online before the suspension ends. Removing an album for breaking the rules now removes all its files, also past the first 200.
 
 ## [3.15.0] - 2026-12-27 - Album downloads, tags on every file and a tabbed album editor
 
