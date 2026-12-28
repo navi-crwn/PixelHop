@@ -28,6 +28,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 ### Fixed
 
 - **Running install.sh again.** It now keeps the port, the folder of your files, the site name, the way it runs and the hub of the install that is there. Before, "./install.sh -y" ignored the hub you had joined and started to install a new, empty one next to it. An option without its value now says so.
+- **Signing out on your own server.** With a hub without https, such as http://localhost:8000 or an address in your home network, signing out now goes through every app. Before, it stopped at PixelHop. On a domain like example.co.uk, a prepared sign-out link can no longer send you to somebody else's site.
 - **Settings, adding a webhook.** Refreshing the page after you add a webhook no longer adds it a second time. The secret is still shown once, on the API tab. You can now have up to 10 webhooks (before: 5), and sending more than 6 tests in a minute asks you to wait.
 - **Trash, "Delete forever" clicked twice.** Clicking it again, or in a second tab after the file is gone, now takes you back to the trash. Before, you got a "not found" page.
 - **Trash, "Empty the trash".** It now deletes every file in the trash. Before, it stopped after 200 files and you had to press it again.

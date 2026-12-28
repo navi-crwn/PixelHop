@@ -13,7 +13,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/mail"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -367,22 +369,38 @@ func (a *App) helinkLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-// hopURL reports whether u is an https address on the domain of the HOP ID
-// at helink (hub.hel.ink -> hel.ink and its subdomains).
+// countrySeconds are the names under a country's domain where anybody can register (co.uk, com.au, web.id).
+var countrySeconds = strings.Fields("ac asso biz co com desa edu firm gen go gob gouv gov gv id ind info ltd me mil my name ne net nom nic or org plc ponpes press pro sch web")
+
+// hopURL reports whether u is an address on the domain of the HOP ID at helink (hub.hel.ink -> hel.ink and its
+// subdomains). It must be https, unless the hub itself has none (localhost, or a computer in the home network).
 func hopURL(u, helink string) bool {
 	if u == "" || helink == "" {
 		return false
 	}
 	t, err := url.Parse(u)
 	h, err2 := url.Parse(helink)
-	if err != nil || err2 != nil || t.Scheme != "https" || t.Host == "" || t.User != nil {
+	if err != nil || err2 != nil || t.Host == "" || t.User != nil {
 		return false
 	}
-	base := h.Hostname()
-	if parts := strings.Split(base, "."); len(parts) > 2 {
-		base = strings.Join(parts[len(parts)-2:], ".")
+	if t.Scheme != "https" && !(t.Scheme == "http" && h.Scheme == "http") {
+		return false
 	}
-	host := t.Hostname()
+	host, base := t.Hostname(), h.Hostname()
+	local := func(host string) bool { return host == "localhost" || host == "127.0.0.1" || host == "::1" }
+	if local(base) {
+		return local(host)
+	}
+	if _, err := netip.ParseAddr(base); err == nil { // a hub at a bare address: only that computer
+		return host == base
+	}
+	parts, own := strings.Split(base, "."), 2
+	if n := len(parts); n > 2 && len(parts[n-1]) == 2 && slices.Contains(countrySeconds, parts[n-2]) {
+		own = 3 // example.co.uk, not co.uk, which is open to everybody
+	}
+	if len(parts) > own {
+		base = strings.Join(parts[len(parts)-own:], ".")
+	}
 	return host == base || strings.HasSuffix(host, "."+base)
 }
 
