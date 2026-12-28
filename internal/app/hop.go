@@ -560,6 +560,10 @@ type hopEvent struct {
 	Data json.RawMessage `json:"data"`
 }
 
+// hopEvents are the event types this version acts on (or knows it need not).
+var hopEvents = map[string]bool{"profile.updated": true, "account.status": true, "account.deleted": true,
+	"session.revoked": true, "api_tokens.revoked": true, "app.secret_rotated": true}
+
 func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 	var ev hopEvent
 	if !hopJSON(w, r, &ev) {
@@ -581,9 +585,15 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 			a.db.ForgetEvent(context.WithoutCancel(ctx), eventID)
 		}
 	}()
+	if !hopEvents[ev.Type] { // a newer hub may send more than this version knows, with any data
+		failed = false
+		hopOK(w, map[string]any{"handled": false})
+		return
+	}
 	var data struct {
 		hopProfilePush
-		User string `json:"user"`
+		User        string   `json:"user"`
+		TokenHashes []string `json:"token_hashes"`
 	}
 	if len(ev.Data) > 0 {
 		if err := json.Unmarshal(ev.Data, &data); err != nil {
@@ -607,7 +617,13 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 		if handled = err == nil; handled {
 			a.audit(r, "event.profile.updated", id, map[string]any{"event": ev.ID, "role": u.Role, "status": u.Status})
 		}
+	case "api_tokens.revoked":
+		// HOP ID keys stop at once instead of when the kept answer runs out; no hashes = all of the account's.
+		a.hubKeys.drop(id, data.TokenHashes)
+		handled = true
+		a.audit(r, "event.api_tokens.revoked", id, map[string]any{"event": ev.ID, "keys": len(data.TokenHashes)})
 	case "account.status":
+		a.hubKeys.drop(id, nil)
 		u, err := a.db.UserByHelink(ctx, id)
 		if st := hopStatus(data.Status); err == nil && st != "" {
 			if err := a.setUserStatus(ctx, u, st, u.StatusNote); err != nil {
@@ -618,6 +634,7 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 			a.audit(r, "event.account.status", id, map[string]any{"event": ev.ID, "status": st})
 		}
 	case "account.deleted":
+		a.hubKeys.drop(id, nil) // or a kept answer would make the account again
 		if u, err := a.db.UserByHelink(ctx, id); err == nil {
 			images, perr := a.purgeUser(ctx, u)
 			if perr != nil {

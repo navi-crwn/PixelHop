@@ -93,46 +93,20 @@ func currentUser(r *http.Request) *db.User {
 	return u
 }
 
-// uploadOnlyAllowed lists what a key limited to uploading may call: the
-// upload endpoints and the upload-status check, nothing else.
-func uploadOnlyAllowed(r *http.Request) bool {
-	p := r.URL.Path
-	switch {
-	case r.Method == http.MethodPost && (p == "/api/v1/upload" || p == "/api/upload.php" || p == "/api/v1/uploads"):
-		return true
-	case r.Method == http.MethodGet && p == "/api/v1/upload-status":
-		return true
-	case r.Method == http.MethodPut && strings.HasPrefix(p, "/api/v1/uploads/"):
-		return true
-	case r.Method == http.MethodPost && strings.HasPrefix(p, "/api/v1/uploads/") && strings.HasSuffix(p, "/finish"):
-		return true
-	}
-	return false
-}
-
 func viaAPIKey(r *http.Request) bool {
 	v, _ := r.Context().Value(keyViaAPIKey).(bool)
 	return v
 }
 
-// withUser attaches the signed-in user, from an API key (Authorization:
-// Bearer ph_...) or the session cookie.
-func (a *App) withUser(next http.Handler) http.Handler {
+// withUser attaches the signed-in user, from an API key (Authorization: Bearer …, apikeys.go) or the
+// session cookie. Only keys are held to the API's limits: the site itself uses the API with the cookie.
+func (a *App) withUser(mux *http.ServeMux, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		if auth := r.Header.Get("Authorization"); auth != "" {
-			key := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
-			u, err := a.db.APIKeyUser(ctx, hashToken(key))
-			if err != nil || u.Status != "active" {
-				apiError(w, http.StatusUnauthorized, "invalid API key")
+			if ctx = a.withKey(w, r, mux, strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))); ctx == nil {
 				return
 			}
-			if a.db.APIKeyScope(ctx, hashToken(key)) == "upload" && !uploadOnlyAllowed(r) {
-				apiError(w, http.StatusForbidden, a.tr(r, "This key can only upload."))
-				return
-			}
-			ctx = context.WithValue(ctx, keyUser, u)
-			ctx = context.WithValue(ctx, keyViaAPIKey, true)
 		} else if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
 			if u, err := a.db.SessionUser(ctx, hashToken(c.Value)); err == nil && u.Status == "active" {
 				if a.recheckDue(r, c.Value, u) {
@@ -150,6 +124,10 @@ func (a *App) member(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if currentUser(r) == nil {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
+			return
+		}
+		if viaAPIKey(r) { // a key is for files and albums, not for making more keys or deleting the account
+			apiError(w, http.StatusForbidden, a.tr(r, "API keys don't open this page. Sign in with a browser."))
 			return
 		}
 		h(w, r)

@@ -290,6 +290,9 @@ CREATE INDEX guest_uploads_ip ON guest_uploads (ip_hash, at);`,
 	// empty. Albums that already exist keep the old rule (no row), so an upgrade removes nothing it would not
 	// have. A table of its own (not a column) so the migration can run again, like the others.
 	`CREATE TABLE IF NOT EXISTS album_keep (album_id TEXT PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE);`,
+	// 23: who has used a HOP ID key here. Those keys live at the hub, so this is how the getting-started card
+	// knows its API step is done.
+	`CREATE TABLE IF NOT EXISTS hub_key_use (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, first_used INTEGER NOT NULL);`,
 }
 
 func (d *DB) migrate() error {

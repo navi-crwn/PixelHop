@@ -55,12 +55,13 @@ type App struct {
 	famAnn        famAnnCache  // the hub's family announcement, kept five minutes
 	famReg        famRegCache  // the hub's app registry, for the family menus (family_registry.go)
 	annClient     *http.Client // replaced in tests
+	hubKeys       *hubKeys     // what the hub said about HOP ID keys (hopkeys.go)
 	hubUp         func() bool  // is HEL.ink reachable (cached); replaced in tests
 }
 
 func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 	a := &App{cfg: cfg, db: d, log: log, limits: newLimiter(), views: newSeen(time.Hour),
-		mediaQueue: make(chan string, 256), chunks: newChunkStore(), started: time.Now()}
+		mediaQueue: make(chan string, 256), chunks: newChunkStore(), hubKeys: newHubKeys(), started: time.Now()}
 	a.space = diskSpace
 	if cfg.SSOEnabled() {
 		a.hubUp = newHubProbe(cfg.HelinkURL).Up
@@ -226,7 +227,7 @@ func (a *App) Handler() http.Handler {
 
 	var h http.Handler = mux
 	h = a.storageGate(h)
-	h = a.withUser(h)
+	h = a.withUser(mux, h)
 	h = a.withLinkHost(mux, h) // before withUser reads the session
 	h = a.checkBan(h)
 	h = csrf(h)
@@ -254,6 +255,11 @@ func (a *App) Run(ctx context.Context) error {
 	go a.flushViews(ctx)
 	go a.mediaWorker(ctx)
 	go a.chunks.sweep(ctx)
+	go func() {
+		for range time.Tick(5 * time.Minute) {
+			a.hubKeys.sweep()
+		}
+	}()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 	a.log.Info("PixelHop is running", "addr", a.cfg.Addr, "url", a.cfg.BaseURL, "storage", a.store.Name(), "version", Version)

@@ -113,6 +113,7 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.limits.allow("bigup:"+clientIP(r), 60, time.Hour) {
+		w.Header().Set("Retry-After", "600")
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "You're uploading very fast. Please wait a little."))
 		return
 	}
@@ -126,6 +127,7 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	a.chunks.mu.Unlock()
 	if open >= 10 {
+		w.Header().Set("Retry-After", "60")
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "Finish your other uploads first."))
 		return
 	}

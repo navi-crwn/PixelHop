@@ -59,6 +59,7 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.limits.allow("ai-min:"+clientIP(r), 8, time.Minute) {
+		w.Header().Set("Retry-After", "60")
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "one moment: too many in a row"))
 		return
 	}
@@ -105,6 +106,7 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 		_, resets, _ := a.db.AIUsed(r.Context(), u.ID, name, aiDay, takenAt)
 		extra := map[string]any{"limit": perDay, "remaining": 0}
 		if !resets.IsZero() {
+			w.Header().Set("Retry-After", strconv.Itoa(max(1, int(time.Until(resets).Seconds()))))
 			extra["resets_at"] = resets.UTC().Format(time.RFC3339)
 		}
 		apiErrorWith(w, http.StatusTooManyRequests, a.tr(r, "you've used today's {n} of this tool; try again tomorrow", "n", perDay), extra)

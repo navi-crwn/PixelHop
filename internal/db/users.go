@@ -372,6 +372,18 @@ func (d *DB) APIKeyUser(ctx context.Context, keyHash string) (*User, error) {
 	return u, err
 }
 
+// MarkHubKeyUsed remembers that the account has used a HOP ID key; HubKeyUsed reads it.
+func (d *DB) MarkHubKeyUsed(ctx context.Context, userID int64) {
+	if !d.HubKeyUsed(ctx, userID) {
+		d.ExecContext(ctx, `INSERT OR IGNORE INTO hub_key_use (user_id,first_used) VALUES (?,?)`, userID, now())
+	}
+}
+
+func (d *DB) HubKeyUsed(ctx context.Context, userID int64) bool {
+	var n int
+	return d.QueryRowContext(ctx, `SELECT 1 FROM hub_key_use WHERE user_id=?`, userID).Scan(&n) == nil
+}
+
 func prefixed(p, cols string) string {
 	out := p
 	for _, c := range cols {

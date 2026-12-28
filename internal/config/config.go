@@ -43,6 +43,15 @@ type Config struct {
 	TrustedProxies   []netip.Prefix
 	UploadsPerMinute int
 
+	// The API, for requests that bring a key: how many keys an account may have, and how many requests all
+	// its keys make together (writes are everything but GET). 0 = no limit. The names are the family's, so
+	// every HOP app on a server reads the same numbers; for HOP ID keys the hub's answer decides.
+	APIMaxKeys         int
+	APIPerMinute       int
+	APIPerHour         int
+	APIWritesPerMinute int
+	APIWritesPerHour   int
+
 	Storage   string // "local" or "s3"
 	S3        S3Config
 	GoogleID  string
@@ -137,7 +146,14 @@ func Load() (*Config, error) {
 		DefaultQuota:     int64(envInt("PIXELHOP_DEFAULT_QUOTA_MB", 128)) << 20,
 		InactiveDays:     envInt("PIXELHOP_INACTIVE_DAYS", 0),
 		UploadsPerMinute: envInt("PIXELHOP_UPLOADS_PER_MINUTE", 30),
-		Storage:          env("PIXELHOP_STORAGE", "local"),
+
+		APIMaxKeys:         envInt("HOP_API_MAX_KEYS", 10),
+		APIPerMinute:       envInt("HOP_API_PER_MINUTE", 60),
+		APIPerHour:         envInt("HOP_API_PER_HOUR", 600),
+		APIWritesPerMinute: envInt("HOP_API_WRITES_PER_MINUTE", 30),
+		APIWritesPerHour:   envInt("HOP_API_WRITES_PER_HOUR", 300),
+
+		Storage: env("PIXELHOP_STORAGE", "local"),
 		S3: S3Config{
 			Endpoint:  strings.TrimRight(env("S3_ENDPOINT", ""), "/"),
 			Region:    env("S3_REGION", "auto"),

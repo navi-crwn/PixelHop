@@ -22,14 +22,16 @@ func apiOK(w http.ResponseWriter, data any) {
 }
 
 func apiError(w http.ResponseWriter, code int, msg string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]any{"success": false, "error": msg})
+	apiErrorWith(w, code, msg, nil)
 }
 
-// apiErrorWith is apiError plus extra fields; clients that only read "error" are not affected.
+// apiErrorWith is apiError plus extra fields; clients that only read "error" are not affected. A 429 also
+// says in the body how long to wait, when the Retry-After header does.
 func apiErrorWith(w http.ResponseWriter, code int, msg string, extra map[string]any) {
 	body := map[string]any{"success": false, "error": msg}
+	if n, err := strconv.Atoi(w.Header().Get("Retry-After")); err == nil && code == http.StatusTooManyRequests {
+		body["retry_after"] = n
+	}
 	for k, v := range extra {
 		body[k] = v
 	}
@@ -132,7 +134,7 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 func (a *App) apiUser(w http.ResponseWriter, r *http.Request) *db.User {
 	u := currentUser(r)
 	if u == nil {
-		apiError(w, http.StatusUnauthorized, a.tr(r, "sign in or send an API key (Authorization: Bearer ph_...)"))
+		a.refuse(w, r, a.tr(r, "sign in or send an API key (Authorization: Bearer YOUR_KEY)"))
 	}
 	return u
 }
