@@ -5,9 +5,9 @@
     <form method="post" action="/dashboard/trash/empty" data-confirm="{{$.L.T "trash.empty_confirm"}}" data-confirm-danger><button class="btn danger" type="submit"><svg><use href="#i-trash"/></svg>{{$.L.T "trash.empty_btn"}}</button></form></div>{{end}}</div>
   {{if $d.Items}}
   <p class="small muted">{{$.L.T "trash.note"}}</p>
-  <div class="gallery">
+  <div class="gallery" data-more-list>
     {{range $d.Items}}
-    <div class="album-card">
+    <div class="album-card" data-id="{{.ID}}">
       <div class="tile" style="background:{{.Color}}">{{if eq .HiddenReason "trash"}}<img src="{{thumb .Image}}" alt="" loading="lazy">{{else}}<span class="small muted" style="display:grid;place-items:center;height:100%;padding:8px;text-align:center">{{$.L.T "This image was removed by the moderators."}}</span>{{end}}</div>
       <div class="album-meta"><b>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</b><span class="small muted">{{$.L.T "trash.left" "time" ($.L.Until .Left)}}</span></div>
       <div class="btn-row">
@@ -17,6 +17,7 @@
     </div>
     {{end}}
   </div>
+  {{template "more" (withL .L $d.More)}}
   {{else}}
   <div class="empty"><svg width="40" height="40" style="margin:0 auto 10px;opacity:.6"><use href="#i-trash"/></svg><p>{{$.L.T "trash.none"}}</p></div>
   {{end}}

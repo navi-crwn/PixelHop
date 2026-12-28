@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -61,7 +62,7 @@ type App struct {
 
 func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 	a := &App{cfg: cfg, db: d, log: log, limits: newLimiter(), views: newSeen(time.Hour),
-		mediaQueue: make(chan string, 256), chunks: newChunkStore(), hubKeys: newHubKeys(), started: time.Now()}
+		mediaQueue: make(chan string, 256), chunks: openChunks(filepath.Join(cfg.DataDir, "uploads")), hubKeys: newHubKeys(), started: time.Now()}
 	a.space = diskSpace
 	if cfg.SSOEnabled() {
 		a.hubUp = newHubProbe(cfg.HelinkURL).Up
@@ -256,6 +257,7 @@ func (a *App) Run(ctx context.Context) error {
 	go a.mediaWorker(ctx)
 	a.cleanTmp(true)
 	go a.sweepTmp(ctx)
+	go a.chunks.sweep(ctx)
 	go func() {
 		for range time.Tick(5 * time.Minute) {
 			a.hubKeys.sweep()

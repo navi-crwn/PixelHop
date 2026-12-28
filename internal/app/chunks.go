@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,23 +26,97 @@ import (
 //	PUT  /api/v1/uploads/{id}?offset=N   (raw bytes, at most chunk_size)  -> {"received"}
 //	POST /api/v1/uploads/{id}/finish     (same options as /api/v1/upload) -> the image
 
-const chunkSize = 8 << 20
+//
+// The pieces and a note about each upload are kept in DATA/uploads, so an upload carries on after a restart,
+// and one that could not be stored at the end can be finished again without sending the file a second time.
+
+const (
+	chunkSize = 8 << 20
+	chunkLife = 6 * time.Hour // an upload that got nothing new for this long is thrown away
+)
 
 type chunkUpload struct {
-	mu    sync.Mutex
-	path  string
-	name  string
-	size  int64
-	got   int64
-	owner string
+	mu     sync.Mutex
+	path   string
+	name   string
+	size   int64
+	got    int64
+	owner  string
+	answer map[string]any // set once it is stored: finishing again gives the same answer
+	stored time.Time
+}
+
+// chunkNote is what is written next to the pieces. How much has arrived is the size of the file itself.
+type chunkNote struct {
+	Name  string `json:"name"`
+	Size  int64  `json:"size"`
+	Owner string `json:"owner"`
 }
 
 type chunkStore struct {
-	mu sync.Mutex
-	m  map[string]*chunkUpload
+	mu  sync.Mutex
+	m   map[string]*chunkUpload
+	dir string
 }
 
-func newChunkStore() *chunkStore { return &chunkStore{m: map[string]*chunkUpload{}} }
+// openChunks makes the store and takes up the uploads a restart interrupted.
+func openChunks(dir string) *chunkStore {
+	s := &chunkStore{m: map[string]*chunkUpload{}, dir: dir}
+	files, _ := os.ReadDir(dir)
+	for _, f := range files {
+		id, isNote := strings.CutSuffix(f.Name(), ".json")
+		if !isNote {
+			_, err := os.Stat(filepath.Join(dir, id+".json"))
+			if st, serr := f.Info(); err != nil && serr == nil && time.Since(st.ModTime()) > chunkLife {
+				os.Remove(filepath.Join(dir, id)) // pieces without a note
+			}
+			continue
+		}
+		var n chunkNote
+		b, err := os.ReadFile(filepath.Join(dir, f.Name()))
+		if err == nil {
+			err = json.Unmarshal(b, &n)
+		}
+		c := &chunkUpload{path: filepath.Join(dir, id), name: n.Name, size: n.Size, owner: n.Owner}
+		st, serr := os.Stat(c.path)
+		if err != nil || serr != nil || st.Size() > c.size || time.Since(st.ModTime()) > chunkLife {
+			c.remove()
+			continue
+		}
+		c.got = st.Size()
+		s.m[id] = c
+	}
+	return s
+}
+
+// start makes the empty file and its note.
+func (s *chunkStore) start(name string, size int64, owner string) (string, error) {
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return "", err
+	}
+	id := randomToken(16)
+	c := &chunkUpload{path: filepath.Join(s.dir, id), name: name, size: size, owner: owner}
+	note, err := json.Marshal(chunkNote{Name: name, Size: size, Owner: owner})
+	if err == nil {
+		err = os.WriteFile(c.path, nil, 0o600)
+	}
+	if err == nil {
+		err = os.WriteFile(c.path+".json", note, 0o600)
+	}
+	if err != nil {
+		c.remove()
+		return "", err
+	}
+	s.mu.Lock()
+	s.m[id] = c
+	s.mu.Unlock()
+	return id, nil
+}
+
+func (c *chunkUpload) remove() {
+	os.Remove(c.path)
+	os.Remove(c.path + ".json")
+}
 
 func (s *chunkStore) get(id string) *chunkUpload {
 	s.mu.Lock()
@@ -49,14 +124,35 @@ func (s *chunkStore) get(id string) *chunkUpload {
 	return s.m[id]
 }
 
+// drop forgets an upload whose file will never be accepted.
 func (s *chunkStore) drop(id string) {
 	s.mu.Lock()
 	c := s.m[id]
 	delete(s.m, id)
 	s.mu.Unlock()
 	if c != nil {
-		os.Remove(c.path)
+		c.remove()
 	}
+}
+
+// done keeps the answer for somebody whose connection broke before it arrived, and frees the space.
+func (s *chunkStore) done(c *chunkUpload, answer map[string]any) {
+	s.mu.Lock()
+	c.answer, c.stored = answer, time.Now()
+	s.mu.Unlock()
+	c.remove()
+}
+
+// open counts the uploads of one person that are not finished yet.
+func (s *chunkStore) open(owner string) (n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.m {
+		if c.owner == owner && c.answer == nil {
+			n++
+		}
+	}
+	return n
 }
 
 // sweepTmp clears the folder for files being worked on, every ten minutes.
@@ -107,11 +203,38 @@ func (a *App) cleanTmp(starting bool) {
 			}
 		}
 	}
-	a.chunks.mu.Lock()
-	defer a.chunks.mu.Unlock()
-	for id, c := range a.chunks.m {
-		if _, err := os.Lstat(c.path); errors.Is(err, fs.ErrNotExist) {
-			delete(a.chunks.m, id)
+}
+
+// expired reports whether nothing happened to an upload for six hours: no new piece, or already stored.
+func (c *chunkUpload) expired() bool {
+	if c.answer != nil {
+		return time.Since(c.stored) > chunkLife
+	}
+	st, err := os.Stat(c.path)
+	return err != nil || time.Since(st.ModTime()) > chunkLife
+}
+
+// sweep forgets those, every ten minutes.
+func (s *chunkStore) sweep(ctx context.Context) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.clean()
+		}
+	}
+}
+
+func (s *chunkStore) clean() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, c := range s.m {
+		if c.expired() {
+			c.remove()
+			delete(s.m, id)
 		}
 	}
 }
@@ -154,30 +277,18 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "You're uploading very fast. Please wait a little."))
 		return
 	}
-	a.chunks.mu.Lock()
-	open := 0
 	key := uploaderKey(r)
-	for _, c := range a.chunks.m {
-		if c.owner == key {
-			open++
-		}
-	}
-	a.chunks.mu.Unlock()
-	if open >= 10 {
+	if a.chunks.open(key) >= 10 {
 		w.Header().Set("Retry-After", "60")
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "Finish your other uploads first."))
 		return
 	}
-	f, err := os.CreateTemp(a.tmpDir(), "chunk-")
+	id, err := a.chunks.start(trim(body.Name, 200), body.Size, key)
 	if err != nil {
+		a.log.Error("start upload", "err", err)
 		apiError(w, http.StatusInternalServerError, "couldn't start the upload")
 		return
 	}
-	f.Close()
-	id := randomToken(16)
-	a.chunks.mu.Lock()
-	a.chunks.m[id] = &chunkUpload{path: f.Name(), name: trim(body.Name, 200), size: body.Size, owner: key}
-	a.chunks.mu.Unlock()
 	apiOK(w, map[string]any{"id": id, "chunk_size": chunkSize})
 }
 
@@ -221,6 +332,12 @@ func (a *App) apiPutChunk(w http.ResponseWriter, r *http.Request) {
 	f.Close()
 	if err != nil {
 		os.Truncate(c.path, c.got) // throw away the half piece; the client resends it
+		var ours *os.PathError
+		if errors.As(err, &ours) { // the disk refused it, not the line
+			a.log.Error("save piece", "err", err)
+			apiError(w, http.StatusInternalServerError, "couldn't save this piece")
+			return
+		}
 		apiError(w, http.StatusBadRequest, "this piece didn't arrive whole; please resend it")
 		return
 	}
@@ -233,10 +350,13 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
-	c.mu.Lock()
-	complete := c.got == c.size
-	c.mu.Unlock()
-	if !complete {
+	c.mu.Lock() // to the end: a second finish waits for the first and gets its answer
+	defer c.mu.Unlock()
+	if c.answer != nil {
+		apiOK(w, c.answer)
+		return
+	}
+	if c.got != c.size {
 		apiError(w, http.StatusBadRequest, fmt.Sprintf("only %d of %d bytes arrived", c.got, c.size))
 		return
 	}
@@ -252,11 +372,6 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer done()
-	id := r.PathValue("id")
-	a.chunks.mu.Lock()
-	delete(a.chunks.m, id) // storeImage removes the file when done
-	a.chunks.mu.Unlock()
-
 	r.ParseMultipartForm(1 << 20)
 	var expiresAt int64
 	if d, ok := expiries[r.FormValue("expire")]; ok {
@@ -274,11 +389,25 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 	if !validWarning(warning) {
 		warning = "none"
 	}
-	in := uploadInput{name: c.name, path: c.path, size: c.size, contentWarning: warning, warningReason: trim(strings.TrimSpace(r.FormValue("warning_reason")), 255)}
-	im, tok, dup, err := a.storeImage(withLang(r), in, u, clientIP(r), albumID, expiresAt, useSlug, false, trim(strings.TrimSpace(r.FormValue("alt")), 300))
+	// The file is here: store it even if the connection breaks now. Asking again then gets the answer.
+	lctx := context.WithoutCancel(withLang(r))
+	in := uploadInput{name: c.name, path: c.path, keep: true, size: c.size, contentWarning: warning, warningReason: trim(strings.TrimSpace(r.FormValue("warning_reason")), 255)}
+	im, tok, dup, err := a.storeImage(lctx, in, u, clientIP(r), albumID, expiresAt, useSlug, false, trim(strings.TrimSpace(r.FormValue("alt")), 300))
 	if err != nil {
+		// Our own trouble (storage, the converter): the pieces stay, so finishing can be tried again. A file
+		// that is refused is refused every time: it goes.
+		var busy busyError
+		if errors.As(err, &busy) {
+			w.Header().Set("Retry-After", "30")
+			apiError(w, http.StatusServiceUnavailable, busy.msg)
+			return
+		}
 		var ue userError
-		if errors.As(err, &ue) {
+		if errors.Is(err, errBlockedFile) {
+			ue.msg = a.tr(r, "This file is not allowed on this server.")
+		}
+		if ue.msg != "" || errors.As(err, &ue) {
+			a.chunks.drop(r.PathValue("id"))
 			apiError(w, http.StatusBadRequest, ue.msg)
 			return
 		}
@@ -288,7 +417,7 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if dup && albumID != "" && im.AlbumID.String != albumID {
 		im.AlbumID = sql.NullString{String: albumID, Valid: true}
-		a.db.UpdateImageMeta(ctx, im)
+		a.db.UpdateImageMeta(lctx, im)
 	}
 	if u == nil {
 		a.countGuestUpload(r)
@@ -298,5 +427,6 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 		m["delete_url"] = a.cfg.BaseURL + "/delete/" + im.ID + "/" + tok
 	}
 	m["duplicate"] = dup
+	a.chunks.done(c, m)
 	apiOK(w, m)
 }

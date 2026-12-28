@@ -63,7 +63,9 @@ func (a *App) claimUploads(w http.ResponseWriter, r *http.Request) {
 	used, _ := a.db.UserStorage(ctx, u.ID)
 	room := max(u.QuotaBytes-used, 0)
 	ttl := int64(a.guestTTLDays(ctx)) * int64(guestDay/time.Second)
+	a.shareMu.Lock() // claiming can lift the expiry date: not while the file is being removed for it
 	res, err := a.db.ClaimImages(ctx, u.ID, items, room, ttl)
+	a.shareMu.Unlock()
 	if err != nil {
 		a.log.Error("claim", "user", u.ID, "err", err)
 		apiError(w, http.StatusInternalServerError, "couldn't claim")

@@ -25,7 +25,20 @@ type S3 struct {
 }
 
 func NewS3(cfg config.S3Config) *S3 {
-	return &S3{cfg: cfg, client: &http.Client{Timeout: 2 * time.Minute}}
+	return &S3{cfg: cfg, client: patientClient(2 * time.Minute)}
+}
+
+// patientClient waits at most answer for a server to start answering, and sets no limit on reading what
+// follows: a limit on the whole exchange cut big files that were passed on to somebody on a slow line.
+func patientClient(answer time.Duration) *http.Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = answer
+	return &http.Client{Transport: t}
+}
+
+// putLimit is how long storing size bytes may take: two minutes, plus the time they need at 256 KB/s.
+func putLimit(size int64) time.Duration {
+	return 2*time.Minute + time.Duration(size/(256<<10))*time.Second
 }
 
 func (s *S3) Name() string { return "s3" }
@@ -138,6 +151,8 @@ func (s *S3) Put(ctx context.Context, key string, r io.Reader, size int64, conte
 	// With a public address (S3_PUBLIC_URL) browsers and the CDN read the bucket directly: a deleted file must
 	// not live on in them.
 	h.Set("Cache-Control", "public, max-age=60")
+	ctx, cancel := context.WithTimeout(ctx, putLimit(size))
+	defer cancel()
 	resp, err := s.do(ctx, http.MethodPut, key, r, size, h)
 	if err != nil {
 		return err

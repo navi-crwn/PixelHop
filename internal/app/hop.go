@@ -885,11 +885,17 @@ func (a *App) hopContentDetail(w http.ResponseWriter, r *http.Request) {
 			hopFail(w, http.StatusNotFound, "not_found", "No such album.")
 			return
 		}
-		ims, total, _ := a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 200})
+		ims, total, err := a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Sort: "album", All: true})
+		if err != nil {
+			hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+			return
+		}
 		var bytes int64
-		list := make([]map[string]any, 0, len(ims))
 		for _, im := range ims {
 			bytes += im.Size
+		}
+		list := []map[string]any{}
+		for _, im := range ims[:min(len(ims), 200)] { // enough to look at; count and bytes are of the whole album
 			list = append(list, a.hopImageRow(ctx, im))
 		}
 		row := a.hopAlbumRow(ctx, db.HopAlbum{Album: *al, Count: total, Bytes: bytes})
@@ -971,15 +977,14 @@ func (a *App) hopContentAction(w http.ResponseWriter, r *http.Request) {
 		case "mark_sensitive":
 			err = a.db.SetAlbumWarning(ctx, al.ID, "sensitive", q.Reason)
 		case "delete", "takedown":
-			for err == nil { // the query lists 200 at a time
-				var ims []*db.Image
-				if ims, _, err = a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Limit: 200}); len(ims) == 0 {
+			// Every file: the ones past the first 200 used to stay online on their own once the album was gone.
+			var ims []*db.Image
+			if ims, _, err = a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, All: true}); err != nil {
+				break
+			}
+			for _, im := range ims {
+				if err = a.removeImage(ctx, im); err != nil {
 					break
-				}
-				for _, im := range ims {
-					if err = a.removeImage(ctx, im); err != nil {
-						break
-					}
 				}
 			}
 			if err == nil {

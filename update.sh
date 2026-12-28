@@ -125,7 +125,7 @@ Options:
       --url URL         Public address (default http://localhost:PORT)
       --port N          Port for the built-in server (default $PORT_DEFAULT)
       --run MODE        $RUN_MODES
-      --hub MODE        existing | new | standalone$HUB_NOTE
+      --hub MODE        existing | new$HUB_NOTE
       --hub-url URL     Address of the HOP ID hub (with --hub existing)
       --hub-secret S    Shared app secret (or set HOP_SSO_SECRET in the environment)
       --star / --no-star
@@ -149,11 +149,12 @@ main() {
 # ---------------------------------------------------------------------------
 # Update PixelHop (Go): backup, new code, rebuild.
 # ---------------------------------------------------------------------------
-FORCE=0
+FORCE=0; NOBACKUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;;
-    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--dry-run]"; exit 0 ;;
+    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;; --no-backup) NOBACKUP=1 ;;
+    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--no-backup] [--dry-run]"
+      say "  --no-backup   go on when no copy of the database can be made (then keep your own copy)"; exit 0 ;;
     *) bad "Unknown option: $1"; exit 2 ;;
   esac; shift
 done
@@ -172,11 +173,54 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "$FORCE" = 0 ]; 
 fi
 confirm "Update now? (a copy of the database is saved first)" y || { say "Nothing was changed."; exit 0; }
 
-DBF="$(get_env .env PIXELHOP_DB)"; [ -n "$DBF" ] || DBF="$(get_env .env PIXELHOP_DATA)/pixelhop.db"
-case "$DBF" in /data/*) DBF="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)/${DBF#/data/}" ;; esac
-if [ -f "$DBF" ] && [ "$DRY" = 0 ]; then
-  mkdir -p backups; OUT="backups/pixelhop-$(date +%Y%m%d-%H%M%S).db"
-  if have sqlite3; then sqlite3 "$DBF" ".backup '$OUT'" && ok "Database copied to $OUT"; else cp "$DBF" "$OUT" && ok "Database copied to $OUT"; warn "sqlite3 is not installed, so this was a plain file copy: best done while PixelHop is stopped."; fi
+# A copy of the database before anything changes: the new version changes the only one there is when it starts.
+# Without a copy the update stops, unless a person at the keyboard says "go on" or --no-backup was given.
+no_backup() {
+  warn "$1"
+  if [ "$NOBACKUP" = 1 ]; then warn "Going on without a database copy (--no-backup)."; return 0; fi
+  if [ "$YES" = 1 ] || [ "$INTERACTIVE" = 0 ]; then die "No database copy could be made, so nothing was changed. Free some space or make a copy yourself, then run this again; ./update.sh --no-backup goes on without one."; fi
+  confirm "Continue without a database copy?" n || { say "Nothing was changed."; exit 0; }
+}
+# copy_plain FROM TO: the database file and its -wal file, which holds what was saved last. PixelHop may be
+# writing meanwhile, so the copy counts only when both files are the same afterwards; three tries.
+copy_plain() {
+  local try
+  for try in 1 2 3; do
+    rm -f "$2" "$2-wal"
+    cp "$1" "$2" || return 1
+    if [ -f "$1-wal" ]; then cp "$1-wal" "$2-wal" || return 1; fi
+    if cmp -s "$1" "$2" && { [ ! -f "$1-wal" ] || cmp -s "$1-wal" "$2-wal"; }; then return 0; fi
+    sleep 1
+  done
+  echo "the database kept changing while it was copied; stop PixelHop first, or install sqlite3"; return 1
+}
+backup_db() {
+  local dbf="$1" out why; out="backups/pixelhop-$(date +%Y%m%d-%H%M%S).db"
+  if ! { mkdir -p backups && chmod 700 backups; }; then no_backup "The folder backups/ cannot be made or changed."; return 0; fi
+  # The copy holds accounts and sessions: private to this user.
+  if have sqlite3; then
+    if ! why="$(umask 077; sqlite3 "$dbf" ".backup '$out'" 2>&1)"; then
+      rm -f "$out" "$out-journal"; no_backup "Copying the database failed: ${why:-sqlite3 gave no reason}"; return 0
+    fi
+    if [ ! -s "$out" ] || [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" != ok ]; then
+      rm -f "$out"; no_backup "The database copy did not pass its integrity check."; return 0
+    fi
+  else
+    if ! why="$(umask 077; copy_plain "$dbf" "$out" 2>&1)"; then
+      rm -f "$out" "$out-wal"; no_backup "Copying the database failed: ${why:-cp gave no reason}"; return 0
+    fi
+    [ ! -f "$out-wal" ] || say "   The copy has two files that belong together: $out and $out-wal"
+  fi
+  ok "Database copied to $out"
+}
+DBF="$(get_env .env PIXELHOP_DB)"; [ -n "$DBF" ] || { DBF="$(get_env .env PIXELHOP_DATA)"; DBF="${DBF:-./data}/pixelhop.db"; }
+# in docker the .env has the path inside the container; the file itself is in the folder that is mounted there
+MNT="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)" || MNT=""
+case "$DBF" in /data/*) [ -z "$MNT" ] || DBF="$MNT/${DBF#/data/}" ;; esac
+if [ "$DRY" = 1 ]; then say "   (dry run) copy $DBF to backups/"
+elif [ -f "$DBF" ]; then backup_db "$DBF"
+elif [ -d "$(dirname "$DBF")" ] && [ -x "$(dirname "$DBF")" ]; then say "   No database at $DBF yet, so there is nothing to copy."
+else no_backup "The database $DBF cannot be reached from this account."
 fi
 
 git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Run:  git checkout main  and try again."

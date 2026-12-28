@@ -170,9 +170,14 @@ type ImageQuery struct {
 	NoAlbum bool
 	// NotAlbum leaves out the files of this album (the album editor's "add files" picker).
 	NotAlbum string
+	All      bool // every row: no limit, no offset
 	Limit    int
 	Offset   int
 }
+
+// albumOrder is the order inside an album. Files uploaded together share position and second, so the row
+// number settles it: the order must be the same on every page and in the ZIP.
+const albumOrder = "position ASC, created_at ASC, rowid ASC"
 
 func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	var where []string
@@ -233,7 +238,7 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	if len(where) > 0 {
 		w = " WHERE " + strings.Join(where, " AND ")
 	}
-	order := map[string]string{"old": "created_at ASC", "views": "views DESC", "size": "size DESC", "album": "position ASC, created_at ASC"}[q.Sort]
+	order := map[string]string{"old": "created_at ASC", "views": "views DESC", "size": "size DESC", "album": albumOrder}[q.Sort]
 	// A column sort: a fixed list of columns, so nothing from the address reaches the SQL text.
 	if col, ok := sortColumns[q.Sort]; ok && (q.Dir == "asc" || q.Dir == "desc") {
 		order = col + " " + strings.ToUpper(q.Dir) + ", created_at DESC, id"
@@ -245,7 +250,9 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM images`+w, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.All {
+		q.Limit, q.Offset = -1, 0
+	} else if q.Limit <= 0 || q.Limit > 200 {
 		q.Limit = 60
 	}
 	rows, err := d.QueryContext(ctx, `SELECT `+imageCols+` FROM images`+w+` ORDER BY `+order+` LIMIT ? OFFSET ?`,
@@ -507,6 +514,71 @@ type AlbumRow struct {
 	Count                       int
 }
 
+// NextPosition is the place after the last file of an album.
+func (d *DB) NextPosition(ctx context.Context, albumID string) (n int, err error) {
+	err = d.QueryRowContext(ctx, `SELECT MAX(COUNT(*), COALESCE(MAX(position)+1, 0)) FROM images WHERE album_id=?`, albumID).Scan(&n)
+	return n, err
+}
+
+// AlbumOffset is how many files of its album come before im.
+func (d *DB) AlbumOffset(ctx context.Context, im *Image) (n int) {
+	d.QueryRowContext(ctx, `SELECT COUNT(*) FROM images i, (SELECT position, created_at, rowid AS r FROM images WHERE id=?) x
+		WHERE i.album_id=? AND i.deleted_at=0 AND (i.position, i.created_at, i.rowid) < (x.position, x.created_at, x.r)`, im.ID, im.AlbumID.String).Scan(&n)
+	return n
+}
+
+// OrderAlbum puts the files of an album in the given order. Files that are not in ids (the editor shows a
+// big album in parts) keep their order and come after them; ids of other albums are ignored.
+func (d *DB) OrderAlbum(ctx context.Context, albumID string, ids []string) error {
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Writing first takes the write lock now; a transaction that starts by reading fails when somebody
+	// else writes before its own first change.
+	if _, err := tx.ExecContext(ctx, `UPDATE albums SET title=title WHERE id=?`, albumID); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id, position FROM images WHERE album_id=? ORDER BY `+albumOrder, albumID)
+	if err != nil {
+		return err
+	}
+	at := map[string]int{} // where each file is now
+	var now []string
+	for rows.Next() {
+		var id string
+		var p int
+		if err := rows.Scan(&id, &p); err != nil {
+			rows.Close()
+			return err
+		}
+		at[id] = p
+		now = append(now, id)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	pos := 0
+	for _, id := range append(append([]string{}, ids...), now...) {
+		was, ok := at[id]
+		if !ok {
+			continue
+		}
+		delete(at, id)
+		if was != pos {
+			if _, err := tx.ExecContext(ctx, `UPDATE images SET position=? WHERE id=?`, pos, id); err != nil {
+				return err
+			}
+		}
+		pos++
+	}
+	return tx.Commit()
+}
+
 func (d *DB) DeleteAlbum(ctx context.Context, id string) error {
 	_, err := d.ExecContext(ctx, `DELETE FROM albums WHERE id=?`, id) // images stay; album_id is set to NULL
 	return err
@@ -552,10 +624,18 @@ func (d *DB) MediaJobs(ctx context.Context) []string {
 	return ids
 }
 
-// ReplaceFile points an image at a new stored file (after optimising it).
-func (d *DB) ReplaceFile(ctx context.Context, id, key, mime, ext string, size int64, w, h int) error {
-	_, err := d.ExecContext(ctx, `UPDATE images SET key_full=?, mime=?, ext=?, size=?, width=?, height=? WHERE id=?`, key, mime, ext, size, w, h, id)
-	return err
+// ReplaceFile points an image at a new stored file (after optimising it). ErrNotFound means the image was
+// deleted, or no longer has the file oldKey, in the meantime: nothing points at the new file then.
+func (d *DB) ReplaceFile(ctx context.Context, id, oldKey, key, mime, ext string, size int64, w, h int) error {
+	res, err := d.ExecContext(ctx, `UPDATE images SET key_full=?, mime=?, ext=?, size=?, width=?, height=? WHERE id=? AND key_full=?`,
+		key, mime, ext, size, w, h, id, oldKey)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	return nil
 }
 
 // TrashImage moves a file to the trash: it is hidden everywhere at once and

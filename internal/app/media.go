@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -392,30 +393,59 @@ func (a *App) mediaWorker(ctx context.Context) {
 	if !have("ffmpeg") {
 		return
 	}
-	go func() { // jobs left over from before a restart
-		for _, id := range a.db.MediaJobs(ctx) {
+	// The database is the list of what is left to do; the queue only says "now". What a restart cut off, what
+	// did not fit in the queue and what failed is taken from the database, at start and then now and again.
+	again := time.NewTicker(mediaRetry)
+	defer again.Stop()
+	failed := map[string]int{}
+	left := a.db.MediaJobs(ctx)
+	for {
+		var id string
+		if len(left) > 0 {
+			id, left = left[0], left[1:]
+		} else {
 			select {
-			case a.mediaQueue <- id:
 			case <-ctx.Done():
 				return
+			case <-again.C:
+				left = a.db.MediaJobs(ctx)
+				continue
+			case id = <-a.mediaQueue:
 			}
 		}
-	}()
-	for {
-		select {
-		case <-ctx.Done():
+		if ctx.Err() != nil {
 			return
-		case id := <-a.mediaQueue:
-			if err := a.optimizeVideo(ctx, id); err != nil {
-				a.log.Warn("video optimise", "id", id, "err", err)
-			}
-			a.db.DoneMediaJob(context.Background(), id)
 		}
+		if !a.db.MediaJobPending(ctx, id) { // done already: it was in the queue and in the list
+			continue
+		}
+		if err := a.optimizeVideo(ctx, id); err != nil {
+			if ctx.Err() != nil {
+				return // the server is stopping: the job stays for the next start
+			}
+			a.log.Warn("video optimise", "id", id, "err", err)
+			if failed[id]++; failed[id] < mediaTries {
+				continue // storage may be back by the next round
+			}
+		}
+		delete(failed, id)
+		a.db.DoneMediaJob(context.WithoutCancel(ctx), id)
 	}
 }
 
+// How often the worker looks for videos still waiting, and how many times it tries one that fails.
+var mediaRetry = 10 * time.Minute
+
+const mediaTries = 3
+
+// optimisedKey is where the smaller copy of a video is stored.
+func optimisedKey(key string) string { return strings.TrimSuffix(key, path.Ext(key)) + "_v.mp4" }
+
 func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	im, err := a.db.Image(ctx, id)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		return err
+	}
 	if err != nil || im.Kind() != "video" {
 		return nil
 	}
@@ -429,7 +459,9 @@ func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	}
 	defer os.RemoveAll(work)
 	in := filepath.Join(work, "in."+im.Ext)
-	obj, err := b.Get(ctx, im.KeyFull, "")
+	gctx, cancel := context.WithTimeout(ctx, 15*time.Minute) // a storage server that stalls must not hold up the rest
+	defer cancel()
+	obj, err := b.Get(gctx, im.KeyFull, "")
 	if err != nil {
 		return err
 	}
@@ -464,22 +496,34 @@ func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	key := strings.TrimSuffix(im.KeyFull, path.Ext(im.KeyFull)) + "_v.mp4"
+	key := optimisedKey(im.KeyFull)
 	of, err := os.Open(out)
 	if err != nil {
 		return err
 	}
 	err = b.Put(ctx, key, of, newSize, "video/mp4")
 	of.Close()
+	// From here on it is finished also when the server is stopping, and as one step for a deletion: the video
+	// may have been deleted while it was made smaller, and then the new file must go as well.
+	keep := context.WithoutCancel(ctx)
+	a.shareMu.Lock()
+	defer a.shareMu.Unlock()
+	if err == nil {
+		err = a.db.ReplaceFile(keep, im.ID, im.KeyFull, key, "video/mp4", "mp4", newSize, nv.W, nv.H)
+	}
 	if err != nil {
+		if derr := b.Delete(keep, key); derr != nil {
+			a.log.Error("video optimise: smaller copy left in storage", "id", id, "key", key, "err", derr)
+		}
+		if errors.Is(err, db.ErrNotFound) {
+			return nil // deleted in the meantime
+		}
 		return err
 	}
-	if err := a.db.ReplaceFile(ctx, im.ID, key, "video/mp4", "mp4", newSize, nv.W, nv.H); err != nil {
-		b.Delete(ctx, key)
-		return err
-	}
-	if n, err := a.db.CountKeyRefs(ctx, im.KeyFull); err == nil && n == 0 {
-		b.Delete(ctx, im.KeyFull)
+	if n, err := a.db.CountKeyRefs(keep, im.KeyFull); err == nil && n == 0 {
+		if err := b.Delete(keep, im.KeyFull); err != nil {
+			a.log.Error("video optimise: old file left in storage", "id", id, "key", im.KeyFull, "err", err)
+		}
 	}
 	a.log.Info("video optimised", "id", im.ID, "from", im.Size, "to", newSize)
 	return nil

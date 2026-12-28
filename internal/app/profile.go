@@ -187,6 +187,7 @@ type profileData struct {
 	User    *db.User
 	Images  []*db.Image
 	Total   int
+	More    moreLink
 	Website string
 	Mine    bool
 	EditURL string // where "Edit profile" goes: the hub for a member whose profile HOP ID keeps
@@ -203,9 +204,15 @@ func (a *App) profile(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/u/"+u.Username.String, http.StatusMovedPermanently)
 		return
 	}
-	ims, total, _ := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Listed: true, Limit: 120})
+	ims, total, err := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Listed: true, All: true})
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	first := ims
+	ims, more := showUpTo(r, ims, profilePage)
 	me := currentUser(r)
-	d := profileData{Owner: a.ownerOf(r.Context(), sql.NullInt64{Int64: u.ID, Valid: true}), User: u, Images: ims, Total: total,
+	d := profileData{More: more, Owner: a.ownerOf(r.Context(), sql.NullInt64{Int64: u.ID, Valid: true}), User: u, Images: ims, Total: total,
 		Mine: me != nil && me.ID == u.ID, EditURL: "/settings#profile"}
 	if d.Mine && a.hubOwnsProfile(me) {
 		d.EditURL = a.cfg.HelinkURL + "/settings#account"
@@ -218,8 +225,8 @@ func (a *App) profile(w http.ResponseWriter, r *http.Request) {
 		desc = fmt.Sprintf("%d images shared by %s on %s", total, displayName(u), a.cfg.SiteName)
 	}
 	og := ""
-	if len(ims) > 0 && !a.mediaHasWarning(r, ims[0]) {
-		og = a.previewURL(ims[0]) // a video's or PDF's poster, never the file itself
+	if len(first) > 0 && !a.mediaHasWarning(r, first[0]) {
+		og = a.previewURL(first[0]) // a video's or PDF's poster, never the file itself
 	}
 	a.renderPage(w, r, "profile", page{Title: displayName(u) + " (@" + u.Username.String + ")", Desc: desc, OGImage: og, Data: d})
 }

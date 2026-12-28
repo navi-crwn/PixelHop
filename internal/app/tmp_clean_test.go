@@ -1,7 +1,6 @@
 package app
 
 import (
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,8 +9,7 @@ import (
 )
 
 func TestLeftoverTemporaryFilesAreRemoved(t *testing.T) {
-	a, h := ssoApp(t)
-	key := memberKey(t, a, linked(t, a, "7", "c@example.com").ID)
+	a, _ := ssoApp(t)
 	outside := filepath.Join(a.cfg.DataDir, "keep")
 	os.MkdirAll(outside, 0o700)
 	os.WriteFile(filepath.Join(outside, "chunk-1"), []byte("x"), 0o600)
@@ -53,32 +51,4 @@ func TestLeftoverTemporaryFilesAreRemoved(t *testing.T) {
 	there(freshUp, true) // the import command may be at work
 	there(foreign, true)
 	there(filepath.Join(outside, "chunk-1"), true)
-
-	// A big upload that is going on survives, and one nobody touched for six hours is told to start again.
-	send := func(method, path, body string) int {
-		req := httptest.NewRequest(method, path, strings.NewReader(body))
-		req.Header.Set("Authorization", "Bearer "+key)
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec.Code
-	}
-	if code := send("POST", "/api/v1/uploads", `{"name":"v.mp4","size":100}`); code != 200 {
-		t.Fatalf("start: %d", code)
-	}
-	var id, path string
-	for k, c := range a.chunks.m {
-		id, path = k, c.path
-	}
-	os.Chtimes(path, old, old)
-	if code := send("PUT", "/api/v1/uploads/"+id+"?offset=0", "0123456789"); code != 200 {
-		t.Fatalf("piece: %d", code)
-	}
-	a.cleanTmp(false)
-	there(path, true)
-	os.Chtimes(path, old, old)
-	a.cleanTmp(false)
-	there(path, false)
-	if code := send("PUT", "/api/v1/uploads/"+id+"?offset=10", "0123456789"); code != 404 {
-		t.Errorf("a piece for an upload that is gone: %d, want 404", code)
-	}
 }

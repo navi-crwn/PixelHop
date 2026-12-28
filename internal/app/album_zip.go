@@ -1,8 +1,6 @@
 package app
 
 import (
-	"archive/zip"
-	"io"
 	"net/http"
 	"path"
 	"strconv"
@@ -41,8 +39,7 @@ func (a *App) albumZipFiles(r *http.Request, al *db.Album, ims []*db.Image) []*d
 	return out
 }
 
-// albumZip sends /a/{id}/download.zip: the album's files in one ZIP, written while it is read (files are
-// stored as they are; pictures and videos are compressed already).
+// albumZip sends /a/{id}/download.zip: every file of the album in one ZIP (zipout.go).
 func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !validID(id) {
@@ -54,7 +51,11 @@ func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: 200})
+	ims, _, err := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", All: true})
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
 	files := a.albumZipFiles(r, al, ims)
 	if len(files) == 0 {
 		a.notFound(w, r)
@@ -73,37 +74,12 @@ func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := zipName(al.Title, al.ID)
-	h := w.Header()
-	h.Set("Content-Type", "application/zip")
-	h.Set("Content-Disposition", `attachment; filename="`+name+`.zip"`)
-	h.Set("Cache-Control", "private, no-store")
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("X-Robots-Tag", "noindex")
-	zw := zip.NewWriter(w)
+	z := a.newZip(w, r, zipName(al.Title, al.ID))
 	used := map[string]int{}
 	for _, im := range files {
-		b := a.backends[im.Backend]
-		if b == nil {
-			continue
-		}
-		obj, err := b.Get(r.Context(), im.KeyFull, "")
-		if err != nil {
-			a.log.Error("album zip", "album", al.ID, "id", im.ID, "err", err)
-			continue
-		}
-		entry := zipEntryName(im, used)
-		fw, err := zw.CreateHeader(&zip.FileHeader{Name: entry, Method: zip.Store, Modified: time.Unix(im.CreatedAt, 0).UTC()})
-		if err == nil {
-			_, err = io.Copy(fw, io.LimitReader(obj.Body, albumZipMax))
-		}
-		obj.Body.Close()
-		if err != nil { // the visitor went away, or a file broke mid-way: stop, the ZIP is unusable anyway
-			a.log.Info("album zip stopped", "album", al.ID, "err", err)
-			return
-		}
+		z.add(im, func(im *db.Image) string { return zipEntryName(im, used) })
 	}
-	zw.Close()
+	z.close()
 }
 
 // zipName is a safe file name from the album title (letters, digits, - and _), or "album-<id>".

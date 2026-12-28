@@ -4,6 +4,24 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+### Added
+
+- **Album page, album editor, trash and public profile.** A list with more files than fit now ends with "Show more" and says how many you are looking at, such as "Showing 200 of 450 files". Before, an album page and its editor stopped at 200 files, the trash at 200 and a public profile at 120, and nothing on the page let you reach the rest. "Copy all links" on an album also takes every file. All nine languages.
+- **Uploading a video or PDF.** If the server cannot store a file at that moment, the upload tries again a few times and then shows a "Try again" button. The file itself is not sent a second time. Before, you had to start the whole upload over.
+- **Updating your own server.** update.sh has a new option --no-backup, which goes on when no copy of the database can be made.
+
+### Fixed
+
+- **"Download all (ZIP)", ticked files and "Download everything".** The ZIP now holds every file of an album. Before, it stopped after 200 without saying so. If a file cannot be read, the ZIP has a MISSING.txt that names it with its link. If something breaks halfway, the browser now reports a failed download instead of keeping a ZIP that looks complete. A large ZIP on a slow connection is no longer cut off after five minutes.
+- **Album editor, large albums.** Saving the order no longer mixes up the files after the first 200, and files you add go to the end.
+- **Image page, strip of an album.** The strip under a picture now shows the pictures around it. Before, it always showed the first 50 of the album.
+- **Trash, "Empty the trash".** It now deletes every file in the trash. Before, it stopped after 200.
+- **Trash, "Restore" and "Restore all".** A file you restore while the trash is being emptied, in another tab or by the weekly cleanup, keeps its file. Before, it could come back in the list and still lose its picture or video. The same goes for a guest upload you add to your account just as it expires.
+- **Videos.** A restart of the server while a video is being made smaller no longer leaves it as it was. The work starts again, and a failure is tried up to three times. Before, a video from an iPhone could stay in a format that many browsers do not play. A video you delete during this work no longer leaves a copy in storage.
+- **Uploading a video or PDF.** An upload now carries on after the server restarts, from the last part that arrived. Before, it failed with "this upload expired". An unfinished upload is kept for 6 hours after its last part.
+- **Albums removed by a moderator.** Every file of the album is removed. Before, files after the first 200 stayed online, and the size shown to the moderator counted only those 200.
+- **Updating your own server.** update.sh now stops, with the reason, when it cannot copy the database first, for example because the disk is full. Before, it showed the error and updated anyway, without a copy to go back to. It also checks the copy, and without sqlite3 it copies the newest changes too, which were left out before.
+- **Joining a HOP hub on your own server.** install.sh copies the database before it changes anything at the hub, says why when that fails, and now also copies the database of a Docker install. Before, a Docker install joined without a copy and without a word about it.
 One API key from HOP ID now works in PixelHop too, limits count for the whole account, and a file you delete or lock is gone from browser and CDN copies at once.
 
 ### Added

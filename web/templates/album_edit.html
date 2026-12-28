@@ -1,12 +1,12 @@
 {{define "content"}}{{$d := .Data}}{{$al := $d.Album}}
-<div class="wrap" id="album-edit" data-id="{{$al.ID}}">
+<div class="wrap" id="album-edit" data-id="{{$al.ID}}" data-total="{{$d.Total}}">
   <div class="back-row"><a class="back" href="/dashboard/albums"><span aria-hidden="true">&larr;</span> {{$.L.T "nav.my_albums"}}</a></div>
   <div class="page-head"><div><h1>{{$.L.T "album.edit"}}</h1><p class="muted" style="margin:4px 0 0"><a href="/a/{{$al.ID}}">{{.Link}}/a/{{$al.ID}}</a></p></div>
     <div class="btn-row"><a class="btn" href="/a/{{$al.ID}}">{{$.L.T "albumedit.view"}}</a><button class="btn primary" type="button" id="ae-save"><svg><use href="#i-check"/></svg>{{$.L.T "common.save"}}</button></div></div>
   {{$tab := $d.Tab}}
   <nav class="set-tabs" id="ae-tabs" aria-label="{{$.L.T "album.edit"}}">
     <a href="?tab=details" data-aetab="details"{{if eq $tab "details"}} aria-current="true"{{end}}>{{$.L.T "albumedit.tab_details"}}</a>
-    <a href="?tab=files" data-aetab="files"{{if eq $tab "files"}} aria-current="true"{{end}}>{{$.L.T "albumedit.tab_files" "n" (len $d.Images)}}</a>
+    <a href="?tab=files" data-aetab="files"{{if eq $tab "files"}} aria-current="true"{{end}}>{{$.L.T "albumedit.tab_files" "n" $d.Total}}</a>
     <a href="?tab=add#add" data-aetab="add"{{if eq $tab "add"}} aria-current="true"{{end}}>{{$.L.T "albumedit.add_h"}}</a>
   </nav>
   <div class="ae-panel" data-aepanel="details"{{if ne $tab "details"}} hidden{{end}}>
@@ -21,7 +21,7 @@
   </div>
   <div class="ae-panel" data-aepanel="files"{{if ne $tab "files"}} hidden{{end}}>
     <h2>{{$.L.T "albumedit.images"}} <span class="muted small">{{$.L.T "albumedit.drag_hint"}}</span></h2>
-    <div class="order-grid" id="ae-order">
+    <div class="order-grid" id="ae-order" data-more-list>
       {{range $d.Images}}
       <div class="order-item {{if eq .ID $al.CoverID}}is-cover{{end}}" draggable="true" data-id="{{.ID}}">
         {{if .Hidden}}<span style="display:grid;place-items:center;aspect-ratio:1;background:{{.Color}}"><span class="pill bad">{{$.L.T "dash.hidden"}}</span></span>{{else}}<img src="{{thumb .}}" alt="" loading="lazy">{{end}}
@@ -34,6 +34,7 @@
       </div>
       {{else}}<p class="muted">{{$.L.T "albumedit.none"}}</p>{{end}}
   </div>
+  {{template "more" (withL .L $d.More)}}
   </div>
   <div class="ae-panel" data-aepanel="add"{{if ne $tab "add"}} hidden{{end}}>
     <div class="card">

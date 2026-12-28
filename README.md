@@ -111,7 +111,7 @@ After an upload, the page says which kinds of data were removed. The check is by
 Sharing:
 - Direct link, page link, Markdown, HTML, BBCode and a QR code for every file, and Open Graph tags so previews work in Discord, X and WhatsApp.
 - Albums from several files, with a title, description, cover and order you can edit later. An album can be embedded on another site with an iframe (`/a/{id}/embed`).
-- A whole album can be downloaded as one ZIP file. The owner gets every file, and visitors get only the files anyone with the link can open. The trash has a Restore all button, and My files shows each file's tags as chips you can click to filter.
+- A whole album can be downloaded as one ZIP file, and a file that could not be read is named in MISSING.txt inside it. The owner gets every file, and visitors get only the files anyone with the link can open. The trash has a Restore all button, and My files shows each file's tags as chips you can click to filter.
 - Copy every link of an album or a bulk upload in one format.
 - Expiry after 10 minutes, 1 hour, 1 day, 7 days, 30 days or 90 days.
 - Each file is unlisted (the default), private to you, or behind a password. A file can carry a content warning (sensitive or adult); visitors confirm before they see it. Owners can refuse embedding of their images on other websites.
@@ -204,7 +204,7 @@ The names `HOP_SSO_SECRET_PIXELHOP` and `HOP_SSO_SECRET` also work for the HEL.i
 
 - [`deploy/nginx.conf`](deploy/nginx.conf) is a reverse-proxy example. Set `PIXELHOP_TRUSTED_PROXIES=127.0.0.1` so PixelHop trusts nginx's `X-Forwarded-For`. With Cloudflare in front of nginx nothing else is needed: PixelHop sees that Cloudflare connected and takes the visitor from `CF-Connecting-IP`, a header it ignores from anyone else.
 - [`deploy/pixelhop.service`](deploy/pixelhop.service) is a hardened systemd unit. [`deploy/pixelhop-ai.service`](deploy/pixelhop-ai.service) runs the optional AI service, which needs `rembg`, `opencv-python-headless` and `onnxruntime` (see the header of [`tools/ai-server.py`](tools/ai-server.py)).
-- To back up, copy the data folder, or run `sqlite3 data/pixelhop.db ".backup copy.db"` while PixelHop is running. `./update.sh` makes such a copy in `backups/` before every update.
+- To back up, copy the data folder, or run `sqlite3 data/pixelhop.db ".backup copy.db"` while PixelHop is running. `./update.sh` makes such a copy in `backups/` before every update and stops when it cannot; `--no-backup` goes on without one.
 
 ## How to use it
 
@@ -234,7 +234,7 @@ curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.he
 | Endpoint | What it does |
 |---|---|
 | `POST /api/v1/upload` | Upload files (`file`, repeatable) or links (`url`). Options: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` keeps the file name out of the link), `title`, `alt`, `album_id`, `album` (`force` or `0`), `listed`, `content_warning` (`sensitive` or `adult`), `warning_reason` |
-| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Upload a big file in 8 MB pieces |
+| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Upload a big file in 8 MB pieces. An unfinished upload is kept for 6 hours, also across a restart |
 | `GET /api/v1/images` | Your images (`page`, `limit`, `q`, `sort`, `kind`, `not_album`) |
 | `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Read, change or delete one. `PATCH` takes `title`, `alt`, `listed`, `visibility` (`unlisted`, `private`, or `password` with `password`), `tags`, `content_warning` and `warning_reason`. `DELETE` moves your own file to the trash (again: nothing changes); add `?permanent=1` to remove it for good |
 | `POST /api/v1/images/{id}/restore` | Bring a file back from the trash |
