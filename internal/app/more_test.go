@@ -145,7 +145,7 @@ func TestTrashAndProfileAreShownInParts(t *testing.T) {
 }
 
 // Taking an album down removes all of it. The files past the first 200 used to stay online.
-func TestAlbumTakedownRemovesEveryFile(t *testing.T) {
+func TestLargeAlbumTakedown(t *testing.T) {
 	a, h := ssoApp(t)
 	u := linked(t, a, "takedown-big", "takedown-big@example.com")
 	bigAlbum(t, a, u, "bad", 230)
