@@ -4,6 +4,14 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings, adding a webhook.** Refreshing the page after you add a webhook no longer adds it a second time. The secret is still shown once, on the API tab. You can now have up to 10 webhooks (before: 5), and sending more than 6 tests in a minute asks you to wait.
+- **Trash, "Delete forever" clicked twice.** Clicking it again, or in a second tab after the file is gone, now takes you back to the trash. Before, you got a "not found" page.
+- **Trash, "Empty the trash".** It now deletes every file in the trash. Before, it stopped after 200 files and you had to press it again.
+- **File names with a quote.** A new file called a"b.png now gets an address that starts with a-b and keeps its real name as title. Before, the address started with a-22b. Addresses you already shared keep working.
+- **Long tags saved before 3.15.0.** A long tag that was saved with a dash at its end now counts as the same tag everywhere: in the tag row, the filter and the search. Links you saved with the old spelling still open the same files.
+
 ## [3.15.0] - 2026-12-27 - Album downloads, tags on every file and a tabbed album editor
 
 Albums can be downloaded as one ZIP file, My files shows tags on every file and has new actions for ticked files, and the album editor is split into three tabs.
