@@ -132,7 +132,7 @@ Studio:
 - On the server, for signed-in users, if you run `tools/ai-server.py`: background removal, automatic face blur, magic eraser and 2x upscale. One image at a time, with a daily limit, and nothing is stored.
 
 Tools for developers:
-- A REST API with bearer keys. A key can be limited to upload only.
+- A REST API with bearer keys. A key can be limited to upload only. Members with a HOP ID make their keys there (they start with `hlk_`) and one key can work in several HOP apps; accounts without one make `ph_` keys in Settings.
 - A ShareX configuration file made in Settings, and ShareX configs from PixelHop 2 keep working.
 - Webhooks for `image.uploaded` and `image.deleted`, signed with HMAC-SHA256 in the `X-PixelHop-Signature` header.
 - A command-line uploader in the same binary: `pixelhop push *.png --format markdown`.
@@ -148,7 +148,7 @@ Running it:
 Safety:
 - Passwords use Argon2id. API keys and session tokens are stored as hashes.
 - Forms are protected against cross-site posts, and a strict Content Security Policy is sent.
-- "Upload from link" checks the resolved address of every connection, so it cannot be pointed at private networks. Large images are refused from their header, before decoding. Uploads are rate limited, and client IPs are only taken from proxies you list.
+- "Upload from link" checks the resolved address of every connection, so it cannot be pointed at private networks. Large images are refused from their header, before decoding. Uploads are rate limited, and client IPs are only taken from proxies you list. An IPv6 visitor counts by /64, the block one connection gets.
 - Files taken down by moderators cannot be uploaded again, because their SHA-256 is remembered.
 - How an upload is processed, and how the server stays steady under load: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The history behind version 3: [AUDIT.md](AUDIT.md). To report a vulnerability, read [SECURITY.md](SECURITY.md).
 
@@ -189,6 +189,9 @@ Settings are environment variables, and all of them are optional. [`.env.example
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | Sign in with Google. `GOOGLE_REDIRECT_URI` defaults to `PIXELHOP_BASE_URL/auth/google/callback` |
 | `HELINK_URL`, `HELINK_SSO_SECRET` | none | Sign in with a HEL.ink account. The secret is at least 32 characters and equals `PIXELHOP_SSO_SECRET` in HEL.ink's `.env` |
 | `HELINK_SSO_SECRET_PREV` | none | The previous secret, accepted while you rotate it |
+| `HOP_API_MAX_KEYS` | `10` | API keys per account made on this site; accounts that have more keep them |
+| `HOP_API_PER_MINUTE`, `HOP_API_PER_HOUR` | `60`, `600` | API requests per account, all its keys together (0 = no limit) |
+| `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | Of those, uploads and changes |
 | `HOP_ADMIN_CLIENTS` | `imperium,helink` | App names allowed to call the signed `/hop/*` API |
 | `PIXELHOP_CONTROL_URL` | none | Address of the HOP control center; admins who open `/admin` are sent there |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | none | Cloudflare Turnstile on sign-in and sign-up. With HEL.ink accounts on, these forms refuse every attempt without the keys |
@@ -211,12 +214,12 @@ The names `HOP_SSO_SECRET_PIXELHOP` and `HOP_SSO_SECRET` also work for the HEL.i
 
 Press `?` on any page for the keyboard shortcuts.
 
-**ShareX.** Go to Settings, API keys, create a key, then press Download ShareX config with this key and open the file.
+**ShareX.** Go to Settings, API keys, and create a key. With a HOP ID the button opens HOP ID; paste the key it gives you under ShareX config with your key and press Download. Without one, press Download ShareX config with this key. Then open the file.
 
 **Command line.** The same `pixelhop` binary uploads to any PixelHop server. `pixelhop login` stores the address and key in `~/.config/pixelhop/client.json`; `PIXELHOP_SERVER` and `PIXELHOP_KEY` override them.
 
 ```bash
-pixelhop login --server https://pixel.hel.ink --key ph_yourkey
+pixelhop login --server https://pixel.hel.ink --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ```
 
@@ -225,7 +228,7 @@ pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ## API
 
 ```bash
-curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
+curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
 ```
 
 | Endpoint | What it does |
@@ -233,7 +236,7 @@ curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.
 | `POST /api/v1/upload` | Upload files (`file`, repeatable) or links (`url`). Options: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` keeps the file name out of the link), `title`, `alt`, `album_id`, `album` (`force` or `0`), `listed`, `content_warning` (`sensitive` or `adult`), `warning_reason` |
 | `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Upload a big file in 8 MB pieces |
 | `GET /api/v1/images` | Your images (`page`, `limit`, `q`, `sort`) |
-| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Read, change or delete one. `PATCH` takes `title`, `alt`, `listed`, `visibility` (`unlisted`, `private`, or `password` with `password`), `tags`, `content_warning` and `warning_reason`. `DELETE` moves your own file to the trash; add `?permanent=1` to remove it for good |
+| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Read, change or delete one. `PATCH` takes `title`, `alt`, `listed`, `visibility` (`unlisted`, `private`, or `password` with `password`), `tags`, `content_warning` and `warning_reason`. `DELETE` moves your own file to the trash (again: nothing changes); add `?permanent=1` to remove it for good |
 | `POST /api/v1/images/{id}/restore` | Bring a file back from the trash |
 | `GET /api/v1/images/{id}/stats` | Views per day and referring sites |
 | `GET`, `POST /api/v1/albums` and `GET`, `PATCH`, `DELETE /api/v1/albums/{id}` | List, create, read, edit and delete albums |
@@ -246,7 +249,7 @@ curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.
 | `GET /i/{id}.jpg?w=&h=&fit=&format=&q=` | Resized copies, made once and cached. `format=webp` and `avif` need the AI service |
 | `GET /oembed?url=...` | oEmbed for image pages |
 
-Every answer looks like `{"success": true, "data": ...}` or `{"success": false, "error": "..."}`. The full reference is at [`/docs`](https://pixel.hel.ink/docs) on any PixelHop server.
+Every answer looks like `{"success": true, "data": ...}` or `{"success": false, "error": "..."}`. By default an account may send 60 requests a minute and 600 an hour, of which 30 and 300 may be uploads or changes, all its keys together. The `RateLimit-*` headers say what is left, and a 429 says when to try again. Using the site in a browser is not counted. The full reference is at [`/docs`](https://pixel.hel.ink/docs) on any PixelHop server.
 
 ## Upgrading from PixelHop 2
 

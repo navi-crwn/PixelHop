@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -325,12 +326,25 @@ func (d *DB) InsertAPIKey(ctx context.Context, userID int64, name, prefix, keyHa
 
 // InsertAPIKeyScoped stores a key limited to scope ("full" or "upload").
 func (d *DB) InsertAPIKeyScoped(ctx context.Context, userID int64, name, prefix, keyHash, scope string) error {
+	return d.AddAPIKey(ctx, userID, name, prefix, keyHash, scope, 1<<30)
+}
+
+// AddAPIKey is InsertAPIKeyScoped for an account that may hold at most max keys (ErrLimit): the count and the
+// insert are one statement, so two forms sent at the same moment cannot both slip under the limit.
+func (d *DB) AddAPIKey(ctx context.Context, userID int64, name, prefix, keyHash, scope string, max int) error {
 	if scope != "upload" {
 		scope = "full"
 	}
-	_, err := d.ExecContext(ctx, `INSERT INTO api_keys (user_id,name,prefix,key_hash,created_at,scope) VALUES (?,?,?,?,?,?)`,
-		userID, name, prefix, keyHash, now(), scope)
-	return err
+	res, err := d.ExecContext(ctx, `INSERT INTO api_keys (user_id,name,prefix,key_hash,created_at,scope)
+		SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM api_keys WHERE user_id=?) < ?`,
+		userID, name, prefix, keyHash, now(), scope, userID, max)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, ErrLimit)
+	}
+	return nil
 }
 
 func (d *DB) APIKeys(ctx context.Context, userID int64) ([]APIKey, error) {

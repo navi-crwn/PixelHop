@@ -142,9 +142,11 @@
     }
     var sx = e.target.closest('[data-sharex]');
     if (sx) {
+      var from = sx.dataset.sharexFrom && $(sx.dataset.sharexFrom), key = from ? from.value.trim() : sx.dataset.sharex;
+      if (from && !/^(hlk|ph)_\w{16,}$/.test(key)) { from.focus(); toast(T('Paste the whole key first; it starts with hlk_.')); return; } // the key stays in this browser
       var cfg = {
         Version: '15.0.0', Name: sx.dataset.sharexName, DestinationType: 'ImageUploader', RequestMethod: 'POST',
-        RequestURL: sx.dataset.sharexUrl, Headers: { Authorization: 'Bearer ' + sx.dataset.sharex },
+        RequestURL: sx.dataset.sharexUrl, Headers: { Authorization: 'Bearer ' + key },
         Body: 'MultipartFormData', FileFormName: 'file', URL: '{json:data.url}', ThumbnailURL: '{json:data.thumb_url}',
         ErrorMessage: '{json:error}'
       };

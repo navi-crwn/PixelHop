@@ -27,16 +27,26 @@
         <h2>Getting started</h2>
         <ol>
           <li><a href="/register">Create an account</a> (or <a href="/login">sign in</a>).</li>
-          <li>Open <a href="/settings#api">Settings → API keys</a> and create a key. It starts with <code>ph_</code>.</li>
-          <li>Send it with every request: <code>Authorization: Bearer ph_…</code></li>
-          <li>Give a key <b>Upload only</b> access if it lives in a script or a shared computer: it can upload, and nothing else (no listing, renaming or deleting).</li>
+{{if .Data.HopID}}          <li>Open <a href="/settings#api">Settings → API keys</a> and press <b>Create a key at HOP ID</b>. The key starts with <code>hlk_</code> and works in every HOP app you give it a scope for.</li>
+{{else}}          <li>Open <a href="/settings#api">Settings → API keys</a> and create a key. It starts with <code>ph_</code>.</li>
+{{end}}          <li>Send it with every request: <code>Authorization: Bearer YOUR_KEY</code></li>
+          <li>Give a key only the access it needs. One that lives in a script or on a shared computer should only upload.</li>
         </ol>
+        <table>
+          <tr><th>{{if .Data.HopID}}Scope{{else}}Access{{end}}</th><th>What the key can do</th></tr>
+{{if .Data.HopID}}          <tr><td><code>pixel:upload</code></td><td>Upload files. Nothing else: no listing, renaming or deleting.</td></tr>
+          <tr><td><code>pixel:read</code></td><td>List your files and albums, read your account and open your own private files.</td></tr>
+          <tr><td><code>pixel:write</code></td><td>Upload, edit, delete and restore files, manage albums, use the AI tools. Reading needs <code>pixel:read</code> as well.</td></tr>
+{{else}}          <tr><td>Upload only</td><td>Upload files. Nothing else: no listing, renaming or deleting.</td></tr>
+          <tr><td>Full</td><td>Everything on this page.</td></tr>
+{{end}}        </table>
+        <p>An account can have {{.Data.MaxKeys}} keys.{{if .Data.HopID}} Keys that start with <code>ph_</code> were made on this site before; they keep working, and you can delete them in Settings. An account without a HOP ID still makes that kind.{{end}}</p>
         <p>Guests can call <code>/api/v1/upload</code> without a key{{if not .GuestUploads}} when the owner allows it (turned off on this server){{end}}; the answer then includes a private <code>delete_url</code>.</p>
       </section>
 
       <section id="sharex">
         <h2>ShareX</h2>
-        <p>Create a key in Settings and press <b>Download ShareX config</b>. Double-click the <code>.sxcu</code> file and ShareX sets everything up: every screenshot is uploaded and the link lands on your clipboard.</p>
+        <p>{{if .Data.HopID}}Create a key with <code>pixel:upload</code> at HOP ID, paste it under <b>ShareX config with your key</b> in <a href="/settings#api">Settings</a> and press <b>Download</b>.{{else}}Create a key in <a href="/settings#api">Settings</a> and press <b>Download ShareX config with this key</b>.{{end}} Double-click the <code>.sxcu</code> file and ShareX sets everything up: every screenshot is uploaded and the link lands on your clipboard.</p>
         <p class="small muted">Configs made for PixelHop 2 (posting to <code>/api/upload.php</code>) keep working.</p>
       </section>
 
@@ -54,7 +64,7 @@
           <tr><td><code>title</code></td><td>Album title, when several files are sent.</td></tr>
           <tr><td><code>listed</code></td><td><code>1</code> to show the images on your public profile (signed in only). Off by default: images are only reachable by their link.</td></tr>
         </table>
-<pre><code>curl -H "Authorization: Bearer ph_yourkey" \
+<pre><code>curl -H "Authorization: Bearer YOUR_KEY" \
      -F "file=@holiday.jpg" \
      {{.Base}}/api/v1/upload</code></pre>
         <p>Answer:</p>
@@ -70,6 +80,7 @@
     "images": [ … every uploaded image … ]
   }
 }</code></pre>
+        <p>Uploading a file you already have, with the same options, answers with its present link and <code>"duplicate": true</code>. With another <code>expire</code>, album, warning or <code>listed</code> it gets a link of its own.</p>
         <p>With several files, <code>data.images</code> lists each one, <code>data.album_url</code> links the album, and <code>data.errors</code> names any file that didn't make it.</p>
       </section>
 
@@ -92,7 +103,7 @@
         <ol>
           <li>Create an API key in <a href="/settings#api">Settings → API keys</a>.</li>
           <li>Open <b>Shortcuts</b>, tap <b>+</b>, name it <i>Upload to {{.Site}}</i>. In its settings turn on <b>Show in Share Sheet</b> and accept Images, Media, PDFs and Files.</li>
-          <li>Add <b>Repeat with Each</b> item in <i>Shortcut Input</i>. Inside it add <b>Get Contents of URL</b>: URL <code>{{.Base}}/api/v1/upload</code>, Method <b>POST</b>, Header <code>Authorization</code> = <code>Bearer ph_yourkey</code>, Request Body <b>Form</b> with a <b>File</b> field named <code>file</code> = <i>Repeat Item</i>.</li>
+          <li>Add <b>Repeat with Each</b> item in <i>Shortcut Input</i>. Inside it add <b>Get Contents of URL</b>: URL <code>{{.Base}}/api/v1/upload</code>, Method <b>POST</b>, Header <code>Authorization</code> = <code>Bearer YOUR_KEY</code>, Request Body <b>Form</b> with a <b>File</b> field named <code>file</code> = <i>Repeat Item</i>.</li>
           <li>Still inside, add <b>Get Dictionary Value</b> <code>data</code>, then <b>Get Dictionary Value</b> <code>view_url</code>.</li>
           <li>After <b>End Repeat</b>, add <b>Combine Text</b> (<i>Repeat Results</i>, New Lines), <b>Copy to Clipboard</b> and <b>Show Notification</b> “Links copied”.</li>
         </ol>
@@ -111,10 +122,10 @@
         <div class="endpoint"><span class="method patch">PATCH</span>/api/v1/images/{id}</div>
         <p>Body, any of: <code>{"title": "New name", "alt": "Describe it for screen readers", "tags": ["beach", "2026"], "listed": true}</code>. <code>tags</code> (up to 12) are for finding your own files: the dashboard searches them and filters by them. <code>listed</code> shows it on your public profile (<code>/u/you</code>).</p>
         <div class="endpoint"><span class="method del">DELETE</span>/api/v1/images/{id}</div>
-<pre><code>curl -X DELETE -H "Authorization: Bearer ph_yourkey" {{.Base}}/api/v1/images/holiday-x7Kp2Q</code></pre>
-        <p>Deleting moves the file to the <b>trash</b>: its links stop working at once and you can bring it back for 7 days. Delete it again (or add <code>?permanent=1</code>) to remove it for good. Webhooks <code>image.deleted</code> fire when it is removed for good.</p>
+<pre><code>curl -X DELETE -H "Authorization: Bearer YOUR_KEY" {{.Base}}/api/v1/images/holiday-x7Kp2Q</code></pre>
+        <p>Deleting moves the file to the <b>trash</b>: its links stop working at once and you can bring it back for {{.Data.TrashDays}} days. Add <code>?permanent=1</code> to remove it for good. Deleting a file that is in the trash already changes nothing and answers <code>200</code> as well. Webhooks <code>image.deleted</code> fire when it is removed for good.</p>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/images/{id}/restore</div>
-        <p>Brings a file back from the trash.</p>
+        <p>Brings a file back from the trash. For a file that is not in the trash it changes nothing and answers <code>200</code> too, so a repeated call does no harm. An id that does not exist answers <code>404</code>.</p>
       </section>
 
       <section id="privacy">
@@ -153,7 +164,7 @@
         <h2>Webhooks</h2>
         <p>Add an https address in <a href="/settings#webhooks">Settings</a>. We <code>POST</code> JSON when you upload (<code>image.uploaded</code>) or delete (<code>image.deleted</code>) an image:</p>
 <pre><code>{"event": "image.uploaded", "created_at": 1760600000, "data": { …the image, as in the API… }}</code></pre>
-        <p>Check the <code>X-PixelHop-Signature</code> header: it is <code>sha256=</code> plus the hex HMAC-SHA256 of the raw body with your webhook secret. Failed deliveries are retried twice.</p>
+        <p>Check the <code>X-PixelHop-Signature</code> header: it is <code>sha256=</code> plus the hex HMAC-SHA256 of the raw body with your webhook secret. Failed deliveries are retried twice. An account can have {{.Data.MaxWebhooks}} webhooks.</p>
 <pre><code>expected = "sha256=" + hmac_sha256_hex(secret, raw_body)</code></pre>
       </section>
 
@@ -171,7 +182,7 @@
       <section id="cli">
         <h2>Command line</h2>
         <p>The <code>pixelhop</code> binary from the <a href="https://github.com/navi-crwn/pixelhop/releases">releases page</a> is also an uploader:</p>
-<pre><code>pixelhop login --server {{.Base}} --key ph_yourkey
+<pre><code>pixelhop login --server {{.Base}} --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 grim - | pixelhop push -        # from a pipe</code></pre>
         <p><code>--format</code> is <code>page</code>, <code>direct</code>, <code>markdown</code>, <code>html</code>, <code>bbcode</code> or <code>json</code>; <code>--profile</code> shows the images on your profile; <code>--no-album</code> skips the album.</p>
@@ -194,8 +205,16 @@ grim - | pixelhop push -        # from a pipe</code></pre>
 
       <section id="errors">
         <h2>Errors &amp; limits</h2>
-        <p>Failed calls answer <code>{"success": false, "error": "what went wrong"}</code> with a matching status: <code>400</code> bad input, <code>401</code> missing or wrong key, <code>404</code> not found, <code>429</code> too fast.</p>
-        <p>Uploads are rate-limited per IP address; signed-in accounts get four times the guest limit. Accounts have a storage quota you can check at <code>/api/v1/me</code>.</p>
+        <p>Failed calls answer <code>{"success": false, "error": "what went wrong"}</code> with a matching status: <code>400</code> bad input, <code>401</code> missing or wrong key, <code>403</code> the key lacks the access this needs, <code>404</code> not found, <code>429</code> too fast{{if .Data.HopID}}, <code>503</code> with <code>Retry-After</code> when HOP ID can't be reached to check a key{{end}}.</p>
+        <p>The limits count for the account, all its keys together:</p>
+{{with .Data.Limits}}        <table>
+          <tr><th></th><th>In a minute</th><th>In an hour</th></tr>
+          <tr><td>All requests</td><td>{{or .PerMinute "no limit"}}</td><td>{{or .PerHour "no limit"}}</td></tr>
+          <tr><td>Of those, uploads and changes (all but <code>GET</code>)</td><td>{{or .WritesPerMinute "no limit"}}</td><td>{{or .WritesPerHour "no limit"}}</td></tr>
+          <tr><td>Pieces of big files, counted apart</td><td>{{$.Data.ChunksPerMinute}}</td><td>{{$.Data.ChunksPerHour}}</td></tr>
+        </table>
+{{end}}        <p>Every answer to a call with a key says what is left: <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> and <code>RateLimit-Reset</code> (seconds), and the same as <code>X-RateLimit-…</code>, where the reset is a Unix time. Over the limit the call is not carried out: the answer is <code>429</code> with <code>Retry-After</code> and <code>retry_after</code> in the JSON, both in seconds. Calls answered with <code>401</code> or <code>403</code> don't count, but an address that sends {{.Data.RefusedPerMinute}} wrong keys in a minute has to wait.</p>
+        <p>Uploads also have a limit per IP address; signed-in accounts get four times the guest limit. Accounts have a storage quota you can check at <code>/api/v1/me</code>.</p>
       </section>
     </div>
   </div>

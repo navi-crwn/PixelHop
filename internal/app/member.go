@@ -29,7 +29,8 @@ type dashData struct {
 	Welcome bool
 	Kind    string
 	Sum     db.UserSummary
-	Keys    int // API keys made, to nudge people towards ShareX
+	Keys    int  // API keys made here
+	HasKey  bool // one was made here, or a HOP ID key was used: the getting-started step is done
 	Tag     string
 	Tags    []db.TagCount
 	// Reminders are the reminder cards due now, by key (reminders.go).
@@ -98,11 +99,12 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	if keys, _ := a.db.APIKeys(r.Context(), u.ID); keys != nil {
 		d.Keys = len(keys)
 	}
+	d.HasKey = d.Keys > 0 || a.db.HubKeyUsed(r.Context(), u.ID)
 	if u.QuotaBytes > 0 {
 		d.Percent = int(min(100, used*100/u.QuotaBytes))
 	}
 	// The four getting-started steps, as the dashboard ticks them off.
-	startOpen := d.Sum.Images+d.Sum.Videos+d.Sum.PDFs == 0 || d.Sum.Albums == 0 || !(u.ShowOwner && u.Username.Valid) || d.Keys == 0
+	startOpen := d.Sum.Images+d.Sum.Videos+d.Sum.PDFs == 0 || d.Sum.Albums == 0 || !(u.ShowOwner && u.Username.Valid) || !d.HasKey
 	d.Reminders = map[string]bool{remindStart: a.reminderDue(r, u, remindStart, startOpen, time.Now())}
 	a.render(w, r, "dashboard", "Dashboard", d)
 }
@@ -132,6 +134,7 @@ type settingsData struct {
 	BlockHotlinks    bool
 	Sessions         []sessionView
 	Google           bool
+	HubKeys          string // where a HOP ID account makes its keys ("" = here)
 	Start            string // the tab a page that answers a form opens first ("" = the first tab)
 }
 
@@ -150,7 +153,11 @@ func (a *App) settingsData(r *http.Request) settingsData {
 	u := currentUser(r)
 	keys, _ := a.db.APIKeys(r.Context(), u.ID)
 	hooks, _ := a.db.Webhooks(r.Context(), u.ID)
-	return settingsData{Start: settingsStartTabs[r.URL.Path], Keys: keys, Webhooks: hooks, HasPass: u.PassHash != "", BlockHotlinks: a.db.BlockHotlinks(r.Context(), u.ID), Sessions: a.sessionViews(r), Google: u.GoogleID.Valid, Notice: a.tr(r, settingsNotices[r.URL.Query().Get("ok")])}
+	hubKeys := ""
+	if a.hubOwnsProfile(u) {
+		hubKeys = a.hubKeysURL()
+	}
+	return settingsData{HubKeys: hubKeys, Start: settingsStartTabs[r.URL.Path], Keys: keys, Webhooks: hooks, HasPass: u.PassHash != "", BlockHotlinks: a.db.BlockHotlinks(r.Context(), u.ID), Sessions: a.sessionViews(r), Google: u.GoogleID.Valid, Notice: a.tr(r, settingsNotices[r.URL.Query().Get("ok")])}
 }
 
 // newKeyCookie and newHookCookie carry a just-made API key or webhook secret from the form's redirect to
@@ -175,6 +182,9 @@ func (a *App) takeOnce(w http.ResponseWriter, r *http.Request, name string) stri
 	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/settings", MaxAge: -1, HttpOnly: true, Secure: a.cfg.SecureCookies()})
 	return c.Value
 }
+
+// hubKeysURL is the page at HOP ID where keys are made, with the scope ShareX and scripts need ticked.
+func (a *App) hubKeysURL() string { return a.cfg.HelinkURL + "/settings?scopes=pixel:upload#api" }
 
 func (a *App) settingsPage(w http.ResponseWriter, r *http.Request) {
 	d := a.settingsData(r)
@@ -225,14 +235,21 @@ func (a *App) createKey(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "My key"
 	}
-	if keys, _ := a.db.APIKeys(r.Context(), u.ID); len(keys) >= 20 {
+	refuse := func(msg string) {
 		d := a.settingsData(r)
-		d.Error = a.tr(r, "You have 20 keys already; delete one first.")
+		d.Error = msg
 		a.render(w, r, "settings", "Settings", d)
+	}
+	if a.hubOwnsProfile(u) { // the same test as the page that shows the button to HOP ID instead of the form
+		refuse(a.tr(r, "New API keys are made at HOP ID, not here."))
 		return
 	}
 	key := "ph_" + randomToken(24)
-	if err := a.db.InsertAPIKeyScoped(r.Context(), u.ID, name, key[:9], hashToken(key), r.FormValue("scope")); err != nil {
+	switch err := a.db.AddAPIKey(r.Context(), u.ID, name, key[:9], hashToken(key), r.FormValue("scope"), a.cfg.APIMaxKeys); {
+	case errors.Is(err, db.ErrLimit):
+		refuse(a.tr(r, "You can have up to {n} API keys. Delete one to make another.", "n", a.cfg.APIMaxKeys))
+		return
+	case err != nil:
 		a.serverError(w, r, err)
 		return
 	}

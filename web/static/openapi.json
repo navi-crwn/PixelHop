@@ -3,7 +3,7 @@
   "info": {
     "title": "PixelHop API",
     "version": "1",
-    "description": "Upload from scripts, apps and ShareX. Everything is plain HTTP with JSON answers. Send a key as `Authorization: Bearer ph_...`. Keys can be limited to uploading."
+    "description": "Upload from scripts, apps and ShareX. Everything is plain HTTP with JSON answers. Send a key as `Authorization: Bearer YOUR_KEY`. Keys made at HOP ID start with `hlk_` and have scopes (pixel:read, pixel:upload, pixel:write); keys made on a PixelHop site start with `ph_` and can be limited to uploading. Limits count per account, all its keys together: the RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset headers say what is left, and a 429 has Retry-After. The numbers are on the /docs page of each server."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "API key made in Settings → API keys"
+        "description": "API key from Settings → API keys (hlk_... or ph_...)"
       }
     },
     "schemas": {
@@ -221,6 +221,9 @@
               }
             }
           },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
           "429": {
             "description": "Failed call",
             "content": {
@@ -337,6 +340,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -376,8 +388,17 @@
           "200": {
             "description": "Piece received"
           },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
           "409": {
             "description": "Wrong offset; the answer says where to continue"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -413,6 +434,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -567,6 +597,12 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -603,6 +639,12 @@
               }
             }
           },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
           "404": {
             "description": "Failed call",
             "content": {
@@ -621,6 +663,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
@@ -678,6 +723,12 @@
           "200": {
             "description": "Updated"
           },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
           "404": {
             "description": "Failed call",
             "content": {
@@ -696,6 +747,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
@@ -723,7 +777,13 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "In the trash (also when it was there already), or removed for good with permanent=1"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "404": {
             "description": "Failed call",
@@ -743,6 +803,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -763,6 +826,15 @@
         "responses": {
           "200": {
             "description": "Stats"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -773,6 +845,15 @@
         "responses": {
           "200": {
             "description": "Your albums"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
@@ -805,6 +886,15 @@
         "responses": {
           "200": {
             "description": "The album"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -846,6 +936,15 @@
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
@@ -864,6 +963,15 @@
         "responses": {
           "200": {
             "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -874,6 +982,15 @@
         "responses": {
           "200": {
             "description": "Account. ai_day maps each limited server AI tool to {limit, used, remaining, resets_at}; resets_at appears once the tool has been used in the current rolling 24 hours."
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -938,6 +1055,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "429": {
             "description": "Today's share is used up. The body carries limit, remaining (0) and resets_at."
@@ -1064,10 +1187,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Restored"
+            "description": "The file is not in the trash (any more); restoring it again changes nothing"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "404": {
             "description": "Not found"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
