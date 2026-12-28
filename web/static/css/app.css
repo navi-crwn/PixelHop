@@ -929,7 +929,7 @@ table.files .qa-row { display: inline-flex; gap: 4px; }
 
 /* ---------- file picker (album editor, studio "Open from My files") ---------- */
 .fpick { display: grid; gap: 10px; }
-.fpick .fpick-grid { max-height: 360px; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.fpick .fpick-grid { grid-auto-rows: max-content; max-height: 360px; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 .fpick .pick { display: flex; flex-direction: column; aspect-ratio: auto; background: var(--panel-2); border: 1px solid var(--line); }
 .fpick .pick img { aspect-ratio: 1; height: auto; }
 .fpick .pick span { font-size: .72rem; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }

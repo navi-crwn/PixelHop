@@ -115,6 +115,7 @@ PixelHop 只处理文件结构，压缩后的图像数据原样复制，所以�
 分享：
 - 每个文件都有直链、页面链接、Markdown、HTML、BBCode 和二维码，并带有 Open Graph 标签，所以在 Discord、X 和 WhatsApp 里能正常预览。
 - 多个文件可合成相册，标题、描述、封面和顺序之后都能修改。相册可以用 iframe 嵌入其他网站（`/a/{id}/embed`）。
+- 整个相册可以打包成一个 ZIP 文件下载。所有者拿到全部文件，访客只拿到任何持有链接的人都能打开的文件。回收站有“全部恢复”按钮，“我的文件”会把每个文件的标签显示为可点击筛选的小标签。
 - 一键复制相册或批量上传的全部链接，可选一种格式。
 - 可设置在 10 分钟、1 小时、1 天、7 天、30 天或 90 天后过期。
 - 每个文件可以是不公开列出（默认）、仅自己可见或设密码保护。文件可以带内容警告（敏感或成人），访客需先确认才能查看。所有者可以禁止其他网站嵌入自己的图片。
@@ -303,7 +304,7 @@ PixelHop 所需的一切都在公开仓库中：不需要私有仓库、令牌�
 | [Imperium](https://github.com/navi-crwn/Imperium) | 可选，但 PixelHop 的管理页面在那里 | 整个家族的管理面板；需要中心 |
 | 家族字体与浮动图块 | 无需安装：从 `hel.ink/hop-assets` 加载 | 无法访问 hel.ink 时：使用系统字体，没有浮动图块 |
 
-- **安装顺序**：用 `./install.sh` 单独安装 PixelHop。如需 HOP ID 登录，先装[中心](https://github.com/navi-crwn/HEL.ink)：`./install.sh --hub new` 会在旁边装一个。
+- **安装顺序**：`./install.sh` 会询问 PixelHop 是加入你已在运行的 HOP 中心（`--hub existing`），还是和 PixelHop 一起安装[中心](https://github.com/navi-crwn/HEL.ink)（`--hub new`）。不再提供单独安装 PixelHop 的选项。
 - **最少设置**：`PIXELHOP_BASE_URL`; 连接中心时: `HELINK_URL`, `HELINK_SSO_SECRET`; 使用 Imperium 时: `PIXELHOP_CONTROL_URL`。
 - **单独运行或加入家族**：PixelHop 可带自己的账户单独运行。连接中心后，用户还可以用 HOP ID 登录，并一次退出所有应用。
 - **没有 Imperium 时**：`/admin` 只显示一条说明。可使用 `pixelhop user add` 和签名的 `/hop/*` API（第一个账户就是管理员）。

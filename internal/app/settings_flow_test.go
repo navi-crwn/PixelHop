@@ -57,7 +57,9 @@ func TestSettingsAnswerOpensTheFormsTab(t *testing.T) {
 		t.Errorf("a plain visit starts on %q, want the first tab", s)
 	}
 
-	body := post(h, "/settings/keys", url.Values{"name": {"CI"}}, c).Body.String()
+	// Creating a key redirects (see TestCreateKeyRefreshMakesNoSecondKey); the page it lands on shows the key.
+	kr := post(h, "/settings/keys", url.Values{"name": {"CI"}}, c)
+	body := fetch(h, strings.Split(kr.Header().Get("Location"), "#")[0], append([]*http.Cookie{c}, kr.Result().Cookies()...)...).Body.String()
 	if !strings.Contains(body, `id="new-key"`) {
 		t.Fatal("creating a key does not show the key")
 	}

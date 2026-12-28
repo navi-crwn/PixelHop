@@ -24,7 +24,7 @@ func CleanTags(in []string) []string {
 		}
 		tag := strings.Trim(b.String(), "-")
 		if len([]rune(tag)) > 24 {
-			tag = string([]rune(tag)[:24])
+			tag = strings.TrimRight(string([]rune(tag)[:24]), "-")
 		}
 		if tag == "" || seen[tag] {
 			continue

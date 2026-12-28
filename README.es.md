@@ -115,6 +115,7 @@ Después de una subida, la página indica qué tipos de datos se eliminaron. La 
 Compartir:
 - Cada archivo tiene enlace directo, enlace de página, Markdown, HTML, BBCode y código QR, además de etiquetas Open Graph para que las vistas previas funcionen en Discord, X y WhatsApp.
 - Álbumes a partir de varios archivos, con título, descripción, portada y orden que puedes editar después. Un álbum se puede incrustar en otro sitio con un iframe (`/a/{id}/embed`).
+- Un álbum entero se puede descargar como un solo archivo ZIP. El propietario recibe todos los archivos y los visitantes solo los que puede abrir cualquiera con el enlace. La papelera tiene un botón Restaurar todo, y Mis archivos muestra las etiquetas de cada archivo como chips que filtran al hacer clic.
 - Copia con un clic todos los enlaces de un álbum o de una subida múltiple en un formato.
 - Caducidad a los 10 minutos, 1 hora, 1 día, 7 días, 30 días o 90 días.
 - Cada archivo puede ser no listado (por defecto), solo para ti o estar protegido con contraseña. Un archivo puede llevar un aviso de contenido (sensible o para adultos); los visitantes lo confirman antes de verlo. Los propietarios pueden impedir que sus imágenes se incrusten en otros sitios.
@@ -303,7 +304,7 @@ Todo lo que PixelHop necesita está en repositorios públicos: ningún repositor
 | [Imperium](https://github.com/navi-crwn/Imperium) | Opcional, pero las páginas de administración de PixelHop están allí | Panel de administración de toda la familia; necesita el hub |
 | Fuentes y mosaicos de la familia | Nada que instalar: se cargan desde `hel.ink/hop-assets` | Sin hel.ink: fuentes del sistema, sin mosaicos flotantes |
 
-- **Orden de instalación**: PixelHop solo con `./install.sh`. Para iniciar sesión con HOP ID, primero el [hub](https://github.com/navi-crwn/HEL.ink): `./install.sh --hub new` instala uno al lado.
+- **Orden de instalación**: `./install.sh` pregunta si PixelHop debe unirse a un hub de HOP que ya tienes (`--hub existing`) o instalar el [hub](https://github.com/navi-crwn/HEL.ink) junto con PixelHop (`--hub new`). Ya no se ofrece instalar PixelHop por sí solo.
 - **Ajustes mínimos**: `PIXELHOP_BASE_URL`; con el hub: `HELINK_URL`, `HELINK_SSO_SECRET`; con Imperium: `PIXELHOP_CONTROL_URL`.
 - **Solo o en la familia**: PixelHop funciona solo, con sus propias cuentas. Con un hub, también se puede iniciar sesión con HOP ID y cerrar sesión en todas las apps a la vez.
 - **Sin Imperium**: `/admin` muestra un aviso. Usa `pixelhop user add` y la API firmada `/hop/*` (la primera cuenta es la de administración).

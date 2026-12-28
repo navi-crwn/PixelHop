@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; Hosting gambar & studio foto</p>
         <h1>Letakkan gambar, bersihkan metadata, bagikan dalam hitungan detik</h1>
-        <p class="lede">PixelHop menghadirkan pengunggahan gambar kilat, galeri album, dan studio foto privat langsung di peramban. Tautan pendek bersih di p.hel.ink dan dashboard Anda di pixel.hel.ink. Satu biner Go, mandiri, open source (MIT).</p>
+        <p class="lede">PixelHop mengunggah gambar Anda, menyusunnya ke dalam album, dan punya studio foto yang berjalan di browser. Tautan pendek ada di p.hel.ink dan dasbor Anda di pixel.hel.ink. PixelHop adalah satu program Go yang bisa Anda jalankan di server sendiri, sumber terbuka dengan lisensi MIT.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">Coba PixelHop</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">Lihat kode</a>
@@ -80,13 +80,13 @@
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">Kemampuan PixelHop</h2>
       <ul class="features">
         <li><strong>Unggah kilat & tautan bersih</strong><p>Tarik foto, tangkapan layar, atau karya seni untuk tautan pendek rapi di p.hel.ink/{slug}, tautan langsung, Markdown, dan kode semat.</p></li>
-        <li><strong>Pembersihan metadata bawaan</strong><p>Koordinat GPS, nomor seri perangkat, dan tag EXIF dibuang dengan menyusun ulang wadah file tanpa mengompresi ulang piksel asli.</p></li>
-        <li><strong>Studio foto privat di peramban</strong><p>Kompres, ubah ukuran, pangkas, konversi ke WebP/AVIF, samarkan bagian sensitif, dan jalankan OCR langsung di peramban tanpa mengunggah.</p></li>
-        <li><strong>Satu login untuk semua app: HOP ID</strong><p>Masuk mulus dengan akun single sign-on HOP ID di seluruh keluarga aplikasi HOP, atau gunakan PixelHop sebagai tamu.</p></li>
-        <li><strong>Album & berbagi banyak file</strong><p>Unggah banyak gambar sekaligus menjadi galeri responsif, salin semua tautan sekali klik, atau unduh arsip ZIP gabungan.</p></li>
-        <li><strong>Tautan berbatas waktu & terlindungi</strong><p>Atur timer hapus otomatis (10 menit, 24 jam, 30 hari) atau lindungi dengan kata sandi. Tamu mendapatkan token penghapusan privat.</p></li>
-        <li><strong>ShareX & REST API</strong><p>Konfigurasi ShareX siap pakai, pengunggahan CLI melalui pixelhop push, dan token API personal untuk otomatisasi.</p></li>
-        <li><strong>Biner tunggal Go mandiri</strong><p>Berjalan sebagai satu file eksekusi Go ringan (~16 MB) dengan SQLite bawaan, mendukung penyimpanan disk lokal atau object storage kompatibel S3.</p></li>
+        <li><strong>Pembersihan metadata bawaan</strong><p>Lokasi GPS, nomor seri perangkat, dan tag EXIF lainnya dihapus dengan menulis ulang wadah file, jadi gambarnya sendiri tidak pernah dikompres ulang.</p></li>
+        <li><strong>Studio foto privat di peramban</strong><p>Kompres, ubah ukuran, potong, ubah ke WebP atau AVIF, buramkan detail pribadi, dan baca teks dengan OCR di browser, sebelum apa pun diunggah. Kalau sudah masuk, Anda juga bisa membuka gambar yang sudah pernah diunggah.</p></li>
+        <li><strong>Satu login untuk semua app: HOP ID</strong><p>Masuk dengan HOP ID dan pakai akun yang sama di semua aplikasi HOP, atau unggah sebagai tamu tanpa akun.</p></li>
+        <li><strong>Album, tag, dan unduhan ZIP</strong><p>Unggah beberapa gambar sekaligus ke satu album, salin semua tautan sekali klik, atau unduh seluruh album sebagai satu file ZIP. File saya menampilkan tag setiap file, dan klik pada tag hanya menampilkan file yang memakai tag itu.</p></li>
+        <li><strong>Tautan berbatas waktu & terlindungi</strong><p>Atur tautan agar terhapus sendiri setelah 10 menit, 24 jam, atau 30 hari, atau lindungi dengan kata sandi. Tamu mendapat tautan pribadi untuk menghapus unggahannya.</p></li>
+        <li><strong>ShareX & REST API</strong><p>Pengaturan ShareX siap pakai, unggah dari baris perintah dengan pixelhop push, dan token API pribadi untuk skrip.</p></li>
+        <li><strong>Biner tunggal Go mandiri</strong><p>Berjalan sebagai satu program Go sekitar 16 MB dengan SQLite di dalamnya, dan menyimpan file di disk lokal atau di penyimpanan apa pun yang kompatibel dengan S3.</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">Tanya Jawab</h2>
       <details>
         <summary>Apakah PixelHop menurunkan mutu gambar saya?</summary>
-        <p>Tidak. Pembersihan metadata menghapus header EXIF dan GPS dengan menulis ulang wadah file tanpa mengenkode ulang piksel gambar aslinya.</p>
+        <p>Tidak. PixelHop menghapus data EXIF dan GPS dengan menulis ulang wadah file tanpa mengodekan ulang pikselnya, jadi gambar tetap terlihat sama persis.</p>
       </details>
       <details>
         <summary>Apakah saya wajib mendaftar akun?</summary>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>Bisakah saya meng-host PixelHop sendiri?</summary>
-        <p>Bisa. PixelHop dikompilasi menjadi satu biner mandiri Go tanpa ketergantungan runtime eksternal. Lihat petunjuk di README repo.</p>
+        <p>Bisa. PixelHop dibangun menjadi satu program Go yang tidak butuh apa pun lagi untuk berjalan. README di repositori menjelaskan cara memasangnya.</p>
       </details>
       <details>
         <summary>Di mana saya dapat melaporkan masalah atau bug?</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">Keluarga HOP</h2>
-      <p>PixelHop adalah bagian dari HOP, rangkaian alat ringan yang dapat di-host mandiri dengan akun terpadu.</p>
+      <p>PixelHop bagian dari HOP, kumpulan alat kecil yang bisa Anda host sendiri dan memakai satu akun yang sama.</p>
       <div class="table-wrap">
         <table>
           <thead>

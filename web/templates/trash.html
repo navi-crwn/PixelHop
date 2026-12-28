@@ -8,7 +8,7 @@
   <div class="gallery">
     {{range $d.Items}}
     <div class="album-card">
-      <div class="tile" style="background:{{.Color}}"><img src="{{thumb .Image}}" alt="" loading="lazy"></div>
+      <div class="tile" style="background:{{.Color}}">{{if eq .HiddenReason "trash"}}<img src="{{thumb .Image}}" alt="" loading="lazy">{{else}}<span class="small muted" style="display:grid;place-items:center;height:100%;padding:8px;text-align:center">{{$.L.T "This image was removed by the moderators."}}</span>{{end}}</div>
       <div class="album-meta"><b>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</b><span class="small muted">{{$.L.T "trash.left" "time" ($.L.Until .Left)}}</span></div>
       <div class="btn-row">
         <form method="post" action="/dashboard/trash/{{.ID}}/restore"><button class="btn sm primary" type="submit">{{$.L.T "trash.restore"}}</button></form>
