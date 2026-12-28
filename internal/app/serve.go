@@ -317,7 +317,8 @@ func (a *App) view(w http.ResponseWriter, r *http.Request) {
 	if im.AlbumID.Valid {
 		if al, err := a.db.Album(r.Context(), im.AlbumID.String); err == nil {
 			d.Album = al
-			siblings, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 50})
+			// The strip holds 50 files; in a bigger album it is the part around this one.
+			siblings, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 50, Offset: max(a.db.AlbumOffset(r.Context(), im)-25, 0)})
 			for _, sibling := range siblings {
 				if !sibling.Hidden && a.canSee(r, sibling) && (mine || !sibling.HasWarning()) && (sibling.ExpiresAt == 0 || sibling.ExpiresAt > time.Now().Unix()) {
 					d.Siblings = append(d.Siblings, sibling)
@@ -376,14 +377,16 @@ func (a *App) legacyResult(w http.ResponseWriter, r *http.Request) {
 		title := strconv.Itoa(len(ims)) + " images"
 		a.renderPage(w, r, "album", page{Title: title, OGImage: a.previewURL(ims[0]), NoIndex: true,
 			Desc: title + " on " + a.cfg.SiteName,
-			Data: albumData{Album: &db.Album{Title: title, CreatedAt: ims[0].CreatedAt}, Images: ims, Link: a.cfg.BaseURL + r.URL.RequestURI(), GatePassed: true}})
+			Data: albumData{Album: &db.Album{Title: title, CreatedAt: ims[0].CreatedAt}, Images: ims, Total: len(ims), Link: a.cfg.BaseURL + r.URL.RequestURI(), GatePassed: true}})
 	}
 }
 
 type albumData struct {
 	By         *owner
 	Album      *db.Album
-	Images     []*db.Image
+	Images     []*db.Image // the part shown now
+	Total      int         // how many files this person can see in the album
+	More       moreLink
 	Owner      bool
 	Own        bool // the person looking is the album's owner (not just a moderator): they get a link back to My albums
 	Link       string
@@ -402,8 +405,12 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: 200})
-	live := ims[:0]
+	ims, _, err := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", All: true})
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	live := make([]*db.Image, 0, len(ims))
 	now := time.Now().Unix()
 	for _, im := range ims {
 		if !im.Hidden && (im.ExpiresAt == 0 || im.ExpiresAt > now) && a.canSee(r, im) {
@@ -445,9 +452,10 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 		og = ""
 		desc = "Content warning · shared on " + a.cfg.SiteName
 	}
+	shown, more := showUpTo(r, live, albumPage)
 	a.renderPage(w, r, "album", page{Title: title, Canon: a.albumURL(al.ID), OGImage: og,
 		Desc: desc, NoIndex: true, // albums are never in a search index either
-		Data: albumData{Album: al, Images: live, Link: a.albumURL(al.ID), Owner: mine, Own: u != nil && al.UserID.Valid && al.UserID.Int64 == u.ID, By: by, GatePassed: gatePassed,
+		Data: albumData{Album: al, Images: shown, Total: len(live), More: more, Link: a.albumURL(al.ID), Owner: mine, Own: u != nil && al.UserID.Valid && al.UserID.Int64 == u.ID, By: by, GatePassed: gatePassed,
 			ZipFiles: len(a.albumZipFiles(r, al, live))}})
 }
 

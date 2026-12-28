@@ -12,6 +12,13 @@ import (
 // Albums can be edited after upload: title, description, cover, order,
 // adding and removing images, and new albums made from a selection.
 
+// One request names at most this many files. It used to stop quietly after 200.
+const (
+	albumMaxIDs  = 10000
+	albumMaxBody = 1 << 20
+	tooManyIDs   = "send at most 10000 ids at once"
+)
+
 func (a *App) ownAlbum(w http.ResponseWriter, r *http.Request) (*db.User, *db.Album) {
 	u := a.apiUser(w, r)
 	if u == nil {
@@ -26,7 +33,7 @@ func (a *App) ownAlbum(w http.ResponseWriter, r *http.Request) (*db.User, *db.Al
 }
 
 func (a *App) albumJSON(r *http.Request, al *db.Album) map[string]any {
-	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 200})
+	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", All: true})
 	list := make([]map[string]any, 0, len(ims))
 	for _, im := range ims {
 		list = append(list, a.imageJSON(im))
@@ -78,8 +85,12 @@ func (a *App) apiCreateAlbum(w http.ResponseWriter, r *http.Request) {
 		// away when its last file does. Albums made on purpose stay, empty, until their owner deletes them.
 		Auto bool `json:"auto"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, albumMaxBody)).Decode(&body); err != nil {
 		apiError(w, http.StatusBadRequest, `send JSON like {"title": "Trip", "ids": ["…"]}`)
+		return
+	}
+	if len(body.IDs) > albumMaxIDs {
+		apiError(w, http.StatusBadRequest, tooManyIDs)
 		return
 	}
 	al := &db.Album{ID: newID(""), Title: trim(strings.TrimSpace(body.Title), 120), UserID: sql.NullInt64{Int64: u.ID, Valid: true}, KeepEmpty: !body.Auto}
@@ -105,8 +116,11 @@ func (a *App) apiCreateAlbum(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) addToAlbum(r *http.Request, u *db.User, al *db.Album, ids []string) int {
-	existing, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Limit: 200})
-	pos, n := len(existing), 0
+	pos, err := a.db.NextPosition(r.Context(), al.ID)
+	if err != nil {
+		a.log.Error("album position", "album", al.ID, "err", err)
+	}
+	n := 0
 	for _, id := range ids {
 		im, err := a.db.Image(r.Context(), id)
 		if err != nil || !(im.UserID.Valid && im.UserID.Int64 == u.ID || u.IsAdmin()) {
@@ -117,9 +131,6 @@ func (a *App) addToAlbum(r *http.Request, u *db.User, al *db.Album, ids []string
 		pos++
 		if a.db.UpdateImageMeta(r.Context(), im) == nil {
 			n++
-		}
-		if n >= 200 {
-			break
 		}
 	}
 	return n
@@ -142,8 +153,12 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 		Add            []string `json:"add"`
 		Remove         []string `json:"remove"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, albumMaxBody)).Decode(&body); err != nil {
 		apiError(w, http.StatusBadRequest, "send JSON")
+		return
+	}
+	if max(len(body.Order), len(body.Add), len(body.Remove)) > albumMaxIDs {
+		apiError(w, http.StatusBadRequest, tooManyIDs)
 		return
 	}
 	if body.Title != nil {
@@ -178,10 +193,11 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.addToAlbum(r, u, al, body.Add)
-	for i, id := range body.Order {
-		if im, err := a.db.Image(r.Context(), id); err == nil && im.AlbumID.String == al.ID {
-			im.Position = i
-			a.db.UpdateImageMeta(r.Context(), im)
+	if len(body.Order) > 0 {
+		if err := a.db.OrderAlbum(r.Context(), al.ID, body.Order); err != nil {
+			a.log.Error("album order", "album", al.ID, "err", err)
+			apiError(w, http.StatusInternalServerError, "couldn't save")
+			return
 		}
 	}
 	if err := a.db.UpdateAlbum(r.Context(), al); err != nil {
@@ -228,9 +244,14 @@ func (a *App) editAlbum(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	in, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 200})
+	in, total, err := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", All: true})
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	in, more := showUpTo(r, in, albumPage)
 	// The "add files" picker pages through the rest of the owner's files itself (/api/v1/images?not_album=).
-	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in, "Tab": albumEditTab(r.URL.Query().Get("tab"), len(in))})
+	a.render(w, r, "album_edit", "Edit album", map[string]any{"Album": al, "Images": in, "Total": total, "More": more, "Tab": albumEditTab(r.URL.Query().Get("tab"), total)})
 }
 
 // albumEditTab is the album editor tab to show: ?tab= when it is one of details, files and add, else

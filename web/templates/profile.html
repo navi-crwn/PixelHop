@@ -15,11 +15,12 @@
     </div>
   </header>
 
-  {{if $d.Images}}
+  {{if $d.Total}}
   <p class="small muted">{{if eq $d.Total 1}}{{$.L.T "common.n_image_one" "n" $d.Total}}{{else}}{{$.L.T "album.n_images" "n" $d.Total}}{{end}}</p>
-  <div class="masonry">
+  <div class="masonry" data-more-list>
     {{range $d.Images}}<a href="/{{.ID}}" style="background:{{.Color}}" title="{{.Title}}"><img src="{{thumb .}}" alt="{{.Title}}" loading="lazy" width="{{.Width}}" height="{{.Height}}"></a>{{end}}
   </div>
+  {{template "more" (withL .L $d.More)}}
   {{else}}
   <div class="empty">
     <svg width="40" height="40" style="margin:0 auto 10px;opacity:.6"><use href="#i-image"/></svg>

@@ -5,7 +5,7 @@
     <div>
       <span class="pill acc"><svg width="12" height="12"><use href="#i-album"/></svg>{{if $d.Album.ID}}{{$.L.T "upload.album"}}{{else}}{{$.L.T "album.uploads"}}{{end}}</span>
       {{if $d.Album.IsAdult}}<span class="pill bad"><svg width="12" height="12"><use href="#i-flag"/></svg>{{.L.T "Adult 18+"}}</span>{{else if $d.Album.IsSensitive}}<span class="pill warn"><svg width="12" height="12"><use href="#i-flag"/></svg>{{.L.T "Content warning"}}</span>{{end}}
-      <h1 style="margin-top:8px">{{if $d.Album.Title}}{{$d.Album.Title}}{{else}}{{$.L.T "album.n_images" "n" (len $d.Images)}}{{end}}</h1>
+      <h1 style="margin-top:8px">{{if $d.Album.Title}}{{$d.Album.Title}}{{else}}{{$.L.T "album.n_images" "n" $d.Total}}{{end}}</h1>
       {{template "owner" (withL .L $d.By)}}
       {{with $d.Album.Description}}<p style="max-width:680px;white-space:pre-line">{{.}}</p>{{end}}
       {{if and $d.Owner $d.Album.AdminNote}}<p class="small admin-note" style="max-width:680px;white-space:pre-line"><b class="muted">{{$.L.T "album.admin_note"}}</b> {{$d.Album.AdminNote}}</p>{{end}}
@@ -67,7 +67,7 @@
   </div>
   {{end}}
 
-  {{if not $d.Images}}
+  {{if not $d.Total}}
   <div class="card empty-album" style="max-width:560px;margin:24px auto;text-align:center;padding:32px 24px">
     <svg width="40" height="40" aria-hidden="true" style="opacity:.6"><use href="#i-album"/></svg>
     {{if $d.Owner}}
@@ -93,9 +93,10 @@
   <button class="btn sm" type="button" data-copy-all="bbcode">BBCode</button>
   <button class="btn sm" type="button" data-copy-all="html">HTML</button>
 </div>
-  <div class="masonry" style="{{if and $d.Album.HasWarning (not $d.GatePassed)}}filter:blur(30px);pointer-events:none;user-select:none;{{end}}">
+  <div class="masonry" data-more-list style="{{if and $d.Album.HasWarning (not $d.GatePassed)}}filter:blur(30px);pointer-events:none;user-select:none;{{end}}">
     {{range $d.Images}}<a href="/{{.ID}}" style="background:{{.Color}}" data-link data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" data-title="{{.Title}}">{{if and $d.GatePassed (not .HasWarning)}}<img src="{{thumb .}}" alt="{{.Title}}" loading="lazy" width="{{.Width}}" height="{{.Height}}">{{else}}<div style="min-height:180px;background:linear-gradient(135deg,#334155,#64748b)">{{$.L.T "Content warning"}}</div>{{end}}{{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}</a>{{end}}
   </div>
+  {{template "more" (withL .L $d.More)}}
   </div>
   {{end}}
 </div>

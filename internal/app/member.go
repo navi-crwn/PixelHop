@@ -1,12 +1,10 @@
 package app
 
 import (
-	"archive/zip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -325,38 +323,34 @@ func (a *App) downloadZip(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, http.StatusBadRequest, a.tr(r, "Choose between 1 and 500 images."))
 		return
 	}
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="pixelhop-images.zip"`)
-	zw := zip.NewWriter(w)
-	defer zw.Close()
-	used := map[string]bool{}
+	z := a.newZip(w, r, "pixelhop-images")
+	entry := slugEntries("")
 	for _, id := range ids {
 		im, err := a.db.Image(r.Context(), id)
 		if err != nil || (im.UserID.Int64 != u.ID && !u.IsAdmin()) {
+			z.stopIfGone()
+			z.miss("", id) // deleted in the meantime
 			continue
 		}
-		b := a.backends[im.Backend]
-		if b == nil {
-			continue
+		z.add(im, entry)
+	}
+	z.close()
+}
+
+// slugEntries names files in a ZIP after their title in plain letters, each name once, inside dir.
+func slugEntries(dir string) func(*db.Image) string {
+	used := map[string]bool{}
+	return func(im *db.Image) string {
+		base := slugify(im.Title)
+		if base == "" {
+			base = im.ID
 		}
-		obj, err := b.Get(r.Context(), im.KeyFull, "")
-		if err != nil {
-			continue
+		name := base + "." + im.Ext
+		for n := 2; used[name]; n++ {
+			name = fmt.Sprintf("%s-%d.%s", base, n, im.Ext)
 		}
-		name := slugify(im.Title)
-		if name == "" {
-			name = im.ID
-		}
-		for n, base := 2, name; used[name+"."+im.Ext]; n++ {
-			name = fmt.Sprintf("%s-%d", base, n)
-		}
-		used[name+"."+im.Ext] = true
-		// Images are already compressed; storing them keeps this fast.
-		f, err := zw.CreateHeader(&zip.FileHeader{Name: name + "." + im.Ext, Method: zip.Store, Modified: time.Unix(im.CreatedAt, 0)})
-		if err == nil {
-			io.Copy(f, obj.Body)
-		}
-		obj.Body.Close()
+		used[name] = true
+		return dir + name
 	}
 }
 
@@ -445,43 +439,27 @@ func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
 		Uploaded  string `json:"uploaded"`
 	}
 	var files []fileInfo
-	albums, _ := a.db.Albums(ctx, u.ID)
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="pixelhop-export.zip"`)
-	zw := zip.NewWriter(w)
-	defer zw.Close()
-	used := map[string]bool{}
-	for off := 0; ; off += 200 {
-		ims, _, err := a.db.Images(ctx, db.ImageQuery{UserID: u.ID, Limit: 200, Offset: off})
-		if err != nil || len(ims) == 0 {
-			break
+	albums, err := a.db.Albums(ctx, u.ID)
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	// The whole list first: reading it page by page skipped files when one was deleted during the download.
+	ims, _, err := a.db.Images(ctx, db.ImageQuery{UserID: u.ID, All: true})
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	z := a.newZip(w, r, "pixelhop-export")
+	name := slugEntries("files/")
+	for _, im := range ims {
+		var file string
+		if !z.add(im, func(now *db.Image) string { im, file = now, name(now); return file }) {
+			continue
 		}
-		for _, im := range ims {
-			b := a.backends[im.Backend]
-			if b == nil {
-				continue
-			}
-			obj, err := b.Get(ctx, im.KeyFull, "")
-			if err != nil {
-				continue
-			}
-			name := slugify(im.Title)
-			if name == "" {
-				name = im.ID
-			}
-			for n, base := 2, name; used[name+"."+im.Ext]; n++ {
-				name = fmt.Sprintf("%s-%d", base, n)
-			}
-			used[name+"."+im.Ext] = true
-			path := "files/" + name + "." + im.Ext
-			if f, err := zw.CreateHeader(&zip.FileHeader{Name: path, Method: zip.Store, Modified: time.Unix(im.CreatedAt, 0)}); err == nil {
-				io.Copy(f, obj.Body)
-			}
-			obj.Body.Close()
-			files = append(files, fileInfo{ID: im.ID, File: path, Title: im.Title, Alt: im.Alt, Mime: im.Mime, Bytes: im.Size, Width: im.Width, Height: im.Height,
-				Views: int64(im.Views), Album: im.AlbumID.String, Private: im.Private, Protected: im.PassHash != "", Page: a.pageURL(im.ID),
-				Uploaded: time.Unix(im.CreatedAt, 0).UTC().Format(time.RFC3339)})
-		}
+		files = append(files, fileInfo{ID: im.ID, File: file, Title: im.Title, Alt: im.Alt, Mime: im.Mime, Bytes: im.Size, Width: im.Width, Height: im.Height,
+			Views: int64(im.Views), Album: im.AlbumID.String, Private: im.Private, Protected: im.PassHash != "", Page: a.pageURL(im.ID),
+			Uploaded: time.Unix(im.CreatedAt, 0).UTC().Format(time.RFC3339)})
 	}
 	type albumInfo struct {
 		ID      string `json:"id"`
@@ -500,9 +478,14 @@ func (a *App) exportData(w http.ResponseWriter, r *http.Request) {
 			"member_since": time.Unix(u.CreatedAt, 0).UTC().Format(time.RFC3339)},
 		"files": files, "albums": al,
 	}
-	if f, err := zw.Create("account.json"); err == nil {
+	f, err := z.zw.Create("account.json")
+	if err == nil {
 		enc := json.NewEncoder(f)
 		enc.SetIndent("", "  ")
-		enc.Encode(account)
+		err = enc.Encode(account)
 	}
+	if err != nil {
+		z.abort("account.json", err)
+	}
+	z.close()
 }

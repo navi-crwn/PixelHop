@@ -58,8 +58,10 @@
     var ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
     ta.remove();
+    return ok;
   }
   window.phCopy = copy;
 
@@ -159,11 +161,60 @@
   }
   window.phSave = save;
 
-  // "Copy all links" in one format, for every image in the surrounding list.
+  // "Show more" under a long list (partials/more.html): the next part comes from the same page and goes under
+  // what is already there. Without this script the link opens the page with the longer list.
+  function loadMore(box, href) {
+    var lists = $$('[data-more-list]'), list = lists[lists.length - 1], blocks = list.classList.contains('masonry');
+    // Columns would move everything already on screen, so there each part is a block of its own. Elsewhere the
+    // whole list is asked for again and what is here already is skipped: it may have been reordered.
+    return fetch(href + (blocks ? '&from=' + box.dataset.from : ''), { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error(T('The server answered {status}. Try again in a moment.', { status: r.status }));
+      return r.text();
+    }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html'), part = $('[data-more-list]', doc), next = $('[data-more]', doc), first;
+      if (!part) throw new Error(T('Failed'));
+      if (blocks) { list.after(part); first = part.firstElementChild; }
+      else {
+        var have = {};
+        $$('[data-id]', list).forEach(function (x) { have[x.dataset.id] = true; });
+        Array.prototype.slice.call(part.children).forEach(function (x) {
+          if (have[x.dataset.id] || (list.phGone && list.phGone(x.dataset.id))) return;
+          list.appendChild(x); first = first || x;
+        });
+      }
+      if (next) box.replaceWith(next); else box.remove();
+      return first;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-more] a');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (a.getAttribute('aria-busy')) return;
+    a.setAttribute('aria-busy', 'true');
+    loadMore(a.parentNode, a.getAttribute('href')).then(function (first) {
+      var f = first && (first.matches('a,button') ? first : first.querySelector('a,button'));
+      if (f) f.focus({ preventScroll: true }); // the keyboard carries on at the first new file
+    }, function (err) { a.removeAttribute('aria-busy'); toast(err.message, true); });
+  });
+
+  // "Copy all links" in one format, for every image in the surrounding list, also the ones not shown yet.
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-copy-all]');
     if (!b) return;
-    var scope = b.closest('[data-copy-all-root]') || document;
+    var scope = b.closest('[data-copy-all-root]') || document, more = $('[data-more]', scope);
+    if (!more) return copyAll(b, scope, function (text, msg) { copy(text); toast(msg); });
+    b.disabled = true;
+    loadMore(more, more.dataset.all).then(function () { b.disabled = false; copyAll(b, scope, copyLate); },
+      function (err) { b.disabled = false; toast(err.message, true); });
+  });
+  // After waiting for the server a browser may no longer let the page use the clipboard; then a second press does.
+  function copyLate(text, msg) {
+    var again = function () { toast(T('more.copy_again'), true); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { toast(msg); }, again);
+    else if (fallback(text)) toast(msg); else again();
+  }
+  function copyAll(b, scope, put) {
     if (b.dataset.copyAll === 'report') {
       var root = b.closest('[data-copy-all-root]') || document.body, items = $$('[data-link]', scope);
       if (!items.length) return;
@@ -173,18 +224,15 @@
       var link = root.dataset.reportLink || ($('#album-link') && !$('#album-banner').classList.contains('hide') && $('#album-link').value);
       if (link && items.length > 1) head.push(T('All files: {link}', { link: link }));
       var list = items.map(function (x, i) { return (i + 1) + '. ' + (x.dataset.title || T('file')) + ': ' + x.dataset.page; });
-      copy((head.length ? head.join('\n') + '\n\n' : '') + list.join('\n'));
-      return toast(T('{n} links copied, ready to paste in chat', { n: items.length }));
+      return put((head.length ? head.join('\n') + '\n\n' : '') + list.join('\n'), T('{n} links copied, ready to paste in chat', { n: items.length }));
     }
     var fmt = b.dataset.copyAll, lines = $$('[data-link]', scope).map(function (x) {
       var d = x.dataset.direct, p = x.dataset.page, t = (x.dataset.title || 'image').replace(/[\[\]]/g, '');
       return { direct: d, page: p, markdown: '![' + t + '](' + d + ')', bbcode: '[url=' + p + '][img]' + d + '[/img][/url]',
         html: '<a href="' + p + '"><img src="' + d + '" alt="' + t.replace(/"/g, '&quot;') + '"></a>' }[fmt];
     });
-    if (!lines.length) return;
-    copy(lines.join('\n'));
-    toast(T('{n} links copied', { n: lines.length }));
-  });
+    if (lines.length) put(lines.join('\n'), T('{n} links copied', { n: lines.length }));
+  }
 
   // Confirmations and prompts without inline scripts (the CSP forbids them).
   // A form may carry data-confirm, data-confirm-danger and data-confirm-subject (what goes), and
@@ -1103,6 +1151,7 @@
   if (ae) {
     var grid = $('#ae-order'), aid = ae.dataset.id, removed = [], cover = null, dragged = null;
     var sv = function (body) { return api('PATCH', '/api/v1/albums/' + aid, body); };
+    grid.phGone = function (id) { return removed.indexOf(id) >= 0; }; // "Show more" must not bring these back
     grid.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]'); if (!b) return;
       var it = b.closest('.order-item');
@@ -1147,7 +1196,7 @@
     if (add) add.addEventListener('click', function () {
       var ids = Object.keys(picker.picked || {});
       if (!ids.length) return toast(T('Pick some images first'), true);
-      sv({ add: ids }).then(function () { location.href = '?tab=files'; }, function (e) { toast(e.message, true); }); // see where they landed
+      sv({ add: ids }).then(function () { location.href = '?tab=files&show=' + (+ae.dataset.total + ids.length); }, function (e) { toast(e.message, true); }); // see where they landed
     });
     $('#ae-delete').addEventListener('click', function () {
       var aeDel = $('#ae-delete');
