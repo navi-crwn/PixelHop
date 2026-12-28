@@ -340,6 +340,10 @@ HUB_NOTE=''
 usage() { say "Usage: ./install.sh [options]"; say ""; common_usage; say "      --data DIR          Where the database and files live (default <folder>/data)"; }
 while [ $# -gt 0 ]; do
   case "$1" in
+    --dir|--name|--url|--port|--run|--hub|--hub-url|--hub-secret|--data|--hub-dir|--hub-port|--apps)
+      case "${2:-}" in ''|--*) bad "$1 needs a value"; usage; exit 2 ;; esac ;;
+  esac
+  case "$1" in
     -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --star) STAR=yes ;; --no-star) STAR=no ;;
     --dir) DIR="$2"; shift ;; --name) NAME="$2"; shift ;; --url) URL="$2"; shift ;; --port) PORT="$2"; shift ;;
     --run) RUN="$2"; shift ;; --hub) HUB="$2"; shift ;; --hub-url) HUB_URL="$2"; shift ;; --hub-secret) HUB_SECRET="$2"; shift ;;
@@ -375,17 +379,6 @@ hdr "A few questions (press Enter for the suggestion)"
 if [ -f "$SELF_DIR/go.mod" ] && [ -z "$DIR" ]; then DIR="$SELF_DIR"; fi
 ask DIR "Install into which folder?" "$HOME/pixelhop"
 case "$DIR" in "~"*) DIR="$HOME${DIR#\~}" ;; esac
-ask NAME "What do you want to call your site?" "PixelHop"
-PORT_SUGGEST="$(free_port 8080)"
-ask PORT "Port?" "$PORT_SUGGEST"
-case "$PORT" in ''|*[!0-9]*) die "Port must be a number" ;; esac
-port_free "$PORT" || warn "Port $PORT is in use right now; pick another with --port if the self-test fails."
-if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PIXELHOP_BASE_URL)"; [ -n "$URL" ] && say "  ${D}Keeping the address from the existing .env: $URL${Z}"; fi
-ask URL "Public address of PixelHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
-URL="${URL%/}"
-ask DATA "Where should the database and files live?" "$DIR/data"
-hub_questions
-hub_join_check   # an install that ran on its own: say what changes when it joins
 # Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
 # container, and the file is in the folder that compose.local.yml mounts there. When that file names no folder,
 # /data/... is kept as it stands: it may be a real folder here, but when no database is in it, nobody can say that
@@ -401,6 +394,40 @@ find_db() {
   esac
   case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
 }
+# Run again over an install: what is there stays (name, port, files, hub, way to run) unless a flag says otherwise. A
+# new hub next to the old one would leave everybody without their account.
+OLD_PORT=''
+if [ -f "$DIR/.env" ]; then
+  [ -n "$NAME" ] || NAME="$(get_env "$DIR/.env" PIXELHOP_SITE_NAME)"
+  if [ -f "$DIR/compose.local.yml" ]; then
+    OLD_PORT="$(sed -n 's#.*"127\.0\.0\.1:\([0-9]*\):8080".*#\1#p' "$DIR/compose.local.yml" | head -1)"
+    [ -n "$RUN" ] || RUN=docker
+  else
+    OLD_PORT="$(get_env "$DIR/.env" PIXELHOP_ADDR)"; OLD_PORT="${OLD_PORT##*:}"
+    if [ -z "$RUN" ] && [ -f "$DIR/deploy/generated/pixelhop.service" ]; then RUN=systemd; fi
+  fi
+  OLD_PORT="${OLD_PORT:-8080}"; [ -n "$PORT" ] || PORT="$OLD_PORT"
+  if [ -z "$DATA" ]; then find_db "$DIR"; if [ "$DB_UNSURE" = 0 ]; then DATA="$(dirname "$FOUND_DB")"; fi; fi
+  OLD_HUB="$(get_env "$DIR/.env" HELINK_URL)"
+  if [ -n "$OLD_HUB" ] && [ -z "$HUB$HUB_DIR$HUB_URL" ]; then
+    HUB=existing; HUB_DIR="$(get_env "$DIR/.env" HOP_HUB_DIR)"
+    if [ -z "$HUB_DIR" ] || [ ! -f "$HUB_DIR/artisan" ] || [ ! -f "$HUB_DIR/.env" ]; then
+      HUB_DIR=''; HUB_URL="$OLD_HUB"; [ -n "$HUB_SECRET" ] || HUB_SECRET="$(get_env "$DIR/.env" HELINK_SSO_SECRET)"
+    fi
+    say "  ${D}Keeping the hub from the existing .env: $OLD_HUB (--hub changes it)${Z}"
+  fi
+fi
+ask NAME "What do you want to call your site?" "PixelHop"
+PORT_SUGGEST="$(free_port 8080)"
+ask PORT "Port?" "$PORT_SUGGEST"
+case "$PORT" in ''|*[!0-9]*) die "Port must be a number" ;; esac
+port_free "$PORT" || warn "Port $PORT is in use right now; pick another with --port if the self-test fails."
+if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PIXELHOP_BASE_URL)"; [ "$URL" = "http://localhost:$OLD_PORT" ] && URL="http://localhost:$PORT"; [ -n "$URL" ] && say "  ${D}Keeping the address from the existing .env: $URL${Z}"; fi
+ask URL "Public address of PixelHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
+URL="${URL%/}"
+ask DATA "Where should the database and files live?" "$DIR/data"
+hub_questions
+hub_join_check   # an install that ran on its own: say what changes when it joins
 # Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
 no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
 JOIN_DB=""; if [ "$JOINING" = 1 ]; then find_db "$DIR"; JOIN_DB="$FOUND_DB"; fi
@@ -451,6 +478,10 @@ fi
 if [ -f .env ] && [ "$DRY" = 0 ]; then
   if confirm ".env already exists. Keep it?" y; then KEEP_ENV=1; else cp .env ".env.backup-$(date +%Y%m%d%H%M%S)"; KEEP_ENV=0; ok "Old .env saved next to it"; fi
 else KEEP_ENV=0; fi
+if [ "$KEEP_ENV" = 1 ]; then   # the hub has just been told this port and address
+  if [ "$RUN" != docker ] && [ "$OLD_PORT" != "$PORT" ]; then OLD_ADDR="$(get_env .env PIXELHOP_ADDR)"; OLD_ADDR="${OLD_ADDR:-127.0.0.1:}"; set_env .env PIXELHOP_ADDR "${OLD_ADDR%:*}:$PORT"; fi
+  set_env .env PIXELHOP_BASE_URL "$URL"; set_env .env PIXELHOP_SITE_NAME "$NAME"
+fi
 if [ "$KEEP_ENV" = 0 ] && [ "$DRY" = 0 ]; then
   : >.env
   if [ "$RUN" = docker ]; then ADDRV=":8080"; DATAV="/data"; else ADDRV="127.0.0.1:$PORT"; DATAV="$DATA"; fi

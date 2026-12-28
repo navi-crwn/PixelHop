@@ -208,7 +208,7 @@ if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^pixelhop.
 fi
 rm_ bin start.sh compose.local.yml deploy/generated
 if [ "$PURGE" = 1 ]; then
-  rm_ .env backups
+  rm_ .env .env.backup-* backups
   [ -n "$DATADIR" ] && [ "$DATADIR" != "/" ] && [ "$DATADIR" != "$HOME" ] && rm_ "$DATADIR"
   [ -n "$DATADIR" ] || warn "Your data was not deleted: .env says /data, and compose.local.yml does not say which folder that is on this computer. If it is a docker volume, see:  docker volume ls"
 fi

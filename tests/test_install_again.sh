@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# install.sh run again over an install: the port, the files, the name and the hub stay, unless a flag says otherwise.
+# Runs in a scratch folder with stand-ins for go, git, php, docker and curl. Nothing is downloaded and no hub is asked.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+bad=0
+check() { if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1"; sed 's/^/     /' "$tmp/log"; bad=1; fi; }
+is() { if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
+stub() { printf '#!/bin/sh\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
+secret=0123456789012345678901234567890123456789
+
+installed() {   # an install that belongs to the hub in $tmp/hub and runs on port 18931
+  rm -rf "$tmp/bin" "$tmp/app" "$tmp/hub" "$tmp/hel-hub"; mkdir -p "$tmp/bin" "$tmp/app/bin" "$tmp/hub" "$tmp/store"
+  stub go 'echo go version go1.99.0 linux/amd64'; stub curl 'echo "$*" >>"'"$tmp"'/asked"'; stub docker :
+  stub git 'case "$*" in *clone*) echo "$*" >>"'"$tmp"'/cloned"; exit 1;; esac; echo v1'
+  stub php 'echo "$*" >>"'"$tmp"'/php"; case "$*" in *list*) echo "hop:app-add x";; *) echo '"$secret"';; esac'
+  printf '#!/bin/sh\nsleep 5\n' >"$tmp/app/bin/pixelhop"; chmod +x "$tmp/app/bin/pixelhop"
+  cp "$root/install.sh" "$tmp/app/"; echo 'module x' >"$tmp/app/go.mod"
+  echo 'APP_URL=http://localhost:18930' >"$tmp/hub/.env"; : >"$tmp/hub/artisan"; rm -f "$tmp/asked" "$tmp/cloned" "$tmp/php"
+  cat >"$tmp/app/.env" <<ENV
+PIXELHOP_ADDR=0.0.0.0:18931
+PIXELHOP_DATA=$tmp/store
+PIXELHOP_BASE_URL=http://localhost:18931
+PIXELHOP_SITE_NAME="My pictures"
+PIXELHOP_ADMIN_EMAIL=admin@example.com
+HELINK_URL=http://localhost:18930
+HELINK_SSO_SECRET=$secret
+HOP_HUB_DIR=$tmp/hub
+ENV
+}
+again() { rc=0; (cd "$tmp/app" && PATH="$tmp/bin:$PATH" PHP_BIN=php HOME="$tmp" bash ./install.sh --yes --no-star "$@" </dev/null) >"$tmp/log" 2>&1 || rc=$?; }
+has() { grep -qxF "$1" "$tmp/app/.env"; }
+
+installed; cp "$tmp/app/.env" "$tmp/before"; again
+check "again with no flags: works" "$([ "$rc" = 0 ] && echo 1 || echo 0)"
+check "no second hub is installed" "$([ ! -e "$tmp/cloned" ] && [ ! -e "$tmp/hel-hub" ] && echo 1 || echo 0)"
+check "the hub hears the port that is really used" "$(is grep -q -- 'hop:app-add pixelhop --url http://localhost:18931 .*--port 18931' "$tmp/php")"
+check "the self-test asks that port" "$(is grep -q ':18931/healthz' "$tmp/asked")"
+check "the settings are the same as before" "$(is cmp "$tmp/before" "$tmp/app/.env")"
+check "the summary names the site and the folder of the files" "$(grep -q "Data  *$tmp/store" "$tmp/log" && is grep -q 'Site name  *My pictures' "$tmp/log" || echo 0)"
+
+installed; rm -r "$tmp/hub"; again
+check "a hub on another computer: kept, with its secret" "$([ "$rc" = 0 ] && [ ! -e "$tmp/cloned" ] && has HELINK_URL=http://localhost:18930 && has "HELINK_SSO_SECRET=$secret" && echo 1 || echo 0)"
+
+installed; rm -r "$tmp/hub"; sed -i.bak 's/^HELINK_SSO_SECRET=.*/HELINK_SSO_SECRET=/' "$tmp/app/.env"; again
+check "a hub without a secret: says what to do, changes nothing" "$([ "$rc" = 1 ] && [ ! -e "$tmp/cloned" ] && is grep -q 'at least 32 characters' "$tmp/log" || echo 0)"
+
+installed; again --port 18941
+check "--port moves the server, its address and what the hub knows" "$([ "$rc" = 0 ] && has PIXELHOP_ADDR=0.0.0.0:18941 && has PIXELHOP_BASE_URL=http://localhost:18941 && is grep -q -- '--port 18941' "$tmp/php" || echo 0)"
+
+installed; printf 'services:\n    ports:\n      - "127.0.0.1:18951:8080"\n    volumes:\n      - "%s/store:/data"\n' "$tmp" >"$tmp/app/compose.local.yml"
+sed -i.bak -e 's#^PIXELHOP_ADDR=.*#PIXELHOP_ADDR=:8080#' -e 's#^PIXELHOP_DATA=.*#PIXELHOP_DATA=/data#' "$tmp/app/.env"; again
+check "docker: stays docker, on its port and with its folder" "$([ "$rc" = 0 ] && has PIXELHOP_ADDR=:8080 && has PIXELHOP_DATA=/data && grep -q '127.0.0.1:18951:8080' "$tmp/app/compose.local.yml" && is grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" || echo 0)"
+
+installed; sed -i.bak '/^HELINK_/d;/^HOP_HUB/d' "$tmp/app/.env"; again --hub existing --hub-dir "$tmp/hub"
+check "an install without a hub can still join one" "$([ "$rc" = 0 ] && has HELINK_URL=http://localhost:18930 && has "HELINK_SSO_SECRET=$secret" && echo 1 || echo 0)"
+
+for o in --port --hub-url; do
+  installed; again "$o"
+  check "$o without a value: says so and stops" "$([ "$rc" = 2 ] && is grep -q -- "$o needs a value" "$tmp/log" || echo 0)"
+done
+exit "$bad"
