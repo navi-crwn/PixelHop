@@ -2,11 +2,12 @@ package db
 
 import "testing"
 
-// undoWarningLock takes a database back to before migration 25, so that one can run again.
+// undoWarningLock takes a database back to before migration 25, so that one and those after it can run again.
 func undoWarningLock(t *testing.T, d *DB) {
 	t.Helper()
 	for _, q := range []string{`DROP TRIGGER image_leaves_marked_album`, `DROP TRIGGER marked_album_goes`,
-		`ALTER TABLE images DROP COLUMN warning_locked`, `ALTER TABLE albums DROP COLUMN warning_locked`} {
+		`ALTER TABLE images DROP COLUMN warning_locked`, `ALTER TABLE albums DROP COLUMN warning_locked`,
+		`ALTER TABLE bans DROP COLUMN until`} {
 		if _, err := d.Exec(q); err != nil {
 			t.Fatal(err)
 		}

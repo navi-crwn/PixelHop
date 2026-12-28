@@ -38,6 +38,8 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Top bar on a phone.** The buttons lay over the PixelHop name, most of all on a site connected to HOP ID. A phone now shows only the logo.
 - **Home page on a narrow phone.** In German, French, Portuguese and Russian the upload buttons stuck out of their box and the page could slide sideways. They now take two rows.
 - **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.
+- **IP bans from Imperium.** A ban with an end date now ends on that date, and the list shows it. Before, PixelHop ignored the date and the address stayed blocked until somebody lifted the ban. A date that is not in the future is refused.
+- **IP bans.** A visitor who cut the connection at the wrong moment could switch off every ban for up to 30 seconds. Bans now stay on.
 - **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
 - **Signing in with an e-mail address someone else used before.** You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them.
 - **Privacy page, FAQ and Help.** They now say that a deleted file waits in your trash for 7 days, and that files uploaded without an account can have a time limit. Before, they said files were removed straight away, or kept forever.

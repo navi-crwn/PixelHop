@@ -54,9 +54,16 @@ func (d *DB) SetReportStatus(ctx context.Context, id int64, status string) (imag
 
 // ---- IP bans ----
 
-func (d *DB) Ban(ctx context.Context, ip, reason string) error {
-	_, err := d.ExecContext(ctx, `INSERT INTO bans (ip,reason,created_at) VALUES (?,?,?)
-		ON CONFLICT(ip) DO UPDATE SET reason=excluded.reason`, ip, reason, now())
+// Ban blocks an address until the given time, 0 = until it is lifted. Banning it again replaces reason and end.
+func (d *DB) Ban(ctx context.Context, ip, reason string, until int64) error {
+	_, err := d.ExecContext(ctx, `INSERT INTO bans (ip,reason,created_at,until) VALUES (?,?,?,?)
+		ON CONFLICT(ip) DO UPDATE SET reason=excluded.reason, until=excluded.until`, ip, reason, now(), until)
+	return err
+}
+
+// PruneBans removes the bans that are over.
+func (d *DB) PruneBans(ctx context.Context) error {
+	_, err := d.ExecContext(ctx, `DELETE FROM bans WHERE until>0 AND until<=?`, now())
 	return err
 }
 
@@ -68,10 +75,12 @@ func (d *DB) Unban(ctx context.Context, ip string) error {
 type Ban struct {
 	IP, Reason string
 	CreatedAt  int64
+	Until      int64 // 0 = no end
 }
 
+// Bans lists the bans that hold now, newest first.
 func (d *DB) Bans(ctx context.Context) ([]Ban, error) {
-	rows, err := d.QueryContext(ctx, `SELECT ip,reason,created_at FROM bans ORDER BY created_at DESC`)
+	rows, err := d.QueryContext(ctx, `SELECT ip,reason,created_at,until FROM bans WHERE until=0 OR until>? ORDER BY created_at DESC`, now())
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +88,7 @@ func (d *DB) Bans(ctx context.Context) ([]Ban, error) {
 	var out []Ban
 	for rows.Next() {
 		var b Ban
-		if err := rows.Scan(&b.IP, &b.Reason, &b.CreatedAt); err != nil {
+		if err := rows.Scan(&b.IP, &b.Reason, &b.CreatedAt, &b.Until); err != nil {
 			return nil, err
 		}
 		out = append(out, b)
@@ -107,7 +116,7 @@ func (d *DB) Stats(ctx context.Context) Stats {
 	d.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&s.Users)
 	d.QueryRowContext(ctx, `SELECT COUNT(*) FROM albums`).Scan(&s.Albums)
 	d.QueryRowContext(ctx, `SELECT COUNT(DISTINCT image_id) FROM reports WHERE status='open'`).Scan(&s.OpenReports)
-	d.QueryRowContext(ctx, `SELECT COUNT(*) FROM bans`).Scan(&s.Bans)
+	d.QueryRowContext(ctx, `SELECT COUNT(*) FROM bans WHERE until=0 OR until>?`, now()).Scan(&s.Bans)
 	rows, err := d.QueryContext(ctx, `SELECT date(created_at,'unixepoch') AS day, COUNT(*), SUM(size) FROM images
 		WHERE created_at > ? GROUP BY day ORDER BY day`, now()-30*86400)
 	if err == nil {

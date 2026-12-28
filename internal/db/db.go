@@ -319,6 +319,8 @@ BEGIN
   UPDATE images SET warning_locked=1, content_warning=OLD.content_warning, warning_reason=OLD.warning_reason
   WHERE album_id=OLD.id AND warning_locked=0;
 END;`,
+	// 26: when a ban ends, 0 = when somebody lifts it.
+	`ALTER TABLE bans ADD COLUMN until INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func (d *DB) migrate() error {

@@ -72,9 +72,9 @@ func TestAddressesCountPerConnection(t *testing.T) {
 		return rec.Code
 	}
 	// A ban from before (one full address) holds for the whole connection, and no further.
-	a.db.Ban(t.Context(), "2001:db8:1:2::1", "spam")
-	a.db.Ban(t.Context(), "2001:db8:1:2::7", "spam again")
-	a.db.Ban(t.Context(), "203.0.113.5", "spam")
+	a.db.Ban(t.Context(), "2001:db8:1:2::1", "spam", 0)
+	a.db.Ban(t.Context(), "2001:db8:1:2::7", "spam again", 0)
+	a.db.Ban(t.Context(), "203.0.113.5", "spam", 0)
 	a.invalidateBans()
 	for ip, banned := range map[string]bool{"2001:db8:1:2::1": true, "2001:db8:1:2:9:9:9:9": true, "2001:db8:1:3::1": false} {
 		if code := from(ip); (code == http.StatusForbidden) != banned {

@@ -157,13 +157,17 @@ func (a *App) banned(r *http.Request) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if time.Since(b.loaded) > 30*time.Second {
-		b.ips = map[string]bool{}
-		if bans, err := a.db.Bans(r.Context()); err == nil {
+		// Read to the end when the visitor hangs up, and keep the old list when it cannot be read: an empty one
+		// would lift every ban.
+		if bans, err := a.db.Bans(context.WithoutCancel(r.Context())); err == nil {
+			b.ips = map[string]bool{}
 			for _, x := range bans {
 				b.ips[limitKey(x.IP)] = true
 			}
+			b.loaded = time.Now()
+		} else {
+			a.log.Error("read bans", "err", err)
 		}
-		b.loaded = time.Now()
 	}
 	return b.ips[limitIP(r)]
 }

@@ -942,7 +942,7 @@ func (a *App) hopContentAction(w http.ResponseWriter, r *http.Request) {
 				hopFail(w, http.StatusConflict, "no_ip", "This image has no uploader address recorded.")
 				return
 			}
-			if err = a.db.Ban(ctx, im.IP, "uploaded "+im.ID); err == nil {
+			if err = a.db.Ban(ctx, im.IP, "uploaded "+im.ID, 0); err == nil {
 				a.db.BlockHash(ctx, im.SHA256, "banned uploader "+im.ID)
 				a.invalidateBans()
 				detail["ip"] = im.IP
@@ -1012,7 +1012,7 @@ func (a *App) hopContentAction(w http.ResponseWriter, r *http.Request) {
 
 // ---- IP bans (extension "ip") ----
 
-// GET /hop/x/ip: the banned addresses, newest first.
+// GET /hop/x/ip: the banned addresses, newest first. expires_at is null for a ban without an end.
 func (a *App) hopIPBans(w http.ResponseWriter, r *http.Request) {
 	bans, err := a.db.Bans(r.Context())
 	if err != nil {
@@ -1021,7 +1021,8 @@ func (a *App) hopIPBans(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := make([]map[string]any, 0, len(bans))
 	for _, b := range bans {
-		rows = append(rows, map[string]any{"ip": b.IP, "covers": limitKey(b.IP), "reason": b.Reason, "created_at": isoTime(b.CreatedAt)})
+		rows = append(rows, map[string]any{"ip": b.IP, "covers": limitKey(b.IP), "reason": b.Reason,
+			"expires_at": isoTime(b.Until), "created_at": isoTime(b.CreatedAt)})
 	}
 	hopOK(w, map[string]any{"bans": rows})
 }
@@ -1045,7 +1046,26 @@ func (a *App) unban(ctx context.Context, ip string) error {
 	})
 }
 
-// POST /hop/x/ip/actions {action: ban|unban, reason, params: {ip, reason}}
+// banEnd reads params.expires_at of a ban: empty for no end, else a day (it ends when that day begins, UTC) or a
+// time with its offset.
+func (q *hopActionRequest) banEnd() (until int64, problem string) {
+	v, ok := q.Params["expires_at"].(string)
+	if v = strings.TrimSpace(v); v == "" && (ok || q.Params["expires_at"] == nil) {
+		return 0, ""
+	}
+	end, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		if end, err = time.Parse("2006-01-02", v); err != nil {
+			return 0, "params.expires_at must be a date, for example 2027-01-31 or 2027-01-31T18:00:00Z"
+		}
+	}
+	if !end.After(time.Now()) || end.Year() >= 2038 {
+		return 0, "params.expires_at must be in the future and before 2038"
+	}
+	return end.Unix(), ""
+}
+
+// POST /hop/x/ip/actions {action: ban|unban, reason, params: {ip, reason, expires_at}}
 func (a *App) hopIPBanAction(w http.ResponseWriter, r *http.Request) {
 	var q hopActionRequest
 	if !hopJSON(w, r, &q) {
@@ -1060,9 +1080,16 @@ func (a *App) hopIPBanAction(w http.ResponseWriter, r *http.Request) {
 	if reason == "" {
 		reason = trim(strings.TrimSpace(q.Reason), 300)
 	}
+	detail := map[string]any{"reason": reason}
 	switch q.Action {
 	case "ban":
-		err = a.db.Ban(r.Context(), ip.String(), reason)
+		until, problem := q.banEnd()
+		if problem != "" {
+			hopFail(w, http.StatusBadRequest, "bad_params", problem)
+			return
+		}
+		detail["expires_at"] = isoTime(until)
+		err = a.db.Ban(r.Context(), ip.String(), reason, until)
 	case "unban":
 		err = a.unban(r.Context(), ip.String())
 	default:
@@ -1074,7 +1101,7 @@ func (a *App) hopIPBanAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.invalidateBans()
-	a.audit(r, "ip."+q.Action, "ip:"+ip.String(), map[string]any{"reason": reason})
+	a.audit(r, "ip."+q.Action, "ip:"+ip.String(), detail)
 	hopOK(w, map[string]any{"ip": ip.String(), "action": q.Action, "done": true})
 }
 
