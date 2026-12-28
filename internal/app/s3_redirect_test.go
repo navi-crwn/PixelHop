@@ -56,7 +56,7 @@ func TestLockedS3FilesDoNotRedirectToPublicURL(t *testing.T) {
 		im := tc.im
 		cacheControl := "private, no-store"
 		if im.ExpiresAt > 0 {
-			cacheControl = "public, max-age=300"
+			cacheControl = "public, no-cache"
 		}
 		im.Mime, im.Ext, im.Backend, im.KeyFull, im.KeyThumb = "image/jpeg", "jpg", "s3", im.ID+".jpg", im.ID+"_t.jpg"
 		if err := a.db.InsertImage(ctx, im); err != nil {

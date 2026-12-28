@@ -221,7 +221,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 	}
 	f := a.authForm(r)
 	f.Email = strings.TrimSpace(r.FormValue("email"))
-	if !a.limits.allow("login:"+clientIP(r), 10, 15*time.Minute) {
+	if !a.limits.allow("login:"+limitIP(r), 10, 15*time.Minute) {
 		f.Error = a.tr(r, "Too many attempts. Please wait a few minutes and try again.")
 		a.renderStatus(w, r, http.StatusTooManyRequests, "login", "Sign in", f)
 		return
@@ -295,7 +295,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !f.Registration && !first:
 		f.Error = a.tr(r, "Sign-ups are closed on this server.")
-	case !a.limits.allow("register:"+clientIP(r), 5, time.Hour):
+	case !a.limits.allow("register:"+limitIP(r), 5, time.Hour):
 		f.Error = a.tr(r, "Too many sign-ups from your network. Try again later.")
 	case !a.turnstileOK(r):
 		f.Error = a.tr(r, "The security check didn't pass. Please try again.")

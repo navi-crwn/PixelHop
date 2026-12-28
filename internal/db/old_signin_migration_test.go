@@ -40,6 +40,7 @@ func TestMigrationEmptiesOldSignInOfLinkedAccounts(t *testing.T) {
 	}
 
 	run := func() { // migration 21 and the ones after it run again
+		undoWarningLock(t, d)
 		if _, err := d.Exec(`DELETE FROM schema_version WHERE v>=?`, 21); err != nil {
 			t.Fatal(err)
 		}

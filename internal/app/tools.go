@@ -58,7 +58,7 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusUnauthorized, a.tr(r, "sign in to use the server tools"))
 		return
 	}
-	if !a.limits.allow("ai-min:"+clientIP(r), 8, time.Minute) {
+	if !a.limits.allow("ai-min:"+limitIP(r), 8, time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "one moment: too many in a row"))
 		return

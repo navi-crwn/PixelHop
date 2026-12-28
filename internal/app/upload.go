@@ -38,6 +38,7 @@ type uploadInput struct {
 	err            error
 	contentWarning string
 	warningReason  string
+	warningLocked  bool // a moderator marked the same file before
 }
 
 type uploadResult struct {
@@ -105,7 +106,7 @@ func (a *App) handleUpload(r *http.Request) ([]uploadResult, string, error) {
 		perMinute *= 4
 	}
 	for range inputs {
-		if !a.limits.allow("upload:"+ip, perMinute, time.Minute) {
+		if !a.limits.allow("upload:"+limitKey(ip), perMinute, time.Minute) {
 			return nil, "", rateError{userError{a.tr(r, "You're uploading very fast. Please wait a minute.")}, time.Minute}
 		}
 	}
@@ -358,7 +359,11 @@ func (a *App) storeImage(ctx context.Context, in uploadInput, u *db.User, ip, al
 	var uid sql.NullInt64
 	if u != nil {
 		uid = sql.NullInt64{Int64: u.ID, Valid: true}
-		if old, err := a.db.ImageBySHA(ctx, sha, uid); err == nil && old.ContentWarning == in.contentWarning && old.WarningReason == in.warningReason {
+		if warning, reason, yes := a.db.ModeratedMark(ctx, sha, uid); yes {
+			in.contentWarning, in.warningReason, in.warningLocked = warning, reason, true
+		}
+		if old, err := a.db.SameUpload(ctx, &db.Image{SHA256: sha, UserID: uid, ExpiresAt: expiresAt, Listed: listed, Alt: alt,
+			AlbumID: sql.NullString{String: albumID, Valid: albumID != ""}, ContentWarning: in.contentWarning, WarningReason: in.warningReason}); err == nil {
 			return old, "", true, nil
 		}
 	}
@@ -390,6 +395,7 @@ func (a *App) storeImage(ctx context.Context, in uploadInput, u *db.User, ip, al
 		Mime: p.Format.Mime, Ext: p.Format.Ext, Size: int64(len(p.Data)), Width: p.Width, Height: p.Height,
 		SHA256: sha, Color: p.Color, Backend: a.store.Name(), IP: ip, ExpiresAt: expiresAt, Listed: listed,
 		Stripped: strings.Join(stripped, ","), Alt: alt, ContentWarning: in.contentWarning, WarningReason: in.warningReason,
+		WarningLocked: in.warningLocked,
 	}
 	if albumID != "" {
 		im.AlbumID = sql.NullString{String: albumID, Valid: true}
@@ -453,6 +459,7 @@ func (a *App) shareStoredImage(ctx context.Context, in uploadInput, sha string, 
 		SHA256: sha, Color: src.Color, Backend: src.Backend, KeyFull: src.KeyFull, KeyThumb: src.KeyThumb,
 		IP: ip, ExpiresAt: expiresAt, Listed: listed,
 		Stripped: src.Stripped, Alt: alt, ContentWarning: in.contentWarning, WarningReason: in.warningReason,
+		WarningLocked: in.warningLocked,
 	}
 	if albumID != "" {
 		im.AlbumID = sql.NullString{String: albumID, Valid: true}

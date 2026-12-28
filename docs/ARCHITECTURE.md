@@ -22,7 +22,7 @@ flowchart LR
 
 1. **Admission.** Size, type (by the file's own header, not its name), pixel count (a 1 MB PNG that decodes to 50 000 × 50 000 pixels is refused before it is decoded), per-address rate limit, free disk space, and the list of files that were taken down before (by SHA-256).
 2. **Processing.** Location and camera data are removed from JPEG, PNG and WebP files by rewriting the container, so the compressed picture data is copied unchanged. The exception is a JPEG with an EXIF rotation: it is turned upright and saved again at quality 92. GIFs are stored as uploaded. A thumbnail and a dominant colour (the placeholder shown while the image loads) are made.
-3. **Storage.** The file goes to disk or any S3-compatible bucket under a name that never changes, so it can be cached for a year (`Cache-Control: immutable`).
+3. **Storage.** The file goes to disk or any S3-compatible bucket under a name that never changes. Browsers and CDNs may keep a copy of a public file but ask before using it (`Cache-Control: no-cache` with an ETag), so a file that is deleted, made private or taken down is gone at the next look and one that is still there costs a 304. With `S3_PUBLIC_URL` the bucket is read directly, and copies there live for a minute.
 4. **Heavy work leaves the request.** Videos are stripped of metadata without re-encoding when `ffmpeg` is installed, then shrunk by a background worker with limited concurrency, so a burst of uploads cannot exhaust memory. PDFs are compressed with Ghostscript when `gs` is installed and keep their document properties. Without those tools the files are stored as uploaded. The link works at once.
 
 ## What happens on a view

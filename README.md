@@ -182,7 +182,7 @@ Settings are environment variables, and all of them are optional. [`.env.example
 | `PIXELHOP_MIN_FREE_MB`, `PIXELHOP_MIN_FREE_PERCENT` | `1024`, `5` | Free-space reserve; uploads pause below the larger of the two |
 | `PIXELHOP_READ_ONLY` | `false` | Pause uploads for maintenance |
 | `PIXELHOP_CONTACT_EMAIL` | none | Shown on the Terms page for copyright notices |
-| `PIXELHOP_TRUSTED_PROXIES` | none | `cloudflare`, or the IPs or CIDRs of your reverse proxy |
+| `PIXELHOP_TRUSTED_PROXIES` | none | The IPs or CIDRs of your reverse proxy, or `cloudflare` when Cloudflare connects to PixelHop itself |
 | `PIXELHOP_STORAGE` | `local` | `local` or `s3` |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | none | Needed for S3 storage; `S3_REGION` (`auto`) and `S3_PATH_STYLE` (`true`) are optional |
 | `S3_PUBLIC_URL` | none | CDN address of the bucket; file links redirect there |
@@ -199,7 +199,7 @@ The names `HOP_SSO_SECRET_PIXELHOP` and `HOP_SSO_SECRET` also work for the HEL.i
 
 ### Reverse proxy, service and backups
 
-- [`deploy/nginx.conf`](deploy/nginx.conf) is a reverse-proxy example. Set `PIXELHOP_TRUSTED_PROXIES=127.0.0.1` so PixelHop trusts nginx's `X-Forwarded-For`, and add `cloudflare` if Cloudflare is in front.
+- [`deploy/nginx.conf`](deploy/nginx.conf) is a reverse-proxy example. Set `PIXELHOP_TRUSTED_PROXIES=127.0.0.1` so PixelHop trusts nginx's `X-Forwarded-For`. With Cloudflare in front of nginx nothing else is needed: PixelHop sees that Cloudflare connected and takes the visitor from `CF-Connecting-IP`, a header it ignores from anyone else.
 - [`deploy/pixelhop.service`](deploy/pixelhop.service) is a hardened systemd unit. [`deploy/pixelhop-ai.service`](deploy/pixelhop-ai.service) runs the optional AI service, which needs `rembg`, `opencv-python-headless` and `onnxruntime` (see the header of [`tools/ai-server.py`](tools/ai-server.py)).
 - To back up, copy the data folder, or run `sqlite3 data/pixelhop.db ".backup copy.db"` while PixelHop is running. `./update.sh` makes such a copy in `backups/` before every update.
 

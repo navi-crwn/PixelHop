@@ -131,7 +131,7 @@ func (a *App) apiKeyFor(r *http.Request, key string) (*apiKey, *keyRefusal) {
 		return nil, bad
 	}
 	if !a.hubKeys.known(hash) {
-		if _, ok := a.limits.take(time.Now(), rule{"newkey:" + clientIP(r), newKeysPerMinute, time.Minute}); !ok {
+		if _, ok := a.limits.take(time.Now(), rule{"newkey:" + limitIP(r), newKeysPerMinute, time.Minute}); !ok {
 			return nil, bad // already far over the refusal limit, so this is answered with 429
 		}
 	}
@@ -236,7 +236,7 @@ func (k *apiKey) rules(method, pattern string) []rule {
 // refuse answers a missing, unknown or expired key: 401, and 429 once the address has sent too many. Only
 // refusals are counted here, so a working key from the same address keeps working.
 func (a *App) refuse(w http.ResponseWriter, r *http.Request, msg string) {
-	left, ok := a.limits.take(time.Now(), rule{"badkey:" + clientIP(r), refusedPerMinute, time.Minute})
+	left, ok := a.limits.take(time.Now(), rule{"badkey:" + limitIP(r), refusedPerMinute, time.Minute})
 	if ok {
 		apiError(w, http.StatusUnauthorized, msg)
 		return

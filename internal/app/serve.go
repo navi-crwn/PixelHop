@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -30,6 +32,7 @@ func (a *App) lookup(w http.ResponseWriter, r *http.Request, id string, page boo
 		a.serverError(w, r, err)
 		return nil
 	case im.Hidden && !(currentUser(r) != nil && currentUser(r).IsAdmin()):
+		w.Header().Set("Cache-Control", "private, no-store") // it may come back
 		if im.HiddenReason == "trash" {
 			// Put in the trash by its owner, not taken down: a plain 404 for everyone else. The owner is sent
 			// to the trash, where the file can be restored, and still gets the file itself (the trash page
@@ -38,11 +41,9 @@ func (a *App) lookup(w http.ResponseWriter, r *http.Request, id string, page boo
 				if !page {
 					return im
 				}
-				w.Header().Set("Cache-Control", "private, no-store")
 				http.Redirect(w, r, "/dashboard/trash", http.StatusSeeOther)
 				return nil
 			}
-			w.Header().Set("Cache-Control", "private, no-store") // it may come back within the week
 			if page {
 				a.notFound(w, r)
 			} else {
@@ -129,6 +130,34 @@ func (a *App) ownsItsObject(r *http.Request, im *db.Image) bool {
 	return err == nil && n <= 1
 }
 
+// setImageCache lets browsers and CDNs keep a copy of a public file but makes them ask before they use it: a
+// file that is deleted, made private, locked, marked or taken down is gone at the next look, and one that is
+// still there costs a 304. A file with a gate is not kept at all.
+func (a *App) setImageCache(w http.ResponseWriter, r *http.Request, im *db.Image) {
+	if im.Hidden || im.Locked() || a.mediaHasWarning(r, im) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		return
+	}
+	w.Header().Set("Cache-Control", "public, no-cache")
+}
+
+// keyETag names the content under a storage key. What is stored under a key never changes (an optimised video
+// gets a new one), so this is known without asking the storage.
+func keyETag(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return `"` + hex.EncodeToString(sum[:12]) + `"`
+}
+
+// etagMatches reads an If-None-Match header (a list, possibly marked weak by a proxy that compresses).
+func etagMatches(header, etag string) bool {
+	for _, v := range strings.Split(header, ",") {
+		if v = strings.TrimPrefix(strings.TrimSpace(v), "W/"); v == etag || v == "*" {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, key, mime string) {
 	b := a.backends[im.Backend]
 	if b == nil {
@@ -152,13 +181,7 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 	h.Set("Access-Control-Allow-Origin", "*")
 	h.Del("X-Frame-Options")
 	h.Set("X-Robots-Tag", "noindex") // no shared image is ever in a search index (Google Images reads files directly)
-	if im.Hidden || im.Locked() || a.mediaHasWarning(r, im) {
-		h.Set("Cache-Control", "private, no-store") // never let a CDN keep a private image
-	} else if im.ExpiresAt > 0 {
-		h.Set("Cache-Control", "public, max-age=300")
-	} else {
-		h.Set("Cache-Control", "public, max-age=2592000")
-	}
+	a.setImageCache(w, r, im)
 	if mime != "" {
 		h.Set("Content-Type", mime)
 	}
@@ -179,8 +202,20 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 		}
 		return
 	}
-	obj, err := b.Get(r.Context(), key, r.Header.Get("Range"))
+	etag := keyETag(key)
+	h.Set("ETag", etag)
+	if etagMatches(r.Header.Get("If-None-Match"), etag) {
+		h.Del("Content-Type")
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	rng := r.Header.Get("Range")
+	if cond := r.Header.Get("If-Range"); cond != "" && cond != etag {
+		rng = "" // the part they have is of something else: send the whole file
+	}
+	obj, err := b.Get(r.Context(), key, rng)
 	if err != nil {
+		h.Del("ETag")
 		a.missingObject(w, r, im, err)
 		return
 	}
@@ -190,9 +225,6 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 	}
 	if obj.Size >= 0 {
 		h.Set("Content-Length", strconv.FormatInt(obj.Size, 10))
-	}
-	if obj.ETag != "" {
-		h.Set("ETag", obj.ETag)
 	}
 	if obj.LastModified != "" {
 		h.Set("Last-Modified", obj.LastModified)
@@ -522,7 +554,7 @@ func (a *App) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := clientIP(r)
-	if !a.limits.allow("report:"+ip, 10, time.Hour) || a.db.RecentReport(r.Context(), im.ID, ip) {
+	if !a.limits.allow("report:"+limitKey(ip), 10, time.Hour) || a.db.RecentReport(r.Context(), im.ID, ip) {
 		apiOK(w, map[string]any{"reported": true}) // say thanks either way; don't help flooders
 		return
 	}

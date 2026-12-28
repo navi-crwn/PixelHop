@@ -29,7 +29,7 @@ type claimRequest struct {
 
 func (a *App) claimUploads(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	if !a.limits.allow("claim:u:"+strconv.FormatInt(u.ID, 10), 10, time.Hour) || !a.limits.allow("claim:ip:"+clientIP(r), 30, time.Hour) {
+	if !a.limits.allow("claim:u:"+strconv.FormatInt(u.ID, 10), 10, time.Hour) || !a.limits.allow("claim:ip:"+limitIP(r), 30, time.Hour) {
 		w.Header().Set("Retry-After", "3600")
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "You're doing this very fast. Please wait a while."))
 		return

@@ -44,6 +44,7 @@ type Image struct {
 	HiddenReason   string
 	ContentWarning string // none | sensitive | adult
 	WarningReason  string
+	WarningLocked  bool   // a moderator set the warning: the owner cannot change it
 	Tags           string // ",beach,sunset," (see SetImageTags); TagList splits it
 }
 
@@ -74,7 +75,7 @@ func (im *Image) HasWarning() bool  { return im.IsAdult() || im.IsSensitive() }
 
 const imageCols = `id,user_id,album_id,owner_token,title,orig_name,mime,ext,size,width,height,sha256,color,
 backend,key_full,key_thumb,views,last_viewed,ip,hidden,created_at,expires_at,listed,
-alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason,tags`
+alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason,tags,warning_locked`
 
 func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 	var im Image
@@ -82,7 +83,7 @@ func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 		&im.Size, &im.Width, &im.Height, &im.SHA256, &im.Color, &im.Backend, &im.KeyFull, &im.KeyThumb,
 		&im.Views, &im.LastViewed, &im.IP, &im.Hidden, &im.CreatedAt, &im.ExpiresAt, &im.Listed,
 		&im.Alt, &im.Stripped, &im.Private, &im.PassHash, &im.Position, &im.HiddenReason,
-		&im.ContentWarning, &im.WarningReason, &im.Tags)
+		&im.ContentWarning, &im.WarningReason, &im.Tags, &im.WarningLocked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -96,11 +97,11 @@ func (d *DB) InsertImage(ctx context.Context, im *Image) error {
 	if im.ContentWarning == "" {
 		im.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		im.ID, im.UserID, im.AlbumID, im.OwnerToken, im.Title, im.OrigName, im.Mime, im.Ext, im.Size, im.Width, im.Height,
 		im.SHA256, im.Color, im.Backend, im.KeyFull, im.KeyThumb, im.Views, im.LastViewed, im.IP, im.Hidden,
 		im.CreatedAt, im.ExpiresAt, im.Listed, im.Alt, im.Stripped, im.Private, im.PassHash, im.Position, im.HiddenReason,
-		im.ContentWarning, im.WarningReason, im.Tags)
+		im.ContentWarning, im.WarningReason, im.Tags, im.WarningLocked)
 	return err
 }
 
@@ -108,14 +109,18 @@ func (d *DB) Image(ctx context.Context, id string) (*Image, error) {
 	return scanImage(d.QueryRowContext(ctx, `SELECT `+imageCols+` FROM images WHERE id=?`, id))
 }
 
-// ImageBySHA finds an earlier upload of the same bytes by the same owner, so
-// re-uploading a file returns the existing link instead of storing it twice.
-func (d *DB) ImageBySHA(ctx context.Context, sha string, userID sql.NullInt64) (*Image, error) {
-	if !userID.Valid {
+// SameUpload finds an earlier upload that is just what storing want would make, so re-uploading a file
+// returns the existing link instead of storing it twice: the same bytes and owner, and the same choices. With
+// other choices the old link would not do what was asked for: stay after the time picked, be private or have
+// a password, miss from the album. want is a new upload, so public and without a password.
+func (d *DB) SameUpload(ctx context.Context, want *Image) (*Image, error) {
+	if !want.UserID.Valid || want.ExpiresAt != 0 {
 		return nil, ErrNotFound // guests get a fresh link (and delete token) every time
 	}
 	return scanImage(d.QueryRowContext(ctx, `SELECT `+imageCols+` FROM images
-		WHERE sha256=? AND user_id=? AND hidden=0 AND expires_at=0 LIMIT 1`, sha, userID.Int64))
+		WHERE sha256=? AND user_id=? AND hidden=0 AND expires_at=0 AND private=0 AND pass_hash='' AND listed=?
+		AND COALESCE(album_id,'')=? AND content_warning=? AND warning_reason=? AND (?='' OR alt=?) ORDER BY created_at LIMIT 1`,
+		want.SHA256, want.UserID.Int64, want.Listed, want.AlbumID.String, want.ContentWarning, want.WarningReason, want.Alt, want.Alt))
 }
 
 // ImageForSharing finds a stored picture with the same bytes (SHA-256) in the same storage backend, whoever
@@ -266,26 +271,41 @@ func (d *DB) DeleteImage(ctx context.Context, id string) error {
 }
 
 // SetImageHidden removes an image from view (moderation) or brings it back. A file brought back
-// while it is in the trash stays hidden as trash until its owner restores it.
+// while it is in the trash stays hidden as trash until its owner restores it, and one of a suspended account
+// until the suspension ends.
 func (d *DB) SetImageHidden(ctx context.Context, id string, hidden bool) error {
 	if hidden {
 		_, err := d.ExecContext(ctx, `UPDATE images SET hidden=1, hidden_reason='moderation' WHERE id=?`, id)
 		return err
 	}
-	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=(deleted_at>0),
-		hidden_reason=CASE WHEN deleted_at>0 THEN 'trash' ELSE '' END WHERE id=?`, id)
+	const suspended = `EXISTS(SELECT 1 FROM users WHERE users.id=images.user_id AND users.status='suspended')`
+	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=(deleted_at>0 OR `+suspended+`),
+		hidden_reason=CASE WHEN `+suspended+` THEN 'suspended' WHEN deleted_at>0 THEN 'trash' ELSE '' END WHERE id=?`, id)
 	return err
 }
 
-// SetImageWarning updates the content warning classification and optional note.
+// ModeratedMark is the warning a moderator set on this member's file with the same bytes: uploading the file
+// again does not get rid of it.
+func (d *DB) ModeratedMark(ctx context.Context, sha string, userID sql.NullInt64) (warning, reason string, locked bool) {
+	if !userID.Valid {
+		return
+	}
+	err := d.QueryRowContext(ctx, `SELECT content_warning,warning_reason FROM images
+		WHERE sha256=? AND user_id=? AND warning_locked=1 ORDER BY content_warning LIMIT 1`, sha, userID.Int64).Scan(&warning, &reason)
+	return warning, reason, err == nil
+}
+
+// SetImageWarning is a moderator's decision: a mark stays until a moderator takes it off ("none"), after which
+// the owner chooses again. An owner's own choice is saved by UpdateImageMeta.
 func (d *DB) SetImageWarning(ctx context.Context, id, warning, reason string) error {
-	_, err := d.ExecContext(ctx, `UPDATE images SET content_warning=?, warning_reason=? WHERE id=?`, warning, reason, id)
+	_, err := d.ExecContext(ctx, `UPDATE images SET content_warning=?, warning_reason=?, warning_locked=? WHERE id=?`, warning, reason, warning != "none", id)
 	return err
 }
 
-// SetAlbumWarning updates the content warning classification and optional note for an album.
+// SetAlbumWarning is the same for an album. A file that leaves an album marked this way keeps the mark (see the
+// triggers in db.go).
 func (d *DB) SetAlbumWarning(ctx context.Context, id, warning, reason string) error {
-	_, err := d.ExecContext(ctx, `UPDATE albums SET content_warning=?, warning_reason=? WHERE id=?`, warning, reason, id)
+	_, err := d.ExecContext(ctx, `UPDATE albums SET content_warning=?, warning_reason=?, warning_locked=? WHERE id=?`, warning, reason, warning != "none", id)
 	return err
 }
 
@@ -324,7 +344,8 @@ func (d *DB) UpdateImageMeta(ctx context.Context, im *Image) error {
 	if im.ContentWarning == "" {
 		im.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `UPDATE images SET title=?, alt=?, listed=?, private=?, pass_hash=?, album_id=?, position=?, content_warning=?, warning_reason=? WHERE id=?`,
+	_, err := d.ExecContext(ctx, `UPDATE images SET title=?, alt=?, listed=?, private=?, pass_hash=?, album_id=?, position=?,
+		content_warning=CASE WHEN warning_locked THEN content_warning ELSE ? END, warning_reason=CASE WHEN warning_locked THEN warning_reason ELSE ? END WHERE id=?`,
 		im.Title, im.Alt, im.Listed, im.Private, im.PassHash, im.AlbumID, im.Position, im.ContentWarning, im.WarningReason, im.ID)
 	return err
 }
@@ -409,6 +430,7 @@ type Album struct {
 	Description    string
 	ContentWarning string // none | sensitive | adult
 	WarningReason  string
+	WarningLocked  bool // a moderator set the warning: the owner cannot change it
 	// AdminNote is what the uploader wrote "for the admin" with a ticket. The
 	// owner and the moderators see it; the shared page never shows it.
 	AdminNote string
@@ -436,8 +458,8 @@ func (d *DB) InsertAlbum(ctx context.Context, a *Album) error {
 
 func (d *DB) Album(ctx context.Context, id string) (*Album, error) {
 	var a Album
-	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,admin_note,EXISTS(SELECT 1 FROM album_keep WHERE album_id=albums.id) FROM albums WHERE id=?`, id).
-		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.AdminNote, &a.KeepEmpty)
+	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,warning_locked,admin_note,EXISTS(SELECT 1 FROM album_keep WHERE album_id=albums.id) FROM albums WHERE id=?`, id).
+		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.WarningLocked, &a.AdminNote, &a.KeepEmpty)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -448,7 +470,8 @@ func (d *DB) UpdateAlbum(ctx context.Context, a *Album) error {
 	if a.ContentWarning == "" {
 		a.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `UPDATE albums SET title=?, cover_id=?, description=?, content_warning=?, warning_reason=?, admin_note=? WHERE id=?`,
+	_, err := d.ExecContext(ctx, `UPDATE albums SET title=?, cover_id=?, description=?,
+		content_warning=CASE WHEN warning_locked THEN content_warning ELSE ? END, warning_reason=CASE WHEN warning_locked THEN warning_reason ELSE ? END, admin_note=? WHERE id=?`,
 		a.Title, a.CoverID, a.Description, a.ContentWarning, a.WarningReason, a.AdminNote, a.ID)
 	return err
 }

@@ -116,14 +116,17 @@ func (a *App) serveTransformed(w http.ResponseWriter, r *http.Request, im *db.Im
 	h.Set("Access-Control-Allow-Origin", "*")
 	h.Set("Cross-Origin-Resource-Policy", "cross-origin")
 	h.Set("X-Robots-Tag", "noindex") // never in a search index
-	if im.Hidden || im.Locked() || a.mediaHasWarning(r, im) {
-		h.Set("Cache-Control", "private, no-store")
-	} else {
-		h.Set("Cache-Control", "public, max-age=2592000, immutable")
+	a.setImageCache(w, r, im)
+	etag := keyETag(key)
+	if etagMatches(r.Header.Get("If-None-Match"), etag) {
+		h.Set("ETag", etag)
+		w.WriteHeader(http.StatusNotModified)
+		return
 	}
 	if obj, err := a.store.Get(r.Context(), key, ""); err == nil {
 		defer obj.Body.Close()
 		h.Set("Content-Type", mime)
+		h.Set("ETag", etag)
 		io.Copy(w, obj.Body)
 		return
 	}
@@ -131,7 +134,7 @@ func (a *App) serveTransformed(w http.ResponseWriter, r *http.Request, im *db.Im
 		http.Error(w, "this image already has the maximum number of sizes; use one of the existing ones", http.StatusTooManyRequests)
 		return
 	}
-	if !a.limits.allow("transform:"+clientIP(r), 30, time.Minute) {
+	if !a.limits.allow("transform:"+limitIP(r), 30, time.Minute) {
 		http.Error(w, "too many new sizes at once; try again in a minute", http.StatusTooManyRequests)
 		return
 	}
@@ -156,6 +159,7 @@ func (a *App) serveTransformed(w http.ResponseWriter, r *http.Request, im *db.Im
 		a.db.AddVariant(r.Context(), im.ID, key, len(out))
 	}
 	h.Set("Content-Type", mime)
+	h.Set("ETag", etag)
 	h.Set("Content-Length", strconv.Itoa(len(out)))
 	w.Write(out)
 }

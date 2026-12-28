@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -123,6 +124,18 @@ var cloudflare = []string{
 	"2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
 }
 
+var cloudflareNets = func() (out []netip.Prefix) {
+	for _, r := range cloudflare {
+		out = append(out, netip.MustParsePrefix(r))
+	}
+	return
+}()
+
+// Cloudflare reports whether ip is one of Cloudflare's own.
+func Cloudflare(ip netip.Addr) bool {
+	return slices.ContainsFunc(cloudflareNets, func(p netip.Prefix) bool { return p.Contains(ip) })
+}
+
 func Load() (*Config, error) {
 	c := &Config{
 		Addr:             env("PIXELHOP_ADDR", ":8080"),
@@ -174,9 +187,7 @@ func Load() (*Config, error) {
 		case raw == "":
 			continue
 		case raw == "cloudflare":
-			for _, r := range cloudflare {
-				c.TrustedProxies = append(c.TrustedProxies, netip.MustParsePrefix(r))
-			}
+			c.TrustedProxies = append(c.TrustedProxies, cloudflareNets...)
 		default:
 			if !strings.Contains(raw, "/") {
 				if a, err := netip.ParseAddr(raw); err == nil {

@@ -298,6 +298,27 @@ CREATE INDEX guest_uploads_ip ON guest_uploads (ip_hash, at);`,
 	`CREATE TABLE IF NOT EXISTS account_state (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 		local_status TEXT NOT NULL DEFAULT 'active', hub_status TEXT NOT NULL DEFAULT 'active',
 		status_at INTEGER NOT NULL DEFAULT 0, profile_at INTEGER NOT NULL DEFAULT 0);`,
+	// 25: a warning set by a moderator is locked for the owner. The audit trail says which ones there are
+	// already. An album's mark covers the files in it, so it goes along with a file that leaves the album.
+	`ALTER TABLE images ADD COLUMN warning_locked INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE albums ADD COLUMN warning_locked INTEGER NOT NULL DEFAULT 0;
+UPDATE images SET warning_locked=1 WHERE content_warning<>'none' AND (SELECT action FROM hop_audit WHERE target='image:'||images.id
+  AND action IN ('content.mark_nsfw','content.mark_sensitive','content.unmark_nsfw') ORDER BY id DESC LIMIT 1) IN ('content.mark_nsfw','content.mark_sensitive');
+UPDATE albums SET warning_locked=1 WHERE content_warning<>'none' AND (SELECT action FROM hop_audit WHERE target='album:'||albums.id
+  AND action IN ('content.mark_nsfw','content.mark_sensitive','content.unmark_nsfw') ORDER BY id DESC LIMIT 1) IN ('content.mark_nsfw','content.mark_sensitive');
+CREATE TRIGGER image_leaves_marked_album AFTER UPDATE OF album_id ON images
+WHEN OLD.album_id IS NOT NULL AND OLD.album_id IS NOT NEW.album_id AND NEW.warning_locked=0
+BEGIN
+  UPDATE images SET warning_locked=1,
+    content_warning=(SELECT content_warning FROM albums WHERE id=OLD.album_id),
+    warning_reason=(SELECT warning_reason FROM albums WHERE id=OLD.album_id)
+  WHERE id=NEW.id AND EXISTS (SELECT 1 FROM albums WHERE id=OLD.album_id AND warning_locked=1);
+END;
+CREATE TRIGGER marked_album_goes BEFORE DELETE ON albums WHEN OLD.warning_locked=1
+BEGIN
+  UPDATE images SET warning_locked=1, content_warning=OLD.content_warning, warning_reason=OLD.warning_reason
+  WHERE album_id=OLD.id AND warning_locked=0;
+END;`,
 }
 
 func (d *DB) migrate() error {

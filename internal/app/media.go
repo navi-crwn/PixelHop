@@ -202,9 +202,14 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		return nil, "", false, err
 	}
 	var uid sql.NullInt64
+	locked := false
 	if u != nil {
 		uid = sql.NullInt64{Int64: u.ID, Valid: true}
-		if old, err := a.db.ImageBySHA(ctx, sha, uid); err == nil && old.ContentWarning == warning && old.WarningReason == reason {
+		if w, why, yes := a.db.ModeratedMark(ctx, sha, uid); yes {
+			warning, reason, locked = w, why, true
+		}
+		if old, err := a.db.SameUpload(ctx, &db.Image{SHA256: sha, UserID: uid, ExpiresAt: expiresAt, Alt: alt,
+			AlbumID: sql.NullString{String: albumID, Valid: albumID != ""}, ContentWarning: warning, WarningReason: reason}); err == nil {
 			return old, "", true, nil
 		}
 	}
@@ -237,14 +242,16 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		if strings.Contains(vi.Format, "webm") || strings.Contains(vi.Format, "matroska") {
 			mime, ext = "video/webm", "webm"
 		}
-		// Drop location, dates and the like without re-encoding (seconds, not minutes).
-		clean := filepath.Join(work, "clean.mp4")
-		if err := run(ctx, 2*time.Minute, "ffmpeg", "-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
-			"-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", clean); err == nil {
-			file, mime, ext = clean, "video/mp4", "mp4"
+		if have("ffmpeg") {
+			clean, isMP4, err := cleanVideo(ctx, src, work, mime == "video/webm")
+			if err != nil { // storing it as it is could publish where it was filmed
+				a.log.Warn("video remux", "file", name, "err", err)
+				return nil, "", false, userError{a.trc(ctx, "{name} isn't a video we can read.", "name", name)}
+			}
+			if file = clean; isMP4 {
+				mime, ext = "video/mp4", "mp4"
+			}
 			stripped = videoMetadata(vi.Tags)
-		} else {
-			a.log.Warn("video remux", "file", name, "err", err)
 		}
 		at := "1"
 		if vi.Duration > 0 && vi.Duration < 3 {
@@ -296,7 +303,7 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		UserID: uid, Title: trim(strings.TrimSuffix(name, path.Ext(name)), 120), OrigName: trim(name, 200),
 		Mime: mime, Ext: ext, Size: size, Width: w, Height: h, SHA256: sha, Color: color,
 		Backend: a.store.Name(), IP: ip, ExpiresAt: expiresAt, Stripped: strings.Join(stripped, ","), Alt: alt,
-		ContentWarning: warning, WarningReason: reason,
+		ContentWarning: warning, WarningReason: reason, WarningLocked: locked,
 	}
 	if albumID != "" {
 		im.AlbumID = sql.NullString{String: albumID, Valid: true}
@@ -345,6 +352,28 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		a.fireWebhooks(u.ID, "image.uploaded", a.imageJSON(im))
 	}
 	return im, token, false, nil
+}
+
+// cleanVideo drops location, dates and the like without re-encoding (seconds, not minutes). MP4 plays
+// everywhere but does not take every codec (WebM's VP8, a camera's PCM sound): those stay in the kind of file
+// they came in.
+func cleanVideo(ctx context.Context, src, work string, webm bool) (file string, isMP4 bool, err error) {
+	formats := []string{"mp4", "mov"}
+	if webm {
+		formats = []string{"mp4", "webm", "matroska"}
+	}
+	for _, f := range formats {
+		file = filepath.Join(work, "clean."+f)
+		args := []string{"-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
+			"-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-f", f}
+		if f == "mp4" || f == "mov" {
+			args = append(args, "-movflags", "+faststart")
+		}
+		if err = run(ctx, 2*time.Minute, "ffmpeg", append(args, file)...); err == nil && fileSize(file) > 0 {
+			return file, f == "mp4", nil
+		}
+	}
+	return "", false, fmt.Errorf("no clean copy: %w", err)
 }
 
 func head(file string, n int) []byte {

@@ -68,7 +68,7 @@ func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, http.StatusRequestEntityTooLarge, a.tr(r, "This album is too big to download in one go (more than {size}). Open the files and download them one by one.", "size", humanBytes(albumZipMax)))
 		return
 	}
-	if !a.limits.allow("zip:"+clientIP(r), 20, time.Hour) {
+	if !a.limits.allow("zip:"+limitIP(r), 20, time.Hour) {
 		a.fail(w, r, http.StatusTooManyRequests, a.tr(r, "Too many downloads. Please wait a while and try again."))
 		return
 	}

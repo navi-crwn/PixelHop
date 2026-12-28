@@ -121,7 +121,7 @@ func (a *App) hopMedia(w http.ResponseWriter, r *http.Request) {
 		hopFail(w, http.StatusUnauthorized, code, "The request signature was not accepted.")
 		return
 	}
-	if !a.limits.allow("hopmedia:ip:"+clientIP(r), hopMediaPerIP, time.Minute) {
+	if !a.limits.allow("hopmedia:ip:"+limitIP(r), hopMediaPerIP, time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		hopFail(w, http.StatusTooManyRequests, "rate_limited", "Too many calls from this address. Wait a minute.")
 		return
@@ -131,7 +131,7 @@ func (a *App) hopMedia(w http.ResponseWriter, r *http.Request) {
 		hopFail(w, http.StatusRequestEntityTooLarge, "too_large", "The file is larger than "+strconv.FormatInt(limit>>20, 10)+" MB.")
 		return
 	}
-	ip := clientIP(r)
+	ip := limitIP(r)
 	if !a.hopMediaSlots.take(ip) {
 		w.Header().Set("Retry-After", "5")
 		hopFail(w, http.StatusServiceUnavailable, "busy", "Try again in a moment.")

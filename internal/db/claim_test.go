@@ -20,6 +20,7 @@ func TestClaimedAtMigration(t *testing.T) {
 	if _, err := d.Exec(`ALTER TABLE images DROP COLUMN claimed_at`); err != nil {
 		t.Fatal(err)
 	}
+	undoWarningLock(t, d)
 	if _, err := d.Exec(`DELETE FROM schema_version WHERE v>=17`); err != nil {
 		t.Fatal(err)
 	}

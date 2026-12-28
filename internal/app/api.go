@@ -60,6 +60,7 @@ func (a *App) imageJSON(im *db.Image) map[string]any {
 	m["alt"] = im.Alt
 	m["content_warning"] = im.ContentWarning
 	m["warning_reason"] = im.WarningReason
+	m["content_warning_locked"] = im.WarningLocked
 	m["private"] = im.Private
 	m["password"] = im.PassHash != ""
 	m["removed"] = removedList(im.Stripped)

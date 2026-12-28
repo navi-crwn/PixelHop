@@ -68,7 +68,7 @@ func (a *App) guestExpiry(ctx context.Context, u *db.User, chosen int64) int64 {
 }
 
 // guestKey is how a guest address is stored: hashed, never the address itself.
-func guestKey(r *http.Request) string { return hashToken("guest:" + clientIP(r)) }
+func guestKey(r *http.Request) string { return hashToken("guest:" + limitIP(r)) }
 
 func (a *App) signUpURL() string { return a.cfg.BaseURL + "/register" }
 

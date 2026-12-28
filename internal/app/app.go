@@ -254,7 +254,8 @@ func (a *App) Run(ctx context.Context) error {
 	go a.janitor(ctx)
 	go a.flushViews(ctx)
 	go a.mediaWorker(ctx)
-	go a.chunks.sweep(ctx)
+	a.cleanTmp(true)
+	go a.sweepTmp(ctx)
 	go func() {
 		for range time.Tick(5 * time.Minute) {
 			a.hubKeys.sweep()

@@ -168,3 +168,42 @@ func TestChunkedUpload(t *testing.T) {
 		t.Fatalf("mime %q", im.Mime)
 	}
 }
+
+// A video whose codec does not go into an MP4 was stored as it came, with the place it was filmed.
+func TestVideosThatStayInTheirContainerLoseTheirLocation(t *testing.T) {
+	if !have("ffmpeg") || !have("ffprobe") {
+		t.Skip("ffmpeg not installed")
+	}
+	a, h := ssoApp(t)
+	key := memberKey(t, a, linked(t, a, "7", "c@example.com").ID)
+	for name, codec := range map[string][]string{
+		"cam.webm": {"-c:v", "libvpx", "-c:a", "libvorbis"},
+		"cam.mov":  {"-c:v", "prores_ks", "-c:a", "pcm_s24be"},
+	} {
+		src := filepath.Join(t.TempDir(), name)
+		args := append([]string{"-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=1", "-f", "lavfi", "-i", "sine=duration=1",
+			"-metadata", "location=+48.8577+002.2950/", "-metadata", "comment=secret-note"}, codec...)
+		if b, err := exec.Command("ffmpeg", append(args, src)...).CombinedOutput(); err != nil {
+			t.Fatalf("ffmpeg: %v %s", err, b)
+		}
+		data, _ := os.ReadFile(src)
+		if !bytes.Contains(data, []byte("48.8577")) {
+			t.Fatalf("%s: the test video has no location", name)
+		}
+		up := uploadFile(t, h, key, name, data)
+		im, err := a.db.Image(t.Context(), up["id"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored, _ := os.ReadFile(filepath.Join(a.cfg.DataDir, "images", im.KeyFull))
+		if len(stored) == 0 {
+			t.Fatalf("%s: nothing stored", name)
+		}
+		if bytes.Contains(stored, []byte("48.8577")) || bytes.Contains(stored, []byte("secret-note")) {
+			t.Errorf("%s: the stored file (%s) still says where it was filmed", name, im.Mime)
+		}
+		if vi, err := probeVideo(t.Context(), filepath.Join(a.cfg.DataDir, "images", im.KeyFull)); err != nil || vi.W != 160 {
+			t.Errorf("%s: the stored file does not play: %v", name, err)
+		}
+	}
+}

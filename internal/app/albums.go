@@ -32,7 +32,7 @@ func (a *App) albumJSON(r *http.Request, al *db.Album) map[string]any {
 		list = append(list, a.imageJSON(im))
 	}
 	return map[string]any{"id": al.ID, "title": al.Title, "description": al.Description, "admin_note": al.AdminNote, "cover_id": al.CoverID,
-		"content_warning": al.ContentWarning, "warning_reason": al.WarningReason,
+		"content_warning": al.ContentWarning, "warning_reason": al.WarningReason, "content_warning_locked": al.WarningLocked,
 		"url": a.albumURL(al.ID), "created_at": al.CreatedAt, "images": list}
 }
 
@@ -149,6 +149,7 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	if body.Title != nil {
 		al.Title = trim(strings.TrimSpace(*body.Title), 120)
 	}
+	was, why := al.ContentWarning, al.WarningReason
 	if body.ContentWarning != nil {
 		if !validWarning(*body.ContentWarning) {
 			apiError(w, http.StatusBadRequest, "invalid content warning")
@@ -158,6 +159,9 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.WarningReason != nil {
 		al.WarningReason = trim(*body.WarningReason, 255)
+	}
+	if al.WarningLocked && !a.changeLockedWarning(w, r, a.db.SetAlbumWarning, al.ID, was, why, al.ContentWarning, al.WarningReason) {
+		return
 	}
 	if body.Description != nil {
 		al.Description = trim(strings.TrimSpace(*body.Description), 1000)

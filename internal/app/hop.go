@@ -782,7 +782,7 @@ func (a *App) hopImageRow(ctx context.Context, im *db.Image) map[string]any {
 		"url": a.pageURL(im.ID), "direct_url": a.directURL(im), "flags": flags, "preview": preview,
 		"ip": im.IP, "mime": im.Mime, "width": im.Width, "height": im.Height, "views": im.Views,
 		"expires": isoTime(im.ExpiresAt), "album_id": im.AlbumID.String,
-		"content_warning": im.ContentWarning, "warning_reason": im.WarningReason,
+		"content_warning": im.ContentWarning, "warning_reason": im.WarningReason, "content_warning_locked": im.WarningLocked,
 	}
 }
 
@@ -800,7 +800,7 @@ func (a *App) hopAlbumRow(ctx context.Context, al db.HopAlbum) map[string]any {
 		"id": al.ID, "type": "album", "title": al.Title, "owner": a.hopOwner(ctx, al.UserID), "status": "visible",
 		"created": isoTime(al.CreatedAt), "size": al.Bytes, "count": al.Count, "url": a.albumURL(al.ID),
 		"direct_url": "", "flags": flags, "preview": "", "ip": "", "description": al.Description, "admin_note": al.AdminNote,
-		"content_warning": al.ContentWarning, "warning_reason": al.WarningReason,
+		"content_warning": al.ContentWarning, "warning_reason": al.WarningReason, "content_warning_locked": al.WarningLocked,
 	}
 }
 
@@ -1014,9 +1014,28 @@ func (a *App) hopIPBans(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := make([]map[string]any, 0, len(bans))
 	for _, b := range bans {
-		rows = append(rows, map[string]any{"ip": b.IP, "reason": b.Reason, "created_at": isoTime(b.CreatedAt)})
+		rows = append(rows, map[string]any{"ip": b.IP, "covers": limitKey(b.IP), "reason": b.Reason, "created_at": isoTime(b.CreatedAt)})
 	}
 	hopOK(w, map[string]any{"bans": rows})
+}
+
+// unban lifts the ban on an address, and any other that covers it: an IPv6 ban holds for the whole /64, so the
+// address would stay blocked by one on its neighbour.
+func (a *App) unban(ctx context.Context, ip string) error {
+	return a.db.InTx(ctx, func(ctx context.Context) error {
+		bans, err := a.db.Bans(ctx)
+		if err != nil {
+			return err
+		}
+		for _, b := range bans {
+			if limitKey(b.IP) == limitKey(ip) {
+				if err := a.db.Unban(ctx, b.IP); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // POST /hop/x/ip/actions {action: ban|unban, reason, params: {ip, reason}}
@@ -1038,7 +1057,7 @@ func (a *App) hopIPBanAction(w http.ResponseWriter, r *http.Request) {
 	case "ban":
 		err = a.db.Ban(r.Context(), ip.String(), reason)
 	case "unban":
-		err = a.db.Unban(r.Context(), ip.String())
+		err = a.unban(r.Context(), ip.String())
 	default:
 		hopFail(w, http.StatusBadRequest, "unknown_action", "ban or unban.")
 		return

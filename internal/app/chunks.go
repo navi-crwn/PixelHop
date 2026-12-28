@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,13 +28,12 @@ import (
 const chunkSize = 8 << 20
 
 type chunkUpload struct {
-	mu      sync.Mutex
-	path    string
-	name    string
-	size    int64
-	got     int64
-	owner   string
-	created time.Time
+	mu    sync.Mutex
+	path  string
+	name  string
+	size  int64
+	got   int64
+	owner string
 }
 
 type chunkStore struct {
@@ -58,8 +59,8 @@ func (s *chunkStore) drop(id string) {
 	}
 }
 
-// sweep forgets uploads nobody finished within six hours.
-func (s *chunkStore) sweep(ctx context.Context) {
+// sweepTmp clears the folder for files being worked on, every ten minutes.
+func (a *App) sweepTmp(ctx context.Context) {
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
 	for {
@@ -67,14 +68,50 @@ func (s *chunkStore) sweep(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			s.mu.Lock()
-			for id, c := range s.m {
-				if time.Since(c.created) > 6*time.Hour {
-					os.Remove(c.path)
-					delete(s.m, id)
-				}
+			a.cleanTmp(false)
+		}
+	}
+}
+
+// tmpPrefixes are the names this program gives its temporary files; nothing else in the folder is touched.
+var tmpPrefixes = []string{"chunk-", "up-", "media-", "opt-"}
+
+const tmpMaxAge = 6 * time.Hour
+
+// cleanTmp removes what an upload that was never finished, or a stop halfway, left behind. A file that is
+// being written to is never old, and nothing takes six hours after its last write. At the start of the server
+// the pieces of big uploads go whatever their age: what they belonged to was only in memory.
+func (a *App) cleanTmp(starting bool) {
+	root, err := os.OpenRoot(a.tmpDir()) // a link inside it cannot lead the deleting outside
+	if err != nil {
+		a.log.Warn("clean tmp", "err", err)
+		return
+	}
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		a.log.Warn("clean tmp", "err", err)
+		return
+	}
+	for _, e := range entries {
+		if !slices.ContainsFunc(tmpPrefixes, func(p string) bool { return strings.HasPrefix(e.Name(), p) }) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		if time.Since(info.ModTime()) > tmpMaxAge || starting && strings.HasPrefix(e.Name(), "chunk-") {
+			if err := root.RemoveAll(e.Name()); err != nil {
+				a.log.Warn("clean tmp", "file", e.Name(), "err", err)
 			}
-			s.mu.Unlock()
+		}
+	}
+	a.chunks.mu.Lock()
+	defer a.chunks.mu.Unlock()
+	for id, c := range a.chunks.m {
+		if _, err := os.Lstat(c.path); errors.Is(err, fs.ErrNotExist) {
+			delete(a.chunks.m, id)
 		}
 	}
 }
@@ -83,7 +120,7 @@ func uploaderKey(r *http.Request) string {
 	if u := currentUser(r); u != nil {
 		return "u:" + strconv.FormatInt(u.ID, 10)
 	}
-	return "ip:" + clientIP(r)
+	return "ip:" + limitIP(r)
 }
 
 func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +149,7 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 	} else if a.guestDayUsedUp(w, r) {
 		return
 	}
-	if !a.limits.allow("bigup:"+clientIP(r), 60, time.Hour) {
+	if !a.limits.allow("bigup:"+limitIP(r), 60, time.Hour) {
 		w.Header().Set("Retry-After", "600")
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "You're uploading very fast. Please wait a little."))
 		return
@@ -139,7 +176,7 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 	f.Close()
 	id := randomToken(16)
 	a.chunks.mu.Lock()
-	a.chunks.m[id] = &chunkUpload{path: f.Name(), name: trim(body.Name, 200), size: body.Size, owner: key, created: time.Now()}
+	a.chunks.m[id] = &chunkUpload{path: f.Name(), name: trim(body.Name, 200), size: body.Size, owner: key}
 	a.chunks.mu.Unlock()
 	apiOK(w, map[string]any{"id": id, "chunk_size": chunkSize})
 }

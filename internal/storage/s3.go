@@ -135,7 +135,9 @@ func hmacSHA(key []byte, msg string) []byte {
 func (s *S3) Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error {
 	h := http.Header{}
 	h.Set("Content-Type", contentType)
-	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	// With a public address (S3_PUBLIC_URL) browsers and the CDN read the bucket directly: a deleted file must
+	// not live on in them.
+	h.Set("Cache-Control", "public, max-age=60")
 	resp, err := s.do(ctx, http.MethodPut, key, r, size, h)
 	if err != nil {
 		return err
