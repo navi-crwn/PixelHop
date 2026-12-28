@@ -30,26 +30,25 @@ import (
 
 const (
 	chunkSize = 8 << 20
-	chunkLife = 6 * time.Hour // an upload nobody finished by then is thrown away
+	chunkLife = 6 * time.Hour // an upload that got nothing new for this long is thrown away
 )
 
 type chunkUpload struct {
-	mu      sync.Mutex
-	path    string
-	name    string
-	size    int64
-	got     int64
-	owner   string
-	created time.Time
-	answer  map[string]any // set once it is stored: finishing again gives the same answer
+	mu     sync.Mutex
+	path   string
+	name   string
+	size   int64
+	got    int64
+	owner  string
+	answer map[string]any // set once it is stored: finishing again gives the same answer
+	stored time.Time
 }
 
 // chunkNote is what is written next to the pieces. How much has arrived is the size of the file itself.
 type chunkNote struct {
-	Name    string `json:"name"`
-	Size    int64  `json:"size"`
-	Owner   string `json:"owner"`
-	Created int64  `json:"created"`
+	Name  string `json:"name"`
+	Size  int64  `json:"size"`
+	Owner string `json:"owner"`
 }
 
 type chunkStore struct {
@@ -76,9 +75,9 @@ func openChunks(dir string) *chunkStore {
 		if err == nil {
 			err = json.Unmarshal(b, &n)
 		}
-		c := &chunkUpload{path: filepath.Join(dir, id), name: n.Name, size: n.Size, owner: n.Owner, created: time.Unix(n.Created, 0)}
+		c := &chunkUpload{path: filepath.Join(dir, id), name: n.Name, size: n.Size, owner: n.Owner}
 		st, serr := os.Stat(c.path)
-		if err != nil || serr != nil || st.Size() > c.size || time.Since(c.created) > chunkLife {
+		if err != nil || serr != nil || st.Size() > c.size || time.Since(st.ModTime()) > chunkLife {
 			c.remove()
 			continue
 		}
@@ -94,8 +93,8 @@ func (s *chunkStore) start(name string, size int64, owner string) (string, error
 		return "", err
 	}
 	id := randomToken(16)
-	c := &chunkUpload{path: filepath.Join(s.dir, id), name: name, size: size, owner: owner, created: time.Now()}
-	note, err := json.Marshal(chunkNote{Name: name, Size: size, Owner: owner, Created: c.created.Unix()})
+	c := &chunkUpload{path: filepath.Join(s.dir, id), name: name, size: size, owner: owner}
+	note, err := json.Marshal(chunkNote{Name: name, Size: size, Owner: owner})
 	if err == nil {
 		err = os.WriteFile(c.path, nil, 0o600)
 	}
@@ -137,7 +136,7 @@ func (s *chunkStore) drop(id string) {
 // done keeps the answer for somebody whose connection broke before it arrived, and frees the space.
 func (s *chunkStore) done(c *chunkUpload, answer map[string]any) {
 	s.mu.Lock()
-	c.answer = answer
+	c.answer, c.stored = answer, time.Now()
 	s.mu.Unlock()
 	c.remove()
 }
@@ -154,7 +153,16 @@ func (s *chunkStore) open(owner string) (n int) {
 	return n
 }
 
-// sweep forgets uploads nobody finished within six hours.
+// expired reports whether nothing happened to an upload for six hours: no new piece, or already stored.
+func (c *chunkUpload) expired() bool {
+	if c.answer != nil {
+		return time.Since(c.stored) > chunkLife
+	}
+	st, err := os.Stat(c.path)
+	return err != nil || time.Since(st.ModTime()) > chunkLife
+}
+
+// sweep forgets those, every ten minutes.
 func (s *chunkStore) sweep(ctx context.Context) {
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
@@ -163,14 +171,18 @@ func (s *chunkStore) sweep(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			s.mu.Lock()
-			for id, c := range s.m {
-				if time.Since(c.created) > chunkLife {
-					c.remove()
-					delete(s.m, id)
-				}
-			}
-			s.mu.Unlock()
+			s.clean()
+		}
+	}
+}
+
+func (s *chunkStore) clean() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, c := range s.m {
+		if c.expired() {
+			c.remove()
+			delete(s.m, id)
 		}
 	}
 }

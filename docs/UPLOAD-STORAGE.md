@@ -12,4 +12,4 @@ For recovery, inspect disk usage, remove expired/unwanted media through existing
 
 Videos and PDFs arrive in pieces of 8 MB. Until the upload is finished its bytes are in `uploads/<id>` in the data folder, next to `<id>.json` with the name, size and owner. Both stay there across a restart, so the client can go on: a piece with the wrong offset is answered with **409** and `received`, the position to continue from.
 
-When the last step (`finish`) fails with **500** or **503** the pieces are kept, and `finish` can be called again. They are also kept when the account's storage is full, so there is time to make room. A file that is refused for what it is, such as a type PixelHop does not take, is deleted at once. Whatever is older than 6 hours is removed.
+When the last step (`finish`) fails with **500** or **503** the pieces are kept, and `finish` can be called again. They are also kept when the account's storage is full, so there is time to make room. A file that is refused for what it is, such as a type PixelHop does not take, is deleted at once. An upload that got no new piece for 6 hours is removed.

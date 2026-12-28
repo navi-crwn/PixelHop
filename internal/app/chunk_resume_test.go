@@ -171,13 +171,22 @@ func TestOldPiecesAreCleanedAtStart(t *testing.T) {
 	fresh := startChunks(t, h, key, "fresh.png", 10)
 	old := startChunks(t, h, key, "old.png", 10)
 	dir := filepath.Join(a.cfg.DataDir, "uploads")
-	note, _ := json.Marshal(chunkNote{Name: "old.png", Size: 10, Owner: "u:1", Created: time.Now().Add(-7 * time.Hour).Unix()})
-	os.WriteFile(filepath.Join(dir, old+".json"), note, 0o600)
+	long := time.Now().Add(-7 * time.Hour)
+	os.Chtimes(filepath.Join(dir, old), long, long)
 	os.WriteFile(filepath.Join(dir, "lonely"), []byte("x"), 0o600)
-	os.Chtimes(filepath.Join(dir, "lonely"), time.Time{}, time.Now().Add(-7*time.Hour))
+	os.Chtimes(filepath.Join(dir, "lonely"), long, long)
 	os.WriteFile(filepath.Join(dir, "cut.json"), []byte(`{"name":`), 0o600)
 	a, _ = reopened(t, a)
 	if a.chunks.get(fresh) == nil || a.chunks.get(old) != nil || uploadsLeft(a) != 2 {
 		t.Errorf("kept %d files; fresh %v, old %v", uploadsLeft(a), a.chunks.get(fresh) != nil, a.chunks.get(old) != nil)
+	}
+	// While running: what is stored keeps its answer, what got a piece lately goes on, the rest goes.
+	a.chunks.done(a.chunks.get(fresh), map[string]any{"id": "x"})
+	a.chunks.start("slow.png", 10, "u:1")
+	quiet, _ := a.chunks.start("quiet.png", 10, "u:1")
+	os.Chtimes(filepath.Join(dir, quiet), long, long)
+	a.chunks.clean()
+	if a.chunks.get(fresh) == nil || a.chunks.get(quiet) != nil || uploadsLeft(a) != 2 {
+		t.Errorf("after cleaning: %d files", uploadsLeft(a))
 	}
 }
