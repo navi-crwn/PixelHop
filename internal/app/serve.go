@@ -423,7 +423,8 @@ type albumData struct {
 	Own        bool // the person looking is the album's owner (not just a moderator): they get a link back to My albums
 	Link       string
 	GatePassed bool
-	ZipFiles   int // how many files "Download all (ZIP)" would hold for this person (0: no button)
+	NoEmbed    bool // the owner does not let other sites show their images: no embed code
+	ZipFiles   int  // how many files "Download all (ZIP)" would hold for this person (0: no button)
 }
 
 func (a *App) album(w http.ResponseWriter, r *http.Request) {
@@ -488,6 +489,7 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 	a.renderPage(w, r, "album", page{Title: title, Canon: a.albumURL(al.ID), OGImage: og,
 		Desc: desc, NoIndex: true, // albums are never in a search index either
 		Data: albumData{Album: al, Images: shown, Total: len(live), More: more, Link: a.albumURL(al.ID), Owner: mine, Own: u != nil && al.UserID.Valid && al.UserID.Int64 == u.ID, By: by, GatePassed: gatePassed,
+			NoEmbed:  al.UserID.Valid && a.db.BlockHotlinks(r.Context(), al.UserID.Int64),
 			ZipFiles: len(a.albumZipFiles(r, al, live))}})
 }
 

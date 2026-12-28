@@ -794,6 +794,7 @@
           fd.append('warning_reason', $('#upload-warning-reason').value);
           fd.append('slug', $('#slug').checked ? '1' : '0');
           if (albumId) fd.append('album_id', albumId);
+          if ($('#listed') && $('#listed').checked) fd.append('listed', '1');
           // The server has the whole file now. When it cannot store it at this moment (or the line breaks), only
           // this last step is done again, a few times by itself and then with a button.
           function finish(n) {

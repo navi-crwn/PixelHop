@@ -197,10 +197,13 @@ func placeholderThumb(kind string) []byte {
 }
 
 // storeMedia keeps a video or PDF (already on disk at src) and makes its page.
-func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User, ip, albumID string, expiresAt int64, useSlug bool, alt, warning, reason string) (*db.Image, string, bool, error) {
+func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User, ip, albumID string, expiresAt int64, useSlug, listed bool, alt, warning, reason string) (*db.Image, string, bool, error) {
 	sha, _, err := sha256File(src)
 	if err != nil {
 		return nil, "", false, err
+	}
+	if a.db.HashBlocked(ctx, sha) {
+		return nil, "", false, errBlockedFile
 	}
 	var uid sql.NullInt64
 	locked := false
@@ -209,7 +212,7 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		if w, why, yes := a.db.ModeratedMark(ctx, sha, uid); yes {
 			warning, reason, locked = w, why, true
 		}
-		if old, err := a.db.SameUpload(ctx, &db.Image{SHA256: sha, UserID: uid, ExpiresAt: expiresAt, Alt: alt,
+		if old, err := a.db.SameUpload(ctx, &db.Image{SHA256: sha, UserID: uid, ExpiresAt: expiresAt, Listed: listed, Alt: alt,
 			AlbumID: sql.NullString{String: albumID, Valid: albumID != ""}, ContentWarning: warning, WarningReason: reason}); err == nil {
 			return old, "", true, nil
 		}
@@ -303,7 +306,7 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 	im := &db.Image{
 		UserID: uid, Title: trim(strings.TrimSuffix(name, path.Ext(name)), 120), OrigName: trim(name, 200),
 		Mime: mime, Ext: ext, Size: size, Width: w, Height: h, SHA256: sha, Color: color,
-		Backend: a.store.Name(), IP: ip, ExpiresAt: expiresAt, Stripped: strings.Join(stripped, ","), Alt: alt,
+		Backend: a.store.Name(), IP: ip, ExpiresAt: expiresAt, Listed: listed, Stripped: strings.Join(stripped, ","), Alt: alt,
 		ContentWarning: warning, WarningReason: reason, WarningLocked: locked,
 	}
 	if albumID != "" {

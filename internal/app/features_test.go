@@ -458,6 +458,28 @@ func TestAlbumEmbed(t *testing.T) {
 	if fetch(h, "/a/nonexistent1/embed").Code != 404 {
 		t.Fatal("unknown album")
 	}
+
+	// The owner stops other sites from showing their images: the frame has only the link, and the album page
+	// offers no embed code.
+	u, err := a.db.UserByEmail(context.Background(), "embed@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.SetBlockHotlinks(context.Background(), u.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	a.hotlinks.set(u.ID, true)
+	req := httptest.NewRequest("GET", "/a/"+al.ID+"/embed", nil)
+	req.Host = "p.example.com"
+	req.Header.Set("Referer", "https://forum.example.org/")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if body := rec.Body.String(); rec.Code != 200 || strings.Contains(body, "<img") || !strings.Contains(body, "/a/"+al.ID) {
+		t.Fatalf("embed of an owner who refuses embedding: %d\n%s", rec.Code, body)
+	}
+	if rec := fetch(h, "/a/"+al.ID); strings.Contains(rec.Body.String(), "iframe") {
+		t.Fatal("album page offers an embed code that shows nothing")
+	}
 }
 
 func TestDeletedFilesWaitInTheTrash(t *testing.T) {

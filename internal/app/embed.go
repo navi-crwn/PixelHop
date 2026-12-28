@@ -44,16 +44,18 @@ func (a *App) albumEmbed(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
+	// An owner who does not let other sites show their images gets a frame with only the link to the album.
+	refused := al.UserID.Valid && a.hotlinkRefused(w, r, al.UserID.Int64)
 	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: 60})
 	var list []embedImage
 	now := time.Now().Unix()
 	for _, im := range ims {
-		if im.Hidden || (im.ExpiresAt != 0 && im.ExpiresAt <= now) || im.Locked() || im.HasWarning() {
+		if im.Hidden || (im.ExpiresAt != 0 && im.ExpiresAt <= now) || im.Locked() || im.HasWarning() || refused {
 			continue
 		}
 		list = append(list, embedImage{Page: a.pageURL(im.ID), Thumb: a.thumbURL(im), Alt: im.Alt, W: 150, H: 150})
 	}
-	if len(list) == 0 && !al.HasWarning() {
+	if len(list) == 0 && !al.HasWarning() && !refused {
 		a.notFound(w, r)
 		return
 	}
@@ -69,7 +71,7 @@ func (a *App) albumEmbed(w http.ResponseWriter, r *http.Request) {
 	h.Del("X-Frame-Options")
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	embedPage.Execute(w, map[string]any{
-		"Lang": l.Code, "Title": title, "Images": list, "Warned": al.HasWarning(),
+		"Lang": l.Code, "Title": title, "Images": list, "Warned": al.HasWarning() || refused,
 		"Page": a.albumURL(al.ID), "Open": l.T("embed.open", "site", p.Site),
 	})
 }

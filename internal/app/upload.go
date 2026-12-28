@@ -355,7 +355,7 @@ func (a *App) storeImage(ctx context.Context, in uploadInput, u *db.User, ip, al
 			}
 			in.data, in.path = data, ""
 		} else {
-			return a.storeMedia(ctx, in.path, in.name, kind, u, ip, albumID, expiresAt, useSlug, alt, in.contentWarning, in.warningReason)
+			return a.storeMedia(ctx, in.path, in.name, kind, u, ip, albumID, expiresAt, useSlug, listed, alt, in.contentWarning, in.warningReason)
 		}
 	}
 
