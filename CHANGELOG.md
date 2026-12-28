@@ -28,6 +28,11 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 ### Fixed
 
 - **Uploading while somebody else has a slow connection.** Uploads no longer wait for each other. Before, one person sending a file slowly held up the uploads of the whole site.
+- **Uploading several files.** When one of two files with the same name is refused, the other one now shows its link. The progress bar goes away when files are refused, and each refused file says why.
+- **Batch.** A picture the server refuses is now marked with the reason. Before, it said "Uploaded" although the album did not have it. Batch also tells you when it leaves pictures out because there are more than 200, and shows the album link when the connection breaks half way.
+- **Studio, tools on the server.** If you open another picture or change it while the server is working, the old picture no longer comes back. The button is off until the answer is there, so a double click no longer uses up two of the day's uses. When an upscale fails, your picture keeps its size.
+- **Studio, format.** A PNG that you only crop or turn is saved as PNG again. Before, it became a WebP unless you chose another format.
+- **Studio without a mouse.** You can now type the part to crop or hide in numbers, and screen readers say the name of every slider and field.
 - **Big pictures, resizing by address and profile photos.** The memory for a picture is counted before it is opened, so many big ones at once now wait for their turn, and after 45 seconds the site asks you to try again. A photo taken sideways needs far less memory than before. Kinds of files that take much more memory have a lower limit: a 16-bit PNG may have 67 megapixels, other pictures 80 as before.
 - **Resizing by address.** Adding ?w= to the link of a WebP picture now works on servers without the AI service too; you get a JPEG, or a PNG when parts are see-through. A picture keeps its 24 newest sizes, and asking for another one always works. Before, it was refused once there were 24.
 - **Photos taken sideways.** They keep their colour profile when they are turned upright, so photos from an iPhone keep their full colours.

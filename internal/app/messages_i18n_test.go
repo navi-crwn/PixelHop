@@ -50,6 +50,45 @@ func TestEveryTranslatedMessageIsInTheCatalog(t *testing.T) {
 	}
 }
 
+// The same for the scripts of the pages: what they show goes through T, and T has it in the catalog.
+func TestScriptsShowNoPlainEnglish(t *testing.T) {
+	raw, _ := fs.ReadFile(web.I18n, "i18n/en.json")
+	en := map[string]string{}
+	json.Unmarshal(raw, &en)
+	const lit = `'((?:[^'\\\n]|\\.)*)'`
+	// calls and properties whose text is translated on the way to the page
+	shown := regexp.MustCompile(`(?:\b(?:T|tx|toast|busy|btn|serverBtn|field)\(|\brunTool\('[a-z-]+', |\b(?:text|title|desc|placeholder): )` + lit)
+	// text put on the page as it is written here
+	plain := regexp.MustCompile(`(?:\b(?:textContent|innerText|title|placeholder)\s*=(?:[^;\n]*?[?:])?\s*|new Error\(|createTextNode\()` + lit)
+	word := regexp.MustCompile(`[A-Za-z]{3}`)
+	files, _ := fs.Glob(web.Static, "static/js/*.js")
+	checked := 0
+	for _, f := range files {
+		src, err := fs.ReadFile(web.Static, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range shown.FindAllStringSubmatch(string(src), -1) {
+			key := strings.NewReplacer(`\'`, `'`, `\\`, `\`).Replace(m[1])
+			if !word.MatchString(key) {
+				continue
+			}
+			checked++
+			if _, ok := en[key]; !ok {
+				t.Errorf("%s: %q is not in the catalog (web/i18n/*.json)", f, key)
+			}
+		}
+		for _, m := range plain.FindAllStringSubmatch(string(src), -1) {
+			if word.MatchString(m[1]) {
+				t.Errorf("%s: %q is shown without T", f, m[1])
+			}
+		}
+	}
+	if checked < 200 {
+		t.Fatalf("only %d texts found: the pattern no longer matches the code", checked)
+	}
+}
+
 // The messages of the server AI tools, of the upload errors and of the image API reach people in their
 // own language; what the imaging and download code writes with numbers is worded by its pattern.
 func TestToolAndUploadMessagesAreTranslated(t *testing.T) {

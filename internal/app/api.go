@@ -130,7 +130,7 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 		if code != http.StatusBadRequest {
 			w.Header().Set("Retry-After", "30")
 		}
-		apiError(w, code, msg)
+		apiErrorWith(w, code, msg, map[string]any{"errors": errs})
 		return
 	}
 

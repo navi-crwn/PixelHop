@@ -11,6 +11,7 @@
   var signedIn = root.dataset.signedIn === '1', server = root.dataset.server === '1';
   var maxBatch = +root.dataset.maxBatch || 20;
   var items = []; // {file, row, out: Blob, name}
+  var MOST = 200;
   var EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/gif': 'gif' };
 
   // ---- picking files ----
@@ -26,8 +27,10 @@
   });
 
   function add(files) {
+    var over = 0;
     Array.prototype.forEach.call(files, function (f) {
-      if (!(/^image\//.test(f.type) || window.phIsSvg(f)) || items.length >= 200) return;
+      if (!(/^image\//.test(f.type) || window.phIsSvg(f))) return;
+      if (items.length >= MOST) { over++; return; }
       var row = document.createElement('div'); row.className = 'up';
       var img = document.createElement('img'); img.className = 'thumb'; img.alt = ''; img.src = URL.createObjectURL(f);
       var meta = document.createElement('div'); meta.className = 'meta';
@@ -40,6 +43,7 @@
       rm.addEventListener('click', function () { items.splice(items.indexOf(it), 1); row.remove(); refresh(); });
       items.push(it); $('#b-list').appendChild(row);
     });
+    if (over) toast(T('Batch works on up to {n} images at once. Left out: {m}.', { n: MOST, m: over }), true);
     refresh();
   }
 
@@ -107,10 +111,10 @@
   function ai(name, c) {
     return blob(c, 'image/png').then(function (b) {
       var fd = new FormData(); fd.append('file', b, 'image.png');
-      return fetch('/api/v1/tools/' + name, { method: 'POST', body: fd, headers: { Accept: 'image/png, application/json' } });
+      return window.phFetch('/api/v1/tools/' + name, { method: 'POST', body: fd, headers: { Accept: 'image/png, application/json' } });
     }).then(function (r) {
       noteDay(name, r);
-      if (!r.ok) return r.json().then(function (j) { if (j && typeof j.remaining === 'number') { left[name] = j.remaining; refresh(); } throw new Error(j.error || name + ' failed'); }, function () { throw new Error(name + ' failed (' + r.status + ')'); });
+      if (!r.ok) return r.json().then(function (j) { if (j && typeof j.remaining === 'number') { left[name] = j.remaining; refresh(); } throw new Error(j.error || T('The server could not do that')); }, function () { throw new Error(T('The server answered {status}. Try again in a moment.', { status: r.status })); });
       return name === 'faces' ? r.json() : r.blob().then(createImageBitmap).then(function (b) { return toCanvas(b); });
     });
   }
@@ -223,7 +227,10 @@
     processAll().then(function (done) {
       if (!done.length) throw new Error(T('Nothing to upload'));
       if (!signedIn && done.length > maxBatch) { done = done.slice(0, maxBatch); toast(T('Guests can upload {n} at once; uploading the first {n}', { n: maxBatch }), true); }
-      var albumID = '', albumURL = '', sent = 0;
+      var albumID = '', albumURL = '', sent = 0, refused = 0;
+      function link() {
+        if (albumURL) { $('#b-result').classList.remove('hide'); $('#b-link').value = albumURL; window.phCopy(albumURL); }
+      }
       var chunks = []; for (var i = 0; i < done.length; i += maxBatch) chunks.push(done.slice(i, i + maxBatch));
       return chunks.reduce(function (p, chunk) {
         return p.then(function () {
@@ -232,18 +239,20 @@
           chunk.forEach(function (it) { fd.append('file', it.out, it.name); });
           fd.append('title', T('Batch of {n}', { n: done.length }));
           if (albumID) fd.append('album_id', albumID); else fd.append('album', 'force');
-          return fetch('/api/v1/upload', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
-            if (!j.success) throw new Error(j.error || T('Upload failed'));
+          return window.phFetch('/api/v1/upload', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+            var why = {};
+            ((j.success ? j.data.errors : j.errors) || []).forEach(function (x) { why[x.index] = x.error; });
+            chunk.forEach(function (it, i) { if (!j.success || why[i]) { refused++; state(it, why[i] || j.error || T('Upload failed'), true); } else state(it, T('Uploaded')); });
+            sent += chunk.length;
+            if (!j.success) { if (j.errors) return; throw new Error(j.error || T('Upload failed')); }
             var url = j.data.album_url || (j.data.images && j.data.images[0] && j.data.images[0].album_url);
             if (url && !albumURL) { albumURL = url; albumID = url.split('/a/')[1]; }
-            sent += chunk.length;
-            chunk.forEach(function (it) { state(it, T('Uploaded')); });
           });
         });
       }, Promise.resolve()).then(function () {
-        status('');
-        if (albumURL) { $('#b-result').classList.remove('hide'); $('#b-link').value = albumURL; window.phCopy(albumURL); }
-      });
+        status(''); link();
+        if (refused) toast(T('Not uploaded: {n} of {total}. The list says why.', { n: refused, total: done.length }), true);
+      }, function (e) { link(); throw e; }); // what is online stays reachable
     }).catch(function (e) { status(''); toast(e.message, true); }).then(function () { b.disabled = false; });
   });
 })();

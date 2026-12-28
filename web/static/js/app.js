@@ -13,6 +13,7 @@
     return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m; }) : s;
   }
   window.phT = T;
+  var LANG = document.documentElement.lang || undefined; // dates in the language of the page
 
   // Questions and name prompts go through the HOP family's shared dialogs (hop-ui.js from
   // hel.ink, see base.html) and fall back to the browser's own when that script is not on the
@@ -47,6 +48,15 @@
     setTimeout(function () { t.remove(); }, err ? 5000 : 2600);
   }
   window.phToast = toast;
+
+  // fetch, with a sentence people can read when there is no connection.
+  function net(url, opts) {
+    return fetch(url, opts).catch(function (e) {
+      if (e.name === 'AbortError') throw e;
+      throw new Error(T('Network error. Check your connection and try again.'));
+    });
+  }
+  window.phFetch = net;
 
   function copy(text) {
     var done = function () { toast(T('Copied')); };
@@ -288,7 +298,7 @@
     var label = function (t) {
       var d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
       var diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
-      return diff === 0 ? T('Today') : diff === 1 ? T('Yesterday') : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+      return diff === 0 ? T('Today') : diff === 1 ? T('Yesterday') : d.toLocaleDateString(LANG, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
     };
     $('#history-more').hidden = h.length <= shown;
     h.slice(0, shown).forEach(function (x) {
@@ -480,7 +490,7 @@
     fold('#opts-toggle', '#opts'); fold('#ticket-toggle', '#ticket-box');
     var ticketInput = $('#ticket');
     if (ticketInput) ticketInput.addEventListener('input', function () {
-      $('#ticket-toggle').lastChild.textContent = ticketInput.value.trim() ? 'Ticket: ' + ticketInput.value.trim().slice(0, 24) : 'Ticket & note';
+      $('#ticket-toggle').lastChild.textContent = ticketInput.value.trim() ? T('Ticket: {name}', { name: ticketInput.value.trim().slice(0, 24) }) : T('upload.ticket_note');
     });
 
     // Results appear beside the upload box (below it on phones).
@@ -684,7 +694,8 @@
 
       var media = files.filter(isMedia), images = files.filter(function (f) { return !isMedia(f); });
       var ticket = $('#ticket') ? $('#ticket').value.trim() : '', note = $('#note') ? $('#note').value.trim() : '';
-      var count = files.length + (url ? 1 : 0);
+      var urls = url ? url.split(/\s+/).filter(Boolean) : [];
+      var count = files.length + urls.length;
       // A ticket, or a mix with videos/PDFs, becomes one album made up front.
       var wantAlbum = signedIn && (ticket || (media.length && count > 1 && $('#album').checked));
       var batch = { left: count, ids: [] };
@@ -698,17 +709,17 @@
         : Promise.resolve('');
 
       albumReady.then(function (albumId) {
-        if (images.length || url) sendImages(images, url, albumId, ticket, note, batch);
+        if (images.length || urls.length) sendImages(images, urls, albumId, ticket, note, batch);
         // Big files go one at a time, in pieces, so a weak phone signal only repeats one piece.
         media.reduce(function (p, f, i) { return p.then(function () { return sendMedia(f, mediaRows[i], albumId); }); }, Promise.resolve())
           .then(renderHistory);
       });
     }
 
-    function sendImages(files, url, albumId, ticket, note, batch) {
+    function sendImages(files, urls, albumId, ticket, note, batch) {
       var fd = new FormData();
       files.forEach(function (f) { fd.append('file', f, f.name); });
-      if (url) fd.append('url', url);
+      if (urls.length) fd.append('url', urls.join(' '));
       fd.append('expire', $('#expire').value);
       fd.append('content_warning', $('#upload-warning').value);
       fd.append('warning_reason', $('#upload-warning-reason').value);
@@ -719,10 +730,10 @@
       if ($('#listed') && $('#listed').checked) fd.append('listed', '1');
 
       var rows = files.map(function (f) { return row(f.name, /heic|heif|avif/i.test(f.type + f.name) ? '' : URL.createObjectURL(f)); });
-      if (url) rows.push(row(url, ''));
+      urls.forEach(function (u) { rows.push(row(u, '')); });
       rows.forEach(function (r) { r.batch = batch; });
 
-      var job = upJob(files.reduce(function (s, f) { return s + (f.size || 0); }, url ? 300000 : 0), files.length + (url ? 1 : 0));
+      var job = upJob(files.reduce(function (s, f) { return s + (f.size || 0); }, urls.length * 300000), rows.length);
       var xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/v1/upload');
       xhr.setRequestHeader('Accept', 'application/json');
@@ -734,13 +745,12 @@
       };
       xhr.onload = function () {
         var res; try { res = JSON.parse(xhr.responseText); } catch (e) { res = { success: false, error: T('Unexpected answer from the server ({status})', { status: xhr.status }) }; }
-        if (!res.success) { rows.forEach(function (r) { fail(r, res.error || T('Upload failed')); }); return; }
-        var imgs = res.data.images || [res.data], errs = res.data.errors || [];
-        var used = 0;
+        var why = {}, used = 0; // two files can have the same name: the place in the upload says which one it is
+        ((res.success ? res.data.errors : res.errors) || []).forEach(function (x) { why[x.index] = x.error; });
+        if (!res.success) { rows.forEach(function (r, i) { fail(r, why[i] || res.error || T('Upload failed')); }); job.done = true; upTick(); return; }
+        var imgs = res.data.images || [res.data];
         rows.forEach(function (r, i) {
-          var err = errs.filter(function (x) { return x.file === (files[i] ? files[i].name : url); })[0];
-          if (err) { fail(r, err.error); return; }
-          if (imgs[used]) done(r, imgs[used++]);
+          if (why[i] || !imgs[used]) fail(r, why[i] || T('Upload failed')); else done(r, imgs[used++]);
         });
         if (res.data.album_url && !albumId && (imgs.length > 1 || ticket)) {
           $('#album-banner').classList.remove('hide');
@@ -849,7 +859,7 @@
       if (dlg.returnValue !== 'send') return;
       var f = $('#report-form'), fd = new FormData(f);
       if (!fd.get('reason')) return;
-      fetch('/report/' + f.dataset.id, { method: 'POST', body: fd, headers: { Accept: 'application/json' } })
+      net('/report/' + f.dataset.id, { method: 'POST', body: fd, headers: { Accept: 'application/json' } })
         .then(function (r) { return r.json(); })
         .then(function (j) { toast(j.success ? T('Thanks, the moderators will take a look.') : (j.error || T('Could not send the report')), !j.success); })
         .catch(function () { toast(T('Could not send the report'), true); });
@@ -858,7 +868,7 @@
   }
 
   function api(method, path, body) {
-    return fetch(path, { method: method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    return net(path, { method: method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) {
         // nginx or Cloudflare can answer with an HTML page (file too large, timeout): say what happened.
         return r.json().catch(function () { throw new Error(r.status === 413 ? T('That is too large for the server') : T('The server answered {status}. Try again in a moment.', { status: r.status })); });
@@ -977,7 +987,7 @@
     if (mk) mk.addEventListener('click', function () {
       var ids = picked().map(function (c) { return c.value; });
       if (!ids.length) return toast(T('Select some images first'), true);
-      phPrompt({ title: T('Name for the new album ({n} images)', { n: ids.length }), value: '', maxlength: 120, anchor: mk })
+      phPrompt({ title: T('Name for the new album ({n} images):', { n: ids.length }), value: '', maxlength: 120, anchor: mk })
         .then(function (t) {
           if (t === null) return;
           api('POST', '/api/v1/albums', { title: t, ids: ids }).then(function (d) { location.href = '/a/' + d.id + '/edit'; }, function (e) { toast(e.message, true); });
@@ -1277,5 +1287,5 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function () {});
 
   // relative times refresh themselves
-  $$('time[datetime]').forEach(function (t) { t.title = new Date(t.getAttribute('datetime')).toLocaleString(); });
+  $$('time[datetime]').forEach(function (t) { t.title = new Date(t.getAttribute('datetime')).toLocaleString(LANG); });
 })();

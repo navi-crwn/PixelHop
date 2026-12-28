@@ -287,7 +287,7 @@ tools/            the optional AI service
 deploy/           nginx and systemd examples
 ```
 
-`make test` runs `go vet` and the tests, and `make build` makes `./pixelhop`. `scripts/readme-images.mjs` re-renders the README screenshots from a running instance (see the comment at the top of the file). `python3 scripts/build-changelog.py --repo PixelHop` rebuilds `web/changelog.json`, the data behind the `/changelog` page, from `CHANGELOG.md` (plain language, one entry per release); it needs no network and no `gh`, and `make check-changelog` fails when the file is not plain or not current.
+`make test` runs `go vet` and the tests, and `make build` makes `./pixelhop`. `node --test tests/browser.mjs` then checks the pages in Chrome (it needs `playwright-core`; see the top of the file). `scripts/readme-images.mjs` re-renders the README screenshots from a running instance (see the comment at the top of the file). `python3 scripts/build-changelog.py --repo PixelHop` rebuilds `web/changelog.json`, the data behind the `/changelog` page, from `CHANGELOG.md` (plain language, one entry per release); it needs no network and no `gh`, and `make check-changelog` fails when the file is not plain or not current.
 
 ## FAQ
 

@@ -15,7 +15,7 @@
         URL.revokeObjectURL(url);
         createImageBitmap(c).then(resolve, reject);
       };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('svg')); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error()); };
       img.src = url;
     });
   }

@@ -22,6 +22,7 @@ installed() {   # an install that belongs to the hub in $tmp/hub and runs on por
   stub go 'echo go version go1.99.0 linux/amd64'; stub curl 'echo "$*" >>"'"$tmp"'/asked"'; stub docker :
   stub git 'case "$*" in *clone*) echo "$*" >>"'"$tmp"'/cloned"; exit 1;; esac; echo v1'
   stub php 'echo "$*" >>"'"$tmp"'/php"; case "$*" in *list*) echo "hop:app-add x";; *) echo '"$secret"';; esac'
+  stub sqlite3 'case "$2" in .backup*) to=$(printf %s "${2#.backup }" | tr -d "\047"); cp "$1" "$to";; *) echo ok;; esac'
   printf '#!/bin/sh\nsleep 5\n' >"$tmp/app/bin/pixelhop"; chmod +x "$tmp/app/bin/pixelhop"
   cp "$root/install.sh" "$tmp/app/"; echo 'module x' >"$tmp/app/go.mod"
   echo 'APP_URL=http://localhost:18930' >"$tmp/hub/.env"; : >"$tmp/hub/artisan"; rm -f "$tmp/asked" "$tmp/cloned" "$tmp/php"
