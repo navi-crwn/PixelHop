@@ -194,14 +194,17 @@ func (a *App) hopMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The same gate as a normal upload: read-only mode and free disk space, and one upload admitted at a time.
+	// The same gate as a normal upload: read-only mode and free disk space, and a few uploads at a time for one member.
 	if a.readOnly(r) {
 		w.Header().Set("Retry-After", "300")
 		hopFail(w, http.StatusServiceUnavailable, "read_only", "PixelHop is paused for maintenance.")
 		return
 	}
-	a.uploadMu.Lock()
-	defer a.uploadMu.Unlock()
+	who := "u:" + strconv.FormatInt(u.ID, 10)
+	if !a.sending.lock(r.Context(), who) {
+		return
+	}
+	defer a.sending.unlock(who)
 	if !a.storageAvailable(int64(len(body))) {
 		w.Header().Set("Retry-After", "60")
 		hopFail(w, http.StatusInsufficientStorage, "storage_full", "PixelHop is short of disk space.")
@@ -230,6 +233,9 @@ func (a *App) hopMedia(w http.ResponseWriter, r *http.Request) {
 	}()
 	var ue userError
 	switch {
+	case errors.As(err, new(busyError)):
+		w.Header().Set("Retry-After", "30")
+		hopFail(w, http.StatusServiceUnavailable, "busy", "Try again in a moment.")
 	case errors.Is(err, errBlockedFile):
 		hopFail(w, http.StatusForbidden, "blocked_file", "This file is not allowed on this server.")
 	case errors.As(err, &ue):
@@ -241,6 +247,7 @@ func (a *App) hopMedia(w http.ResponseWriter, r *http.Request) {
 		if !dup {
 			a.audit(r.WithContext(ctx), "media.store", im.ID, map[string]any{"user": u.ID, "bytes": im.Size})
 		}
+		w.Header().Set("Content-Type", "application/json")
 		if !dup {
 			w.WriteHeader(http.StatusCreated)
 		}

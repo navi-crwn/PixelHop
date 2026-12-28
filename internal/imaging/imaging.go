@@ -4,6 +4,7 @@ package imaging
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -12,10 +13,8 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
-	"runtime"
 
 	_ "golang.org/x/image/bmp"
-	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
 
@@ -63,10 +62,6 @@ type Processed struct {
 	Color    string // average color as #rrggbb
 }
 
-// decodeSlots caps how many large images are decoded at once, so a burst of
-// uploads can't push a small server out of memory.
-var decodeSlots = make(chan struct{}, max(2, runtime.NumCPU()))
-
 const ThumbSize = 480
 
 // Process validates data, strips its metadata and renders a thumbnail.
@@ -83,13 +78,24 @@ func Process(data []byte, maxPixels int64) (*Processed, error) {
 		return nil, errors.New("image has no pixels")
 	}
 	if int64(cfg.Width)*int64(cfg.Height) > maxPixels {
-		return nil, fmt.Errorf("image is too large (%d×%d); the limit is %d megapixels", cfg.Width, cfg.Height, maxPixels/1_000_000)
+		return nil, tooLarge(cfg, maxPixels/1_000_000)
+	}
+	side := 1
+	if kind == "jpeg" {
+		side = jpegOrientation(data)
+	}
+	need := needs(kind, data, cfg, side > 1 && side <= 8)
+	if mp := tooMuch(need, cfg, maxPixels); mp > 0 {
+		return nil, tooLarge(cfg, mp)
 	}
 
 	p := &Processed{Format: formats[kind], Width: cfg.Width, Height: cfg.Height}
 
-	decodeSlots <- struct{}{}
-	defer func() { <-decodeSlots }()
+	done, err := room.Take(context.Background(), need)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 
 	var img image.Image
 	if kind == "gif" {
@@ -104,15 +110,18 @@ func Process(data []byte, maxPixels int64) (*Processed, error) {
 
 	switch kind {
 	case "jpeg":
-		if o := jpegOrientation(data); o > 1 && o <= 8 {
+		if side > 1 && side <= 8 {
 			// Stripping EXIF would lose the rotation flag, so bake the rotation
 			// into the pixels instead.
-			img = orient(img, o)
+			img = orient(img, side)
 			var buf bytes.Buffer
 			if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 92}); err != nil {
 				return nil, err
 			}
 			p.Data = buf.Bytes()
+			if _, inks := img.(*image.CMYK); !inks { // those were turned into other colours
+				p.Data = withProfile(p.Data, data)
+			}
 			p.Width, p.Height = img.Bounds().Dx(), img.Bounds().Dy()
 		} else if out, ok := stripJPEGOK(data); ok {
 			p.Data = out
@@ -175,6 +184,37 @@ func reencode(img image.Image, kind string) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
+func tooLarge(cfg image.Config, megapixels int64) error {
+	return fmt.Errorf("image is too large (%d×%d); the limit is %d megapixels", cfg.Width, cfg.Height, megapixels)
+}
+
+// Decode reads a stored picture for making another size of it, with extra bytes for the result. work does everything that
+// needs the pixels; the memory is given back when it returns.
+func Decode(data []byte, extra int64, work func(image.Image) error) error {
+	kind, ok := Sniff(data)
+	if !ok {
+		return ErrUnsupported
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	need := decodeBytes(kind, data, cfg) + extra
+	if mp := tooMuch(need, cfg, 0); mp > 0 {
+		return tooLarge(cfg, mp)
+	}
+	done, err := room.Take(context.Background(), need)
+	if err != nil {
+		return err
+	}
+	defer done()
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	return work(img)
+}
+
 // Fit scales img down to fit in a size×size box (never up).
 func Fit(img image.Image, size int) image.Image {
 	b := img.Bounds()
@@ -192,7 +232,7 @@ func Fit(img image.Image, size int) image.Image {
 		h = size
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
+	Resize(dst, img, b)
 	return dst
 }
 
@@ -222,69 +262,145 @@ func average(img image.Image) string {
 	return fmt.Sprintf("#%02x%02x%02x", r/n, g/n, bl/n)
 }
 
-// orient applies an EXIF orientation (2..8) to img.
+// orient applies an EXIF orientation (2..8) to img. Photos stay in the colour planes they were decoded to: that takes a
+// quarter of the memory of RGBA, and saving them again changes less.
 func orient(img image.Image, o int) image.Image {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
-	var dst *image.RGBA
+	to := image.Rect(0, 0, w, h)
 	if o >= 5 {
-		dst = image.NewRGBA(image.Rect(0, 0, h, w))
-	} else {
-		dst = image.NewRGBA(image.Rect(0, 0, w, h))
+		to = image.Rect(0, 0, h, w)
 	}
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			var dx, dy int
-			switch o {
-			case 2:
-				dx, dy = w-1-x, y
-			case 3:
-				dx, dy = w-1-x, h-1-y
-			case 4:
-				dx, dy = x, h-1-y
-			case 5:
-				dx, dy = y, x
-			case 6:
-				dx, dy = h-1-y, x
-			case 7:
-				dx, dy = h-1-y, w-1-x
-			case 8:
-				dx, dy = y, w-1-x
+	switch m := img.(type) {
+	case *image.YCbCr:
+		ratio, ok := m.SubsampleRatio, true
+		if o >= 5 {
+			ratio, ok = map[image.YCbCrSubsampleRatio]image.YCbCrSubsampleRatio{
+				image.YCbCrSubsampleRatio444: image.YCbCrSubsampleRatio444, image.YCbCrSubsampleRatio420: image.YCbCrSubsampleRatio420,
+				image.YCbCrSubsampleRatio422: image.YCbCrSubsampleRatio440, image.YCbCrSubsampleRatio440: image.YCbCrSubsampleRatio422,
+			}[ratio]
+		}
+		if ok && b.Min == (image.Point{}) {
+			dst := image.NewYCbCr(to, ratio)
+			turn(dst.Y, dst.YStride, m.Y, m.YStride, w, h, 1, o)
+			cw, ch := chroma(m.SubsampleRatio, w, h)
+			turn(dst.Cb, dst.CStride, m.Cb, m.CStride, cw, ch, 1, o)
+			turn(dst.Cr, dst.CStride, m.Cr, m.CStride, cw, ch, 1, o)
+			return dst
+		}
+	case *image.Gray:
+		dst := image.NewGray(to)
+		turn(dst.Pix, dst.Stride, m.Pix, m.Stride, w, h, 1, o)
+		return dst
+	case *image.CMYK:
+		dst := image.NewCMYK(to)
+		turn(dst.Pix, dst.Stride, m.Pix, m.Stride, w, h, 4, o)
+		return dst
+	}
+	src, ok := img.(*image.RGBA)
+	if !ok {
+		src = image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(src, src.Bounds(), img, b.Min, draw.Src)
+	}
+	dst := image.NewRGBA(to)
+	turn(dst.Pix, dst.Stride, src.Pix, src.Stride, w, h, 4, o)
+	return dst
+}
+
+// chroma is the size of the colour planes of a w×h picture.
+func chroma(r image.YCbCrSubsampleRatio, w, h int) (cw, ch int) {
+	switch r {
+	case image.YCbCrSubsampleRatio422:
+		return (w + 1) / 2, h
+	case image.YCbCrSubsampleRatio420:
+		return (w + 1) / 2, (h + 1) / 2
+	case image.YCbCrSubsampleRatio440:
+		return w, (h + 1) / 2
+	case image.YCbCrSubsampleRatio411:
+		return (w + 3) / 4, h
+	case image.YCbCrSubsampleRatio410:
+		return (w + 3) / 4, (h + 1) / 2
+	}
+	return w, h
+}
+
+// turn copies a plane of w×h pixels of size bytes each, turned as the EXIF orientation says.
+func turn(dst []byte, dstStride int, src []byte, srcStride, w, h, size, o int) {
+	// Where pixel (0,0) goes, and how far one step to the right and one step down move the target.
+	start, right, down := 0, size, dstStride
+	switch o {
+	case 2:
+		start, right, down = (w-1)*size, -size, dstStride
+	case 3:
+		start, right, down = (h-1)*dstStride+(w-1)*size, -size, -dstStride
+	case 4:
+		start, right, down = (h-1)*dstStride, size, -dstStride
+	case 5:
+		start, right, down = 0, dstStride, size
+	case 6:
+		start, right, down = (h-1)*size, dstStride, -size
+	case 7:
+		start, right, down = (w-1)*dstStride+(h-1)*size, -dstStride, -size
+	case 8:
+		start, right, down = (w-1)*dstStride, -dstStride, size
+	}
+	const block = 64 // in squares, so that both sides stay in the processor's cache
+	for y0 := 0; y0 < h; y0 += block {
+		for x0 := 0; x0 < w; x0 += block {
+			for y := y0; y < min(y0+block, h); y++ {
+				s, d := y*srcStride+x0*size, start+y*down+x0*right
+				for x := x0; x < min(x0+block, w); x++ {
+					if size == 1 {
+						dst[d] = src[s]
+					} else {
+						copy(dst[d:d+size], src[s:s+size])
+					}
+					s, d = s+size, d+right
+				}
 			}
-			dst.Set(dx, dy, img.At(b.Min.X+x, b.Min.Y+y))
 		}
 	}
-	return dst
 }
 
 // Avatar turns any supported image into a square JPEG profile photo of
 // size×size, centred. Re-encoding drops every bit of metadata.
 func Avatar(data []byte, maxPixels int64, size int) ([]byte, error) {
-	if _, ok := Sniff(data); !ok {
+	kind, ok := Sniff(data)
+	if !ok {
 		return nil, ErrUnsupported
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("this file looks damaged: %w", err)
 	}
-	if int64(cfg.Width)*int64(cfg.Height) > maxPixels {
+	o := 1
+	if kind == "jpeg" {
+		o = jpegOrientation(data)
+	}
+	need := needs(kind, data, cfg, o > 1 && o <= 8)
+	if int64(cfg.Width)*int64(cfg.Height) > maxPixels || need > Memory {
 		return nil, errors.New("that image is too large for a profile photo")
 	}
-	decodeSlots <- struct{}{}
-	defer func() { <-decodeSlots }()
+	done, err := room.Take(context.Background(), need)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("this file looks damaged: %w", err)
 	}
-	if o := jpegOrientation(data); o > 1 && o <= 8 {
+	if o > 1 && o <= 8 {
 		img = orient(img, o)
 	}
 	b := img.Bounds()
 	side := min(b.Dx(), b.Dy())
 	x0, y0 := b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2
-	dst := image.NewRGBA(image.Rect(0, 0, size, size))
+	small := image.NewRGBA(image.Rect(0, 0, size, size))
+	Resize(small, img, image.Rect(x0, y0, x0+side, y0+side))
+	dst := image.NewRGBA(small.Rect)
 	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src) // transparent PNGs get a white background
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, image.Rect(x0, y0, x0+side, y0+side), draw.Over, nil)
+	draw.Draw(dst, dst.Bounds(), small, image.Point{}, draw.Over)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: 88}); err != nil {
 		return nil, err

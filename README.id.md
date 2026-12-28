@@ -99,9 +99,9 @@ PixelHop bekerja pada struktur file dan menyalin data gambar terkompresi apa ada
 
 | File | Yang terjadi |
 |---|---|
-| JPEG | EXIF (GPS, merek dan model kamera, nomor seri, tanggal pengambilan), XMP, IPTC, dan komentar dihapus. Profil warna dan segmen lain tetap ada. Foto yang EXIF-nya menyatakan terputar akan ditegakkan dan disimpan ulang sebagai JPEG dengan kualitas 92, tanpa profil warna. Ini satu-satunya kasus ketika piksel dikodekan ulang. |
-| PNG | Potongan teks, potongan EXIF, dan waktu modifikasi dihapus. Profil warna tetap ada. |
-| WebP | EXIF dan XMP dihapus dari file yang diperluas. File WebP sederhana tidak membawa metadata. |
+| JPEG | EXIF (GPS, merek dan model kamera, nomor seri, tanggal pengambilan), XMP, IPTC, dan komentar dihapus, begitu juga semua yang tidak diperlukan untuk menampilkan gambar: catatan pembuat kamera, serta gambar atau klip kedua yang ditaruh ponsel di belakang gambar pertama. Profil warna tetap ada. Foto yang EXIF-nya menyatakan terputar akan ditegakkan dan disimpan ulang sebagai JPEG dengan kualitas 92. Ini satu-satunya kasus ketika piksel dikodekan ulang. |
+| PNG | Hanya yang diperlukan untuk menampilkan gambar yang disimpan, termasuk animasi dan profil warna. Teks, EXIF, waktu modifikasi, bagian yang tidak dikenal, dan apa pun di belakang gambar dihapus. |
+| WebP | Hanya yang diperlukan untuk menampilkan gambar yang disimpan, termasuk animasi dan profil warna. EXIF, XMP, bagian yang tidak dikenal, dan apa pun di belakang gambar dihapus. |
 | GIF | Disimpan apa adanya. Tidak ada yang dihapus. |
 | BMP | Dikonversi ke PNG. |
 | HEIC, AVIF | Jika layanan AI disiapkan, dikonversi menjadi JPEG atau PNG tegak tanpa metadata. Jika tidak, unggahan ditolak. |
@@ -296,7 +296,7 @@ Bisa. Setel `PIXELHOP_GUEST_UPLOADS=false` atau `PIXELHOP_REGISTRATION=false`. D
 
 <details><summary>Seberapa besar kebutuhannya?</summary>
 
-Server kecil sudah cukup. Proses `pixelhop` yang baru dimulai memakai sekitar 60 MB memori di Linux, dan programnya sendiri berukuran sekitar 26 MB. Gambar besar didekode beberapa saja sekaligus, sehingga lonjakan unggahan tidak bisa menghabiskan seluruh memori.
+Server kecil sudah cukup. Proses `pixelhop` yang baru dimulai memakai sekitar 60 MB memori di Linux, dan programnya sendiri berukuran sekitar 26 MB. Sebelum membuka gambar, PixelHop menghitung dari kepala file berapa memori yang dibutuhkan. Semua yang terbuka bersamaan berbagi sekitar 770 MB; yang tidak muat menunggu paling lama 45 detik, lalu diminta mencoba lagi. Jadi siapkan 1 GB untuk server yang ramai, dan tambah 6,4 MB untuk setiap megapiksel di atas 80 kalau kamu menaikkan `PIXELHOP_MAX_MEGAPIXELS`.
 </details>
 
 ## Hosting sendiri

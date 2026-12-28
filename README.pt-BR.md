@@ -99,9 +99,9 @@ O PixelHop trabalha na estrutura do arquivo e copia os dados comprimidos da imag
 
 | Arquivo | O que acontece |
 |---|---|
-| JPEG | EXIF (GPS, marca e modelo da câmera, números de série, data da foto), XMP, IPTC e comentários são removidos. O perfil de cor e outros segmentos ficam. Uma foto cujo EXIF indica rotação é endireitada e salva de novo como JPEG com qualidade 92, sem perfil de cor. Esse é o único caso em que os pixels são recodificados. |
-| PNG | Blocos de texto, o bloco EXIF e a hora de modificação são removidos. O perfil de cor fica. |
-| WebP | EXIF e XMP são removidos de arquivos estendidos. Arquivos WebP simples não carregam metadados. |
+| JPEG | EXIF (GPS, marca e modelo da câmera, números de série, data da foto), XMP, IPTC e comentários são removidos, e também tudo o que não é preciso para mostrar a imagem: as notas dos fabricantes de câmeras e uma segunda imagem ou um clipe que o celular coloca atrás da primeira. O perfil de cor fica. Uma foto cujo EXIF indica rotação é endireitada e salva de novo como JPEG com qualidade 92. Esse é o único caso em que os pixels são recodificados. |
+| PNG | Só fica o que é preciso para mostrar a imagem, incluindo a animação e o perfil de cor. Texto, EXIF, a hora de modificação, partes desconhecidas e tudo o que vem depois da imagem são removidos. |
+| WebP | Só fica o que é preciso para mostrar a imagem, incluindo a animação e o perfil de cor. EXIF, XMP, partes desconhecidas e tudo o que vem depois da imagem são removidos. |
 | GIF | Guardado como foi enviado. Nada é removido. |
 | BMP | Convertido para PNG. |
 | HEIC, AVIF | Com o serviço de IA configurado, é convertido para JPEG ou PNG na vertical e sem metadados. Caso contrário, o envio é recusado. |
@@ -296,7 +296,7 @@ Pode. Defina `PIXELHOP_GUEST_UPLOADS=false` ou `PIXELHOP_REGISTRATION=false`. Co
 
 <details><summary>O que ele exige de recursos?</summary>
 
-Um servidor pequeno basta. Um processo `pixelhop` recém-iniciado usa cerca de 60 MB de memória no Linux, e o programa em si tem cerca de 26 MB. Imagens grandes são decodificadas poucas por vez, então uma rajada de envios não consegue usar toda a memória.
+Um servidor pequeno basta. Um processo `pixelhop` recém-iniciado usa cerca de 60 MB de memória no Linux, e o programa em si tem cerca de 26 MB. Antes de abrir uma imagem, ele calcula pelo cabeçalho do arquivo quanta memória ela precisa. Tudo o que está aberto ao mesmo tempo divide cerca de 770 MB; o que não cabe espera no máximo 45 segundos e depois recebe o pedido para tentar de novo. Reserve 1 GB para um servidor movimentado, e mais 6,4 MB para cada megapixel acima de 80 se você aumentar `PIXELHOP_MAX_MEGAPIXELS`.
 </details>
 
 ## A família HOP

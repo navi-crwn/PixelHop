@@ -1347,5 +1347,15 @@
   "docs.tr_writes": "Of those, uploads and changes (all but <code>GET</code>)",
   "docs.tr_pieces": "Pieces of big files, counted apart",
   "docs.limits_2": "Every answer to a call with a key says what is left: <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> and <code>RateLimit-Reset</code> (seconds), and the same as <code>X-RateLimit-…</code>, where the reset is a Unix time. Over the limit the call is not carried out: the answer is <code>429</code> with <code>Retry-After</code> and <code>retry_after</code> in the JSON, both in seconds. Calls answered with <code>401</code> or <code>403</code> don't count, but an address that sends {n} wrong keys in a minute has to wait.",
-  "docs.limits_3": "Uploads also have a limit per IP address; signed-in accounts get four times the guest limit. Accounts have a storage quota you can check at <code>/api/v1/me</code>."
+  "docs.limits_3": "Uploads also have a limit per IP address; signed-in accounts get four times the guest limit. Accounts have a storage quota you can check at <code>/api/v1/me</code>.",
+  "GPS location": "GPS location",
+  "camera details": "camera details",
+  "date taken": "date taken",
+  "editing software": "editing software",
+  "XMP data": "XMP data",
+  "IPTC data": "IPTC data",
+  "hidden comment": "hidden comment",
+  "embedded text": "embedded text",
+  "second picture or clip in the file": "second picture or clip in the file",
+  "The server is busy with other pictures right now. Please try again in a minute.": "The server is busy with other pictures right now. Please try again in a minute."
 }

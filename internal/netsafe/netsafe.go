@@ -77,44 +77,43 @@ var client = &http.Client{
 	},
 }
 
-// Fetch downloads at most limit bytes from a public http(s) URL.
-func Fetch(ctx context.Context, raw string, limit int64) ([]byte, string, error) {
+// Fetch downloads at most limit bytes from a public http(s) URL into w and returns the path in the URL and the size.
+func Fetch(ctx context.Context, raw string, limit int64, w io.Writer) (name string, n int64, err error) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, "", errors.New("enter a full http:// or https:// link")
+		return "", 0, errors.New("enter a full http:// or https:// link")
 	}
 	if p := u.Port(); p != "" && p != "80" && p != "443" && p != "8080" && p != "8443" {
-		return nil, "", ErrBlocked
+		return "", 0, ErrBlocked
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, "", err
+		return "", 0, err
 	}
 	req.Header.Set("User-Agent", "PixelHop/3 (+https://github.com/navi-crwn/pixelhop)")
 	req.Header.Set("Accept", "image/*")
 	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(err, ErrBlocked) {
-			return nil, "", ErrBlocked
+			return "", 0, ErrBlocked
 		}
-		return nil, "", fmt.Errorf("couldn't download that link")
+		return "", 0, fmt.Errorf("couldn't download that link")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("that link answered %s", resp.Status)
+		return "", 0, fmt.Errorf("that link answered %s", resp.Status)
 	}
 	if resp.ContentLength > limit {
-		return nil, "", fmt.Errorf("that image is larger than %d MB", limit>>20)
+		return "", 0, fmt.Errorf("that image is larger than %d MB", limit>>20)
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	n, err = io.Copy(w, io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, "", fmt.Errorf("download interrupted")
+		return "", 0, fmt.Errorf("download interrupted")
 	}
-	if int64(len(b)) > limit {
-		return nil, "", fmt.Errorf("that image is larger than %d MB", limit>>20)
+	if n > limit {
+		return "", 0, fmt.Errorf("that image is larger than %d MB", limit>>20)
 	}
-	name := u.Path
-	return b, name, nil
+	return u.Path, n, nil
 }
 
 // Post sends body to a public https URL (webhooks) through the same guard as

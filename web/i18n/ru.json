@@ -1347,5 +1347,15 @@
   "docs.tr_writes": "Из них загрузки и изменения (всё, кроме <code>GET</code>)",
   "docs.tr_pieces": "Части больших файлов, считаются отдельно",
   "docs.limits_2": "Каждый ответ на вызов с ключом сообщает остаток: <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> и <code>RateLimit-Reset</code> (секунды), и то же в <code>X-RateLimit-…</code>, где сброс указан как время Unix. Сверх лимита вызов не выполняется: приходит <code>429</code> с <code>Retry-After</code> и <code>retry_after</code> в JSON, оба в секундах. Вызовы с ответом <code>401</code> или <code>403</code> не считаются, но адрес, который за минуту прислал {n} неверных ключей, должен подождать.",
-  "docs.limits_3": "Для загрузок есть и лимит на IP-адрес; у вошедших в аккаунт он в четыре раза больше гостевого. У аккаунтов есть квота хранилища, её можно узнать в <code>/api/v1/me</code>."
+  "docs.limits_3": "Для загрузок есть и лимит на IP-адрес; у вошедших в аккаунт он в четыре раза больше гостевого. У аккаунтов есть квота хранилища, её можно узнать в <code>/api/v1/me</code>.",
+  "GPS location": "координаты GPS",
+  "camera details": "данные камеры",
+  "date taken": "дата съёмки",
+  "editing software": "программа обработки",
+  "XMP data": "данные XMP",
+  "IPTC data": "данные IPTC",
+  "hidden comment": "скрытый комментарий",
+  "embedded text": "встроенный текст",
+  "second picture or clip in the file": "второе изображение или клип в файле",
+  "The server is busy with other pictures right now. Please try again in a minute.": "Сервер сейчас обрабатывает другие изображения. Попробуйте ещё раз через минуту."
 }

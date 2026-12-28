@@ -27,6 +27,11 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 
 ### Fixed
 
+- **Uploading while somebody else has a slow connection.** Uploads no longer wait for each other. Before, one person sending a file slowly held up the uploads of the whole site.
+- **Big pictures, resizing by address and profile photos.** The memory for a picture is counted before it is opened, so many big ones at once now wait for their turn, and after 45 seconds the site asks you to try again. A photo taken sideways needs far less memory than before. Kinds of files that take much more memory have a lower limit: a 16-bit PNG may have 67 megapixels, other pictures 80 as before.
+- **Resizing by address.** Adding ?w= to the link of a WebP picture now works on servers without the AI service too; you get a JPEG, or a PNG when parts are see-through. A picture keeps its 24 newest sizes, and asking for another one always works. Before, it was refused once there were 24.
+- **Photos taken sideways.** They keep their colour profile when they are turned upright, so photos from an iPhone keep their full colours.
+- **Page of a picture, "Removed".** It now lists the hidden data that was taken out, in your language. Before, the list never appeared.
 - **Running install.sh again.** It now keeps the port, the folder of your files, the site name, the way it runs and the hub of the install that is there. Before, "./install.sh -y" ignored the hub you had joined and started to install a new, empty one next to it. An option without its value now says so.
 - **Site names and settings with special characters, on your own server.** install.sh and update.sh now keep a name such as "Tom & Mia's" or a secret with $ or a backslash as you typed it. Before, start.sh could stop on such a line, or the value changed when you ran the script again.
 - **Signing out on your own server.** With a hub without https, such as http://localhost:8000 or an address in your home network, signing out now goes through every app. Before, it stopped at PixelHop. On a domain like example.co.uk, a prepared sign-out link can no longer send you to somebody else's site.
@@ -41,6 +46,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Top bar on a phone.** The buttons lay over the PixelHop name, most of all on a site connected to HOP ID. A phone now shows only the logo.
 - **Home page on a narrow phone.** In German, French, Portuguese and Russian the upload buttons stuck out of their box and the page could slide sideways. They now take two rows.
 - **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.
+- **Running PixelHop with systemd.** The service starts again after two seconds however often it stopped, and a video converter that runs out of memory no longer takes the site down. If you copied deploy/pixelhop.service by hand, copy it again.
 - **IP bans from Imperium.** A ban with an end date now ends on that date, and the list shows it. Before, PixelHop ignored the date and the address stayed blocked until somebody lifted the ban. A date that is not in the future is refused.
 - **IP bans.** A visitor who cut the connection at the wrong moment could switch off every ban for up to 30 seconds. Bans now stay on.
 - **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
@@ -69,6 +75,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 ### Security
 
 - **API keys.** A key no longer opens the pages of your account (dashboard, settings, making more keys, deleting the account). It works for the API only.
+- **Photos with a second picture inside.** Phones can put a second picture or a short clip behind a photo, with its own location and camera details. PixelHop now removes that part, and everything else in a JPEG, PNG or WebP file that is not needed to show the picture. Before, it was stored with the photo.
 - **Videos.** A video that does not fit in an MP4 file (some WebM and camera files) now loses its location and dates as well. If they can't be removed, the upload is refused. Before, such a video was stored as it came.
 - **Limits and blocked addresses.** A visitor can no longer pretend to have another address by sending Cloudflare's header: it counts only when Cloudflare made the connection. Nothing has to change in your nginx or Cloudflare settings. An IPv6 visitor now counts by connection (the /64 block), so changing the address inside it does not give a new allowance, and a block on one address holds for all of it.
 - **Content warnings set by a moderator.** The owner of a file or album can no longer remove them, also not by uploading the file again or taking it out of the album, and the edit form says why.

@@ -222,6 +222,12 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		return nil, "", false, err
 	}
 	defer os.RemoveAll(work)
+	// The programs below read whole frames and pages: they count as pictures. Given back before the poster is read.
+	room, err := imaging.Reserve(ctx, mediaMemory)
+	if err != nil {
+		return nil, "", false, a.busy(ctx, err)
+	}
+	defer room()
 
 	file, mime, ext := src, "", ""
 	var w, h int
@@ -262,7 +268,7 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 			at = "0"
 		}
 		poster := filepath.Join(work, "poster.jpg")
-		if err := run(ctx, time.Minute, "ffmpeg", "-v", "error", "-y", "-ss", at, "-i", file, "-frames:v", "1",
+		if err := run(ctx, time.Minute, "ffmpeg", "-v", "error", "-y", "-threads", "2", "-ss", at, "-i", file, "-frames:v", "1",
 			"-vf", "scale='min(960,iw)':-2", "-q:v", "4", poster); err == nil {
 			thumb, _ = os.ReadFile(poster)
 		}
@@ -287,6 +293,7 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		}
 	}
 
+	room()
 	color := "#1b1f2a"
 	thumbBytes := placeholderThumb(kind)
 	if len(thumb) > 0 {
@@ -484,7 +491,7 @@ func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	out := filepath.Join(work, "out.mp4")
 	// Longest side at most 1280 px, at most 30 fps, H.264 + AAC: plays on any phone.
 	scale := "scale='if(gte(iw,ih),min(1280,iw),-2)':'if(gte(iw,ih),-2,min(1280,ih))'"
-	args := []string{"-n", "10", "ffmpeg", "-v", "error", "-y", "-i", in, "-map", "0:v:0", "-map", "0:a:0?",
+	args := []string{"-n", "10", "ffmpeg", "-v", "error", "-y", "-threads", "2", "-i", in, "-map", "0:v:0", "-map", "0:a:0?",
 		"-map_metadata", "-1", "-vf", scale, "-fpsmax", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
 		"-pix_fmt", "yuv420p", "-threads", "2", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", out}
 	if err := run(ctx, 45*time.Minute, "nice", args...); err != nil {

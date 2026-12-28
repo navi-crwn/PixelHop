@@ -76,24 +76,23 @@ func (a *App) guestAlbumFull(r *http.Request, max int) userError {
 	return userError{a.tr(r, "Guest albums hold up to {n} images. Create a free account to remove this limit: {url}", "n", max, "url", a.signUpURL())}
 }
 
-// guestDailyRoom says how many more files the guest behind r may store in
-// the next 24 hours (a negative number means no limit), and, when none, the
-// error to answer with.
-func (a *App) guestDailyRoom(r *http.Request) (int, error) {
+// guestDailyRoom returns nil while the guest behind r may store another file, and the error to answer with when the
+// share of the last 24 hours is used up.
+func (a *App) guestDailyRoom(r *http.Request) error {
 	ctx := r.Context()
 	max := a.guestDailyMax(ctx)
 	if max <= 0 {
-		return -1, nil
+		return nil
 	}
 	n, oldest := a.db.GuestUploads(ctx, guestKey(r), time.Now().Add(-guestDay).Unix())
 	if n < max {
-		return max - n, nil
+		return nil
 	}
 	retry := time.Until(time.Unix(oldest, 0).Add(guestDay))
 	if retry < time.Minute {
 		retry = time.Minute
 	}
-	return 0, rateError{
+	return rateError{
 		userError{a.tr(r, "Guests can upload {n} files a day from one address. Create a free account to remove this limit: {url}", "n", max, "url", a.signUpURL())},
 		retry,
 	}
@@ -109,7 +108,7 @@ func (a *App) countGuestUpload(r *http.Request) {
 // guestDayUsedUp answers a guest whose address stored its day's share of
 // files (429, Retry-After) and reports whether it did.
 func (a *App) guestDayUsedUp(w http.ResponseWriter, r *http.Request) bool {
-	_, err := a.guestDailyRoom(r)
+	err := a.guestDailyRoom(r)
 	if err == nil {
 		return false
 	}

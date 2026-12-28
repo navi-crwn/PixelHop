@@ -99,9 +99,9 @@ PixelHop travaille sur la structure du fichier et copie telles quelles les donn�
 
 | Fichier | Ce qui se passe |
 |---|---|
-| JPEG | L'EXIF (GPS, marque et modèle de l'appareil, numéros de série, date de prise de vue), le XMP, l'IPTC et les commentaires sont retirés. Le profil colorimétrique et les autres segments sont conservés. Une photo dont l'EXIF indique une rotation est redressée puis enregistrée de nouveau en JPEG avec la qualité 92, sans profil colorimétrique. C'est le seul cas où les pixels sont réencodés. |
-| PNG | Les blocs de texte, le bloc EXIF et l'heure de modification sont retirés. Le profil colorimétrique est conservé. |
-| WebP | L'EXIF et le XMP sont retirés des fichiers étendus. Les fichiers WebP simples ne portent pas de métadonnées. |
+| JPEG | L'EXIF (GPS, marque et modèle de l'appareil, numéros de série, date de prise de vue), le XMP, l'IPTC et les commentaires sont retirés, ainsi que tout ce qui ne sert pas à afficher l'image : les notes des fabricants d'appareils et une seconde image ou un clip que le téléphone place derrière la première. Le profil colorimétrique est conservé. Une photo dont l'EXIF indique une rotation est redressée puis enregistrée de nouveau en JPEG avec la qualité 92. C'est le seul cas où les pixels sont réencodés. |
+| PNG | Seul ce qui sert à afficher l'image est conservé, y compris l'animation et le profil colorimétrique. Le texte, l'EXIF, l'heure de modification, les parties inconnues et tout ce qui suit l'image sont retirés. |
+| WebP | Seul ce qui sert à afficher l'image est conservé, y compris l'animation et le profil colorimétrique. L'EXIF, le XMP, les parties inconnues et tout ce qui suit l'image sont retirés. |
 | GIF | Conservé tel qu'il a été envoyé. Rien n'est retiré. |
 | BMP | Converti en PNG. |
 | HEIC, AVIF | Si le service d'IA est configuré, converti en JPEG ou PNG redressé et sans métadonnées. Sinon, le téléversement est refusé. |
@@ -296,7 +296,7 @@ Oui. Définissez `PIXELHOP_GUEST_UPLOADS=false` ou `PIXELHOP_REGISTRATION=false`
 
 <details><summary>De quelles ressources a-t-il besoin ?</summary>
 
-Un petit serveur suffit. Un processus `pixelhop` fraîchement lancé utilise environ 60 Mo de mémoire sous Linux, et le programme lui-même pèse environ 26 Mo. Les grandes images sont décodées quelques-unes à la fois : une rafale de téléversements ne peut donc pas épuiser la mémoire.
+Un petit serveur suffit. Un processus `pixelhop` fraîchement lancé utilise environ 60 Mo de mémoire sous Linux, et le programme lui-même pèse environ 26 Mo. Avant d'ouvrir une image, il calcule à partir de l'en-tête du fichier la mémoire nécessaire. Tout ce qui est ouvert en même temps se partage environ 770 Mo ; ce qui ne tient pas attend 45 secondes au plus, puis un message demande de réessayer. Prévoyez donc 1 Go pour un serveur très fréquenté, et 6,4 Mo de plus par mégapixel au-delà de 80 si vous augmentez `PIXELHOP_MAX_MEGAPIXELS`.
 </details>
 
 ## Auto-hébergement

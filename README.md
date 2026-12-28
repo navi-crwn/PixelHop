@@ -95,9 +95,9 @@ PixelHop works on the file's structure and copies the compressed picture data un
 
 | File | What happens |
 |---|---|
-| JPEG | EXIF (GPS, camera make and model, serial numbers, date taken), XMP, IPTC and comments are removed. The colour profile and other segments stay. A photo whose EXIF says it is rotated is turned upright and saved again as JPEG at quality 92, without a colour profile. This is the one case where pixels are re-encoded. |
-| PNG | Text chunks, the EXIF chunk and the modification time are removed. The colour profile stays. |
-| WebP | EXIF and XMP are removed from extended files. Simple WebP files carry no metadata. |
+| JPEG | EXIF (GPS, camera make and model, serial numbers, date taken), XMP, IPTC and comments are removed, and so is everything else that is not needed to show the picture: the notes of camera makers, and a second picture or a clip that a phone puts behind the first one. The colour profile stays. A photo whose EXIF says it is rotated is turned upright and saved again as JPEG at quality 92. This is the one case where pixels are re-encoded. |
+| PNG | Only what is needed to show the picture stays, animation and colour profile included. Text, EXIF, the modification time, unknown parts and anything behind the picture are removed. |
+| WebP | Only what is needed to show the picture stays, animation and colour profile included. EXIF, XMP, unknown parts and anything behind the picture are removed. |
 | GIF | Stored as uploaded. Nothing is removed. |
 | BMP | Converted to PNG. |
 | HEIC, AVIF | Converted to upright JPEG or PNG without metadata, when the AI service is set up. Otherwise the upload is refused. |
@@ -174,7 +174,7 @@ Settings are environment variables, and all of them are optional. [`.env.example
 | `PIXELHOP_GUEST_TTL_DAYS` | `30` | Days a new guest upload stays online (0 = until deleted); older files are not changed; also a control center setting |
 | `PIXELHOP_SHARE_STORAGE` | `true` | One stored file when different people upload the same picture; each keeps their own link, owner and expiry (false = every upload stores its own copy); files already stored are not changed; also a control center setting |
 | `PIXELHOP_MAX_BATCH` | `20` | Files per upload request |
-| `PIXELHOP_MAX_MEGAPIXELS` | `80` | Largest image accepted, by width times height |
+| `PIXELHOP_MAX_MEGAPIXELS` | `80` | Largest image accepted, by width times height. Files that need more memory per pixel have a lower limit, such as 67 for a 16-bit PNG |
 | `PIXELHOP_UPLOADS_PER_MINUTE` | `30` | Rate limit per address |
 | `PIXELHOP_DEFAULT_QUOTA_MB` | `128` | Storage for each new account; accounts that exist keep theirs |
 | `PIXELHOP_GUEST_UPLOADS` | `true` | Allow uploads without an account |
@@ -300,7 +300,7 @@ Yes. Set `PIXELHOP_GUEST_UPLOADS=false` or `PIXELHOP_REGISTRATION=false`. With t
 
 <details><summary>How much does it need?</summary>
 
-A small server is enough. A fresh `pixelhop` process uses about 60 MB of memory on Linux, and the program itself is about 26 MB. Large images are decoded a few at a time, so a burst of uploads cannot use all memory.
+A small server is enough. A fresh `pixelhop` process uses about 60 MB of memory on Linux, and the program itself is about 26 MB. Before it opens a picture it works out from the file's header how much memory that takes. Everything that is open at the same time shares about 770 MB; whoever does not fit waits, for 45 seconds at most, and is then asked to try again. So plan 1 GB for a busy server, and 6.4 MB more for every megapixel above 80 when you raise `PIXELHOP_MAX_MEGAPIXELS`.
 </details>
 
 ## Self-hosting

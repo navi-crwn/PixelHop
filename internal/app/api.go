@@ -83,6 +83,11 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 			} else if errors.As(err, new(signInError)) {
 				code = http.StatusUnauthorized
 			}
+			var busy busyError
+			if errors.As(err, &busy) {
+				w.Header().Set("Retry-After", "60")
+				code = busy.code
+			}
 			apiError(w, code, ue.msg)
 			return
 		}
@@ -92,8 +97,9 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var images []map[string]any
-	var errs []map[string]string
-	for _, res := range results {
+	var errs []map[string]any
+	code := http.StatusBadRequest
+	for i, res := range results {
 		if res.Err != nil {
 			msg := res.Err.Error()
 			var ue userError
@@ -101,7 +107,12 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 				a.log.Error("upload", "file", res.Name, "err", res.Err)
 				msg = "couldn't save this file"
 			}
-			errs = append(errs, map[string]string{"file": res.Name, "error": msg})
+			var busy busyError
+			if errors.As(res.Err, &busy) {
+				code = busy.code
+			}
+			// index: two files of one upload can have the same name
+			errs = append(errs, map[string]any{"file": res.Name, "index": i, "error": msg})
 			continue
 		}
 		m := a.imageJSON(res.Image)
@@ -114,9 +125,12 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 	if len(images) == 0 {
 		msg := a.tr(r, "Upload failed.")
 		if len(errs) > 0 {
-			msg = errs[0]["error"]
+			msg = errs[0]["error"].(string)
 		}
-		apiError(w, http.StatusBadRequest, msg)
+		if code != http.StatusBadRequest {
+			w.Header().Set("Retry-After", "30")
+		}
+		apiError(w, code, msg)
 		return
 	}
 
@@ -273,7 +287,7 @@ func (a *App) apiStats(w http.ResponseWriter, r *http.Request) {
 	apiOK(w, map[string]any{"images": n, "views": views, "version": Version})
 }
 
-// removedList turns "gps,camera" into ["gps","camera"] (empty list, not null).
+// removedList puts "gps,camera" into words for the API (empty list, not null).
 func removedList(s string) []string {
 	out := []string{}
 	for _, k := range strings.Split(s, ",") {
@@ -290,4 +304,5 @@ func removedList(s string) []string {
 var removedWords = map[string]string{
 	"gps": "GPS location", "camera": "camera details", "date": "date taken", "software": "editing software",
 	"xmp": "XMP data", "iptc": "IPTC data", "comment": "hidden comment", "text": "embedded text",
+	"extra": "second picture or clip in the file",
 }

@@ -1347,5 +1347,15 @@
   "docs.tr_writes": "そのうちアップロードと変更（<code>GET</code> 以外）",
   "docs.tr_pieces": "大きなファイルの分割部分（別に数えます）",
   "docs.limits_2": "キー付きの呼び出しには、残りを示す <code>RateLimit-Limit</code>、<code>RateLimit-Remaining</code>、<code>RateLimit-Reset</code>（秒）が返ります。<code>X-RateLimit-…</code> にも同じ値が入り、リセットは Unix 時刻です。上限を超えた呼び出しは実行されず、<code>Retry-After</code> と JSON の <code>retry_after</code>（どちらも秒）付きの <code>429</code> が返ります。<code>401</code> または <code>403</code> の呼び出しは数えませんが、1分間に間違ったキーを {n} 回送ったアドレスは待つ必要があります。",
-  "docs.limits_3": "アップロードには IP アドレスごとの上限もあり、ログイン中のアカウントはゲストの4倍です。アカウントの保存容量の上限は <code>/api/v1/me</code> で確認できます。"
+  "docs.limits_3": "アップロードには IP アドレスごとの上限もあり、ログイン中のアカウントはゲストの4倍です。アカウントの保存容量の上限は <code>/api/v1/me</code> で確認できます。",
+  "GPS location": "GPSの位置情報",
+  "camera details": "カメラの情報",
+  "date taken": "撮影日時",
+  "editing software": "編集ソフト",
+  "XMP data": "XMPデータ",
+  "IPTC data": "IPTCデータ",
+  "hidden comment": "隠れたコメント",
+  "embedded text": "埋め込まれたテキスト",
+  "second picture or clip in the file": "ファイル内の2枚目の画像またはクリップ",
+  "The server is busy with other pictures right now. Please try again in a minute.": "サーバーがほかの画像を処理しています。1分ほどしてからもう一度お試しください。"
 }

@@ -1347,5 +1347,15 @@
   "docs.tr_writes": "Dont envois et modifications (tout sauf <code>GET</code>)",
   "docs.tr_pieces": "Morceaux de gros fichiers, comptés à part",
   "docs.limits_2": "Chaque réponse à un appel avec clé dit ce qu'il reste : <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> et <code>RateLimit-Reset</code> (secondes), et la même chose en <code>X-RateLimit-…</code>, où la remise à zéro est une heure Unix. Au-delà de la limite, l'appel n'est pas exécuté : la réponse est <code>429</code> avec <code>Retry-After</code> et <code>retry_after</code> dans le JSON, tous deux en secondes. Les appels qui reçoivent <code>401</code> ou <code>403</code> ne comptent pas, mais une adresse qui envoie {n} mauvaises clés en une minute doit attendre.",
-  "docs.limits_3": "Les envois ont aussi une limite par adresse IP ; les comptes connectés ont quatre fois la limite des invités. Les comptes ont un quota de stockage, visible sur <code>/api/v1/me</code>."
+  "docs.limits_3": "Les envois ont aussi une limite par adresse IP ; les comptes connectés ont quatre fois la limite des invités. Les comptes ont un quota de stockage, visible sur <code>/api/v1/me</code>.",
+  "GPS location": "position GPS",
+  "camera details": "données de l’appareil photo",
+  "date taken": "date de prise de vue",
+  "editing software": "logiciel de retouche",
+  "XMP data": "données XMP",
+  "IPTC data": "données IPTC",
+  "hidden comment": "commentaire caché",
+  "embedded text": "texte intégré",
+  "second picture or clip in the file": "seconde image ou clip dans le fichier",
+  "The server is busy with other pictures right now. Please try again in a minute.": "Le serveur est occupé avec d’autres images. Réessayez dans une minute."
 }

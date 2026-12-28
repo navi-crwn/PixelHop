@@ -1347,5 +1347,15 @@
   "docs.tr_writes": "其中上传和更改（除 <code>GET</code> 外）",
   "docs.tr_pieces": "大文件分块，单独计算",
   "docs.limits_2": "使用密钥的每次调用都会返回剩余额度：<code>RateLimit-Limit</code>、<code>RateLimit-Remaining</code> 和 <code>RateLimit-Reset</code>（秒），<code>X-RateLimit-…</code> 中也有相同信息，其中重置时间为 Unix 时间。超出限制的调用不会执行，返回 <code>429</code>，附带 <code>Retry-After</code> 和 JSON 中的 <code>retry_after</code>，单位都是秒。返回 <code>401</code> 或 <code>403</code> 的调用不计入，但一分钟内发送 {n} 个错误密钥的地址需要等待。",
-  "docs.limits_3": "上传还有按 IP 地址计算的限制，已登录账号为访客限额的四倍。账号有存储配额，可在 <code>/api/v1/me</code> 查看。"
+  "docs.limits_3": "上传还有按 IP 地址计算的限制，已登录账号为访客限额的四倍。账号有存储配额，可在 <code>/api/v1/me</code> 查看。",
+  "GPS location": "GPS 位置",
+  "camera details": "相机信息",
+  "date taken": "拍摄日期",
+  "editing software": "编辑软件",
+  "XMP data": "XMP 数据",
+  "IPTC data": "IPTC 数据",
+  "hidden comment": "隐藏的注释",
+  "embedded text": "嵌入的文字",
+  "second picture or clip in the file": "文件中的第二张图片或片段",
+  "The server is busy with other pictures right now. Please try again in a minute.": "服务器正在处理其他图片，请一分钟后再试。"
 }

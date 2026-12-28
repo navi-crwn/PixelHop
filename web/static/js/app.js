@@ -541,7 +541,7 @@
       var inp = document.createElement('input'); inp.type = 'text'; inp.readOnly = true; inp.value = im.view_url;
       inp.addEventListener('focus', function () { inp.select(); });
       link.appendChild(inp); r.meta.appendChild(link);
-      if (im.removed && im.removed.length) { var rm = document.createElement('div'); rm.className = 'small muted'; rm.textContent = T('Removed hidden data: {list}', { list: im.removed.join(', ') }); r.meta.appendChild(rm); }
+      if (im.removed && im.removed.length) { var rm = document.createElement('div'); rm.className = 'small muted'; rm.textContent = T('Removed hidden data: {list}', { list: im.removed.map(function (w) { return T(w); }).join(', ') }); r.meta.appendChild(rm); }
       if (im.duplicate) { var s = document.createElement('div'); s.className = 'small muted'; s.textContent = T('You uploaded this before, here is the same link.'); r.meta.appendChild(s); }
       r.act.innerHTML = '<button class="btn sm primary" type="button"></button><button class="btn sm" type="button"></button><a class="btn sm" href="' + im.view_url + '"></a>';
       r.act.children[0].textContent = T('Copy'); r.act.children[1].textContent = T('Direct'); r.act.children[2].textContent = T('Open');

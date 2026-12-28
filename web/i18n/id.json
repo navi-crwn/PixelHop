@@ -1347,5 +1347,15 @@
   "docs.tr_writes": "Di antaranya, unggahan dan perubahan (semua selain <code>GET</code>)",
   "docs.tr_pieces": "Bagian file besar, dihitung terpisah",
   "docs.limits_2": "Setiap jawaban atas panggilan dengan kunci menyebut sisanya: <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, dan <code>RateLimit-Reset</code> (detik), juga sebagai <code>X-RateLimit-…</code>, dengan waktu reset berupa waktu Unix. Jika batas terlewati, panggilan tidak dijalankan: jawabannya <code>429</code> dengan <code>Retry-After</code> dan <code>retry_after</code> di JSON, keduanya dalam detik. Panggilan yang dijawab <code>401</code> atau <code>403</code> tidak dihitung, tetapi alamat yang mengirim {n} kunci salah dalam semenit harus menunggu.",
-  "docs.limits_3": "Unggahan juga dibatasi per alamat IP; akun yang masuk mendapat empat kali batas tamu. Akun punya kuota penyimpanan yang bisa dicek di <code>/api/v1/me</code>."
+  "docs.limits_3": "Unggahan juga dibatasi per alamat IP; akun yang masuk mendapat empat kali batas tamu. Akun punya kuota penyimpanan yang bisa dicek di <code>/api/v1/me</code>.",
+  "GPS location": "lokasi GPS",
+  "camera details": "detail kamera",
+  "date taken": "tanggal pengambilan",
+  "editing software": "aplikasi pengedit",
+  "XMP data": "data XMP",
+  "IPTC data": "data IPTC",
+  "hidden comment": "komentar tersembunyi",
+  "embedded text": "teks tersemat",
+  "second picture or clip in the file": "gambar atau klip kedua di dalam file",
+  "The server is busy with other pictures right now. Please try again in a minute.": "Server sedang sibuk mengolah gambar lain. Coba lagi sebentar lagi."
 }

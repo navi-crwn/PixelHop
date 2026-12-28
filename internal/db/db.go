@@ -411,10 +411,10 @@ func (d *DB) ImageStats(ctx context.Context, id string) ([]DayViews, []HostViews
 	return days, hosts
 }
 
-// Variants lists the resized copies made for an image.
+// Variants lists the resized copies made for an image, the oldest first.
 func (d *DB) Variants(ctx context.Context, imageID string) []string {
 	var out []string
-	rows, err := d.QueryContext(ctx, `SELECT key FROM variants WHERE image_id=?`, imageID)
+	rows, err := d.QueryContext(ctx, `SELECT key FROM variants WHERE image_id=? ORDER BY created_at, rowid`, imageID)
 	if err != nil {
 		return nil
 	}
@@ -429,6 +429,11 @@ func (d *DB) Variants(ctx context.Context, imageID string) []string {
 
 func (d *DB) AddVariant(ctx context.Context, imageID, key string, size int) {
 	d.ExecContext(ctx, `INSERT OR IGNORE INTO variants (image_id,key,size,created_at) VALUES (?,?,?,?)`, imageID, key, size, now())
+}
+
+// DeleteVariant forgets a resized copy whose file is gone.
+func (d *DB) DeleteVariant(ctx context.Context, imageID, key string) {
+	d.ExecContext(ctx, `DELETE FROM variants WHERE image_id=? AND key=?`, imageID, key)
 }
 
 // CountUsage adds one to today's counter for an action (e.g. an AI tool).

@@ -99,9 +99,9 @@ PixelHop arbeitet an der Dateistruktur und kopiert die komprimierten Bilddaten u
 
 | Datei | Was passiert |
 |---|---|
-| JPEG | EXIF (GPS, Kameramarke und -modell, Seriennummern, Aufnahmedatum), XMP, IPTC und Kommentare werden entfernt. Farbprofil und andere Segmente bleiben. Ein Foto, dessen EXIF eine Drehung angibt, wird aufgerichtet und mit Qualität 92 neu als JPEG gespeichert, ohne Farbprofil. Das ist der einzige Fall, in dem Pixel neu kodiert werden. |
-| PNG | Textblöcke, der EXIF-Block und die Änderungszeit werden entfernt. Das Farbprofil bleibt. |
-| WebP | EXIF und XMP werden aus erweiterten Dateien entfernt. Einfache WebP-Dateien enthalten keine Metadaten. |
+| JPEG | EXIF (GPS, Kameramarke und -modell, Seriennummern, Aufnahmedatum), XMP, IPTC und Kommentare werden entfernt, ebenso alles andere, was zum Anzeigen nicht nötig ist: die Notizen der Kamerahersteller und ein zweites Bild oder ein Clip, den ein Handy hinter das erste setzt. Das Farbprofil bleibt. Ein Foto, dessen EXIF eine Drehung angibt, wird aufgerichtet und mit Qualität 92 neu als JPEG gespeichert. Das ist der einzige Fall, in dem Pixel neu kodiert werden. |
+| PNG | Es bleibt nur, was zum Anzeigen nötig ist, samt Animation und Farbprofil. Text, EXIF, die Änderungszeit, unbekannte Teile und alles hinter dem Bild werden entfernt. |
+| WebP | Es bleibt nur, was zum Anzeigen nötig ist, samt Animation und Farbprofil. EXIF, XMP, unbekannte Teile und alles hinter dem Bild werden entfernt. |
 | GIF | Wird so gespeichert, wie es hochgeladen wurde. Es wird nichts entfernt. |
 | BMP | Wird in PNG umgewandelt. |
 | HEIC, AVIF | Wird bei eingerichtetem KI-Dienst in ein aufgerichtetes JPEG oder PNG ohne Metadaten umgewandelt. Sonst wird der Upload abgelehnt. |
@@ -296,7 +296,7 @@ Ja. Setze `PIXELHOP_GUEST_UPLOADS=false` oder `PIXELHOP_REGISTRATION=false`. Mit
 
 <details><summary>Was braucht es an Ressourcen?</summary>
 
-Ein kleiner Server genügt. Ein frisch gestarteter `pixelhop`-Prozess braucht unter Linux etwa 60 MB Arbeitsspeicher, und das Programm selbst ist etwa 26 MB groß. Große Bilder werden nur wenige gleichzeitig dekodiert, ein Schwung Uploads kann also nicht den ganzen Speicher aufbrauchen.
+Ein kleiner Server genügt. Ein frisch gestarteter `pixelhop`-Prozess braucht unter Linux etwa 60 MB Arbeitsspeicher, und das Programm selbst ist etwa 26 MB groß. Bevor es ein Bild öffnet, rechnet es aus dem Dateikopf aus, wie viel Speicher das braucht. Alles, was gleichzeitig offen ist, teilt sich etwa 770 MB; was nicht hineinpasst, wartet höchstens 45 Sekunden und bekommt dann die Bitte, es noch einmal zu versuchen. Plane also 1 GB für einen gut besuchten Server ein, und 6,4 MB mehr für jedes Megapixel über 80, wenn du `PIXELHOP_MAX_MEGAPIXELS` erhöhst.
 </details>
 
 ## Selbst hosten

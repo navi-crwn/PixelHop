@@ -32,9 +32,10 @@ var expiries = map[string]time.Duration{
 
 type uploadInput struct {
 	name           string
-	data           []byte
-	path           string // big videos and PDFs wait on disk instead of in memory
-	keep           bool   // the caller removes path itself
+	data           []byte                // one of these three holds the file
+	path           string                // on disk; the caller of storeImage removes it
+	fh             *multipart.FileHeader // a part of the form, not read yet
+	url            bool                  // name is an address to fetch
 	size           int64
 	err            error
 	contentWarning string
@@ -58,7 +59,10 @@ type userError struct{ msg string }
 func (e userError) Error() string { return e.msg }
 
 // busyError is a userError about trouble on our side: the same file may be fine in a minute.
-type busyError struct{ userError }
+type busyError struct {
+	userError
+	code int // what the API answers: 503, or 507 when the disk is the trouble
+}
 
 func (e busyError) Unwrap() error { return e.userError }
 
@@ -80,7 +84,10 @@ func (a *App) handleUpload(r *http.Request) ([]uploadResult, string, error) {
 
 	maxBatch := a.cfg.MaxBatch
 	r.Body = http.MaxBytesReader(nil, r.Body, a.cfg.MaxUploadBytes*int64(maxBatch)+(1<<20))
-	if err := r.ParseMultipartForm(32 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+	if err := r.ParseMultipartForm(1 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) { // files wait on disk
+		if errors.Is(err, errStorageLow) {
+			return nil, "", a.storageLow(ctx)
+		}
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
 			return nil, "", userError{a.tr(r, "That's too much at once: the limit is {n} files of {mb} MB each.", "n", maxBatch, "mb", a.cfg.MaxUploadBytes>>20)}
@@ -94,12 +101,12 @@ func (a *App) handleUpload(r *http.Request) ([]uploadResult, string, error) {
 	if r.MultipartForm != nil {
 		for _, field := range []string{"file", "files", "files[]", "image", "images", "images[]"} {
 			for _, fh := range r.MultipartForm.File[field] {
-				inputs = append(inputs, a.readPart(ctx, fh, u))
+				inputs = append(inputs, a.checkPart(ctx, fh, u))
 			}
 		}
 	}
 	for _, raw := range strings.Fields(r.FormValue("url")) {
-		inputs = append(inputs, uploadInput{name: raw})
+		inputs = append(inputs, uploadInput{name: raw, url: true})
 	}
 	if len(inputs) == 0 {
 		return nil, "", userError{a.tr(r, "Choose a file to upload.")}
@@ -116,12 +123,9 @@ func (a *App) handleUpload(r *http.Request) ([]uploadResult, string, error) {
 			return nil, "", rateError{userError{a.tr(r, "You're uploading very fast. Please wait a minute.")}, time.Minute}
 		}
 	}
-	// Guests: how many more files this address may store today (-1 = no
-	// limit). A guest who already used the day's share is refused outright.
-	dailyRoom := -1
+	// A guest who already used the day's share is refused outright.
 	if u == nil {
-		var err error
-		if dailyRoom, err = a.guestDailyRoom(r); err != nil {
+		if err := a.guestDailyRoom(r); err != nil {
 			return nil, "", err
 		}
 	}
@@ -176,69 +180,57 @@ func (a *App) handleUpload(r *http.Request) ([]uploadResult, string, error) {
 		}
 	}
 
-	results := make([]uploadResult, 0, len(inputs))
-	for _, in := range inputs {
+	store := func(in uploadInput) uploadResult {
 		res := uploadResult{Name: in.name}
-		if in.err == nil && in.data == nil && in.path == "" { // a URL to fetch
-			fctx, cancel := context.WithTimeout(ctx, 40*time.Second)
-			var p string
-			in.data, p, in.err = netsafe.Fetch(fctx, in.name, a.imageLimit(u))
-			cancel()
-			if in.err == nil {
-				in.name = path.Base(p)
-			} else {
-				in.err = userError{a.localizedError(ctx, in.err.Error())} // netsafe's messages are written for people
-			}
+		if in.err == nil && in.url {
+			in = a.fetchInput(ctx, in.name, a.imageLimit(u))
+		}
+		if in.path != "" {
+			defer os.Remove(in.path)
 		}
 		if in.err != nil {
 			res.Err = in.err
-			results = append(results, res)
-			continue
+			return res
 		}
-		if in.size == 0 {
-			in.size = int64(len(in.data))
-		}
-		if dailyRoom == 0 {
-			// The day's share ran out during this batch: the rest waits.
-			room, err := a.guestDailyRoom(r)
-			if err != nil {
-				res.Err = err
-				results = append(results, res)
-				continue
+		if u == nil {
+			// The files of one address take turns from here to the count, so that the day's share is exact.
+			key := guestKey(r)
+			if !a.guests.lock(ctx, key) {
+				res.Err = ctx.Err()
+				return res
 			}
-			dailyRoom = room
+			defer a.guests.unlock(key)
+			if res.Err = a.guestDailyRoom(r); res.Err != nil { // ran out during this batch: the rest waits
+				return res
+			}
 		}
 		if albumRoom == 0 {
 			res.Err = a.guestAlbumFull(r, a.guestAlbumMax(ctx))
-			results = append(results, res)
-			continue
+			return res
 		}
 		in.contentWarning = contentWarning
 		in.warningReason = warningReason
 		done, used, fits := a.reserveQuota(ctx, u, in.size)
 		if !fits {
 			res.Err = userError{a.tr(r, "Your storage is full ({used} of {quota}). Delete some images to make room.", "used", humanBytes(used), "quota", humanBytes(u.QuotaBytes))}
-			results = append(results, res)
-			continue
+			return res
 		}
-		im, tok, dup, err := func() (*db.Image, string, bool, error) {
-			defer done() // also when storing panics: the member's lock must not stay taken
-			return a.storeImage(ctx, in, u, ip, albumID, expiresAt, useSlug, listed, alt)
-		}()
-		res.Image, res.DeleteToken, res.Duplicate, res.Err = im, tok, dup, err
-		if errors.Is(err, errBlockedFile) {
+		defer done() // also when storing panics: the member's lock must not stay taken
+		res.Image, res.DeleteToken, res.Duplicate, res.Err = a.storeImage(ctx, in, u, ip, albumID, expiresAt, useSlug, listed, alt)
+		if errors.Is(res.Err, errBlockedFile) {
 			res.Err = userError{a.tr(r, "This file is not allowed on this server.")}
 		}
 		if u == nil && res.Err == nil {
 			a.countGuestUpload(r)
-			if dailyRoom > 0 {
-				dailyRoom--
-			}
 			if albumRoom > 0 {
 				albumRoom--
 			}
 		}
-		results = append(results, res)
+		return res
+	}
+	results := make([]uploadResult, 0, len(inputs))
+	for _, in := range inputs {
+		results = append(results, store(in))
 	}
 	if albumID != "" && !keepAlbum && r.FormValue("album") != "force" {
 		ok := 0
@@ -290,7 +282,29 @@ func (a *App) tooLarge(ctx context.Context, name string, u *db.User, limit int64
 // its address read a-22b.
 var partName = strings.NewReplacer("%22", `"`, "%0D%0A", " ", "%0D", " ", "%0A", " ")
 
-func (a *App) readPart(ctx context.Context, fh *multipart.FileHeader, u *db.User) uploadInput {
+// fetchInput downloads a picture to disk, where it waits for its turn like the others.
+func (a *App) fetchInput(ctx context.Context, url string, limit int64) uploadInput {
+	in := uploadInput{name: url}
+	f, err := os.CreateTemp(a.tmpDir(), "up-")
+	if err != nil {
+		in.err = err
+		return in
+	}
+	defer f.Close()
+	in.path = f.Name()
+	fctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
+	name, n, err := netsafe.Fetch(fctx, url, limit, f)
+	if err != nil {
+		in.err = userError{a.localizedError(ctx, err.Error())} // netsafe's messages are written for people
+		return in
+	}
+	in.name, in.size = path.Base(name), n
+	return in
+}
+
+// checkPart looks at a part of the form without reading it: how big it may be depends on what it is.
+func (a *App) checkPart(ctx context.Context, fh *multipart.FileHeader, u *db.User) uploadInput {
 	fh.Filename = partName.Replace(fh.Filename)
 	in := uploadInput{name: fh.Filename}
 	if fh.Size == 0 {
@@ -316,47 +330,90 @@ func (a *App) readPart(ctx context.Context, fh *multipart.FileHeader, u *db.User
 		in.err = a.tooLarge(ctx, fh.Filename, u, imgMax)
 		return in
 	}
-	f, err := fh.Open()
-	if err != nil {
-		in.err = err
-		return in
-	}
-	defer f.Close()
-	in.data, in.err = io.ReadAll(io.LimitReader(f, imgMax+1))
-	if in.err == nil && int64(len(in.data)) > imgMax {
-		in.err = a.tooLarge(ctx, fh.Filename, u, imgMax)
-	}
+	in.fh, in.size = fh, fh.Size
 	return in
+}
+
+// firstBytes is enough of the file to tell what it is.
+func (in *uploadInput) firstBytes() []byte {
+	switch {
+	case in.path != "":
+		return head(in.path, 64)
+	case in.fh != nil:
+		f, err := in.fh.Open()
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+		b := make([]byte, 64)
+		n, _ := io.ReadFull(f, b)
+		return b[:n]
+	}
+	return in.data[:min(len(in.data), 64)]
+}
+
+// load brings the file into memory.
+func (in *uploadInput) load() (err error) {
+	switch {
+	case in.path != "":
+		in.data, err = os.ReadFile(in.path)
+	case in.fh != nil:
+		var f multipart.File
+		if f, err = in.fh.Open(); err == nil {
+			in.data = make([]byte, in.fh.Size)
+			_, err = io.ReadFull(f, in.data)
+			f.Close()
+		}
+	}
+	return err
 }
 
 func (a *App) storeImage(ctx context.Context, in uploadInput, u *db.User, ip, albumID string, expiresAt int64, useSlug, listed bool, alt string) (*db.Image, string, bool, error) {
 	if in.contentWarning == "" {
 		in.contentWarning = "none"
 	}
-	if in.path == "" {
-		if kind := mediaKind(in.data[:min(len(in.data), 64)]); kind != "" {
-			if in.path, in.err = a.spoolBytes(in.data); in.err != nil {
-				return nil, "", false, in.err
-			}
-		}
+	if !a.storageAvailable(in.size) { // looked at when the request began; others may have been stored since
+		return nil, "", false, a.storageLow(ctx)
 	}
-	if in.path != "" {
-		if !in.keep {
-			defer os.Remove(in.path)
-		}
-		kind := mediaKind(head(in.path, 64))
-		if kind == "" { // an image that arrived in pieces
-			data, err := os.ReadFile(in.path)
+	start := in.firstBytes()
+	if kind := mediaKind(start); kind != "" {
+		if in.path == "" {
+			var err error
+			if in.fh != nil {
+				in.path, _, err = a.spool(in.fh)
+			} else {
+				in.path, err = a.spoolBytes(in.data)
+			}
 			if err != nil {
 				return nil, "", false, err
 			}
-			if limit := a.imageLimit(u); int64(len(data)) > limit {
-				return nil, "", false, a.tooLarge(ctx, in.name, u, limit)
-			}
-			in.data, in.path = data, ""
-		} else {
-			return a.storeMedia(ctx, in.path, in.name, kind, u, ip, albumID, expiresAt, useSlug, listed, alt, in.contentWarning, in.warningReason)
+			defer os.Remove(in.path)
 		}
+		return a.storeMedia(ctx, in.path, in.name, kind, u, ip, albumID, expiresAt, useSlug, listed, alt, in.contentWarning, in.warningReason)
+	}
+	if limit := a.imageLimit(u); in.size > limit { // a picture that arrived in pieces
+		return nil, "", false, a.tooLarge(ctx, in.name, u, limit)
+	}
+
+	// From here on the file is in memory, twice: as it came and as it is stored. An iPhone photo also comes back from
+	// the AI service as a JPEG, which can take a while: only two at a time, so that they leave room for the rest.
+	room := 2 * in.size
+	convert := imaging.Container(start) != ""
+	if convert {
+		room += 2 * a.cfg.MaxUploadBytes
+		done, err := a.converting.Take(ctx, 1)
+		if err != nil {
+			return nil, "", false, a.busy(ctx, err)
+		}
+		defer done()
+	}
+	done, err := a.files.Take(ctx, room)
+	if err != nil {
+		return nil, "", false, a.busy(ctx, err)
+	}
+	defer done()
+	if err := in.load(); err != nil {
+		return nil, "", false, err
 	}
 
 	sum := sha256.Sum256(in.data)
@@ -381,7 +438,7 @@ func (a *App) storeImage(ctx context.Context, in uploadInput, u *db.User, ip, al
 	}
 
 	stripped := imaging.MetadataFound(in.data)
-	if kind := imaging.Container(in.data); kind != "" {
+	if convert {
 		// iPhone (HEIC) and AVIF photos: the AI service turns them into JPEG/PNG.
 		data, removed, err := a.normalize(ctx, in.data)
 		if err != nil {
@@ -390,6 +447,9 @@ func (a *App) storeImage(ctx context.Context, in uploadInput, u *db.User, ip, al
 		in.data, stripped = data, removed
 	}
 	p, err := imaging.Process(in.data, a.cfg.MaxPixels)
+	if errors.Is(err, imaging.ErrBusy) {
+		return nil, "", false, a.busy(ctx, err)
+	}
 	if err != nil {
 		return nil, "", false, userError{a.localizedError(ctx, err.Error())}
 	}
@@ -546,7 +606,7 @@ func (a *App) normalize(ctx context.Context, data []byte) ([]byte, []string, err
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := aiClient.Do(req)
 	if err != nil {
-		return nil, nil, busyError{userError{a.trc(ctx, "Couldn't convert this photo right now; please try again.")}}
+		return nil, nil, busyError{userError{a.trc(ctx, "Couldn't convert this photo right now; please try again.")}, http.StatusServiceUnavailable}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

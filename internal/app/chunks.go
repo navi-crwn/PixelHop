@@ -332,6 +332,11 @@ func (a *App) apiPutChunk(w http.ResponseWriter, r *http.Request) {
 	f.Close()
 	if err != nil {
 		os.Truncate(c.path, c.got) // throw away the half piece; the client resends it
+		if errors.Is(err, errStorageLow) {
+			w.Header().Set("Retry-After", "60")
+			apiError(w, http.StatusInsufficientStorage, a.tr(r, storagePaused))
+			return
+		}
 		var ours *os.PathError
 		if errors.As(err, &ours) { // the disk refused it, not the line
 			a.log.Error("save piece", "err", err)
@@ -362,9 +367,17 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	// The check at the start only looked at what was stored back then; other
 	// uploads may have finished since. Count this file in when it lands.
+	r.ParseMultipartForm(1 << 20) // before anything is held: the sender may be slow
 	ctx, u := r.Context(), currentUser(r)
-	if u == nil && a.guestDayUsedUp(w, r) {
-		return
+	if u == nil {
+		key := guestKey(r)
+		if !a.guests.lock(ctx, key) {
+			return
+		}
+		defer a.guests.unlock(key)
+		if a.guestDayUsedUp(w, r) {
+			return
+		}
 	}
 	done, used, fits := a.reserveQuota(ctx, u, c.size)
 	if !fits {
@@ -372,7 +385,6 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer done()
-	r.ParseMultipartForm(1 << 20)
 	var expiresAt int64
 	if d, ok := expiries[r.FormValue("expire")]; ok {
 		expiresAt = time.Now().Add(d).Unix()
@@ -392,7 +404,7 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	// The file is here: store it even if the connection breaks now. Asking again then gets the answer.
 	lctx := context.WithoutCancel(withLang(r))
-	in := uploadInput{name: c.name, path: c.path, keep: true, size: c.size, contentWarning: warning, warningReason: trim(strings.TrimSpace(r.FormValue("warning_reason")), 255)}
+	in := uploadInput{name: c.name, path: c.path, size: c.size, contentWarning: warning, warningReason: trim(strings.TrimSpace(r.FormValue("warning_reason")), 255)}
 	im, tok, dup, err := a.storeImage(lctx, in, u, clientIP(r), albumID, expiresAt, useSlug, listed, trim(strings.TrimSpace(r.FormValue("alt")), 300))
 	if err != nil {
 		// Our own trouble (storage, the converter): the pieces stay, so finishing can be tried again. A file
@@ -400,7 +412,7 @@ func (a *App) apiFinishUpload(w http.ResponseWriter, r *http.Request) {
 		var busy busyError
 		if errors.As(err, &busy) {
 			w.Header().Set("Retry-After", "30")
-			apiError(w, http.StatusServiceUnavailable, busy.msg)
+			apiError(w, busy.code, busy.msg)
 			return
 		}
 		var ue userError

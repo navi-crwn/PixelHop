@@ -342,9 +342,7 @@ func (a *App) view(w http.ResponseWriter, r *http.Request) {
 		d.Tags = strings.Join(a.db.ImageTags(r.Context(), im.ID), ", ")
 	}
 	for _, k := range removedList(im.Stripped) {
-		if w := removedWords[k]; w != "" {
-			d.Removed = append(d.Removed, w)
-		}
+		d.Removed = append(d.Removed, a.tr(r, k))
 	}
 	if im.AlbumID.Valid {
 		if al, err := a.db.Album(r.Context(), im.AlbumID.String); err == nil {

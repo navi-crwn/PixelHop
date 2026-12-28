@@ -1,10 +1,27 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
+
+	"github.com/navi-crwn/pixelhop/internal/imaging"
+)
+
+const (
+	// sendingAtOnce is how many files one member or address may be sending at the same time; more wait.
+	sendingAtOnce = 8
+	// fileMemory is what the files being stored may take in memory together, on top of the pictures decoded from them
+	// (imaging.Memory). Files wait on disk until there is room.
+	fileMemory = 192 << 20
+	// toolMemory is what pictures sent to the server tools may take together.
+	toolMemory = 64 << 20
+	// mediaMemory is set aside from imaging.Memory while ffmpeg or Ghostscript works on an upload.
+	mediaMemory = 160 << 20
 )
 
 const maintenancePaused = "Uploads are paused for maintenance. Everything already online keeps working."
@@ -63,10 +80,17 @@ func (a *App) storageGate(next http.Handler) http.Handler {
 			apiError(w, http.StatusServiceUnavailable, a.tr(r, maintenancePaused))
 			return
 		}
-		// Serial admission covers parsing, temporary files and final writes, so
-		// simultaneous requests cannot all spend the same measured free space.
-		a.uploadMu.Lock()
-		defer a.uploadMu.Unlock()
+		// One person's uploads share a few places, and nobody waits for somebody else's: a slow sender only slows
+		// down itself. Memory is shared out later, once a file is here (storeImage).
+		wait, cancel := context.WithTimeout(r.Context(), imaging.Patience)
+		defer cancel()
+		who := uploaderKey(r)
+		if !a.sending.lock(wait, who) {
+			w.Header().Set("Retry-After", "30")
+			apiError(w, http.StatusServiceUnavailable, a.tr(r, "Finish your other uploads first."))
+			return
+		}
+		defer a.sending.unlock(who)
 		incoming := r.ContentLength
 		if incoming < 0 {
 			incoming = max(a.cfg.MaxMediaBytes, a.cfg.MaxUploadBytes*int64(a.cfg.MaxBatch))
@@ -80,6 +104,42 @@ func (a *App) storageGate(next http.Handler) http.Handler {
 			apiError(w, http.StatusInsufficientStorage, a.tr(r, storagePaused))
 			return
 		}
+		r.Body = &watchedBody{ReadCloser: r.Body, a: a}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// errStorageLow ends a request whose body would eat into the free space that is kept back.
+var errStorageLow = errors.New("storage is low")
+
+// watchedBody looks at the free space again every few megabytes: several uploads that each fit when they began must not
+// fill the disk together.
+type watchedBody struct {
+	io.ReadCloser
+	a    *App
+	read int64
+}
+
+func (b *watchedBody) Read(p []byte) (int, error) {
+	if b.read >= 4<<20 {
+		if b.read = 0; !b.a.storageAvailable(0) {
+			return 0, errStorageLow
+		}
+	}
+	n, err := b.ReadCloser.Read(p)
+	b.read += int64(n)
+	return n, err
+}
+
+// storageLow is what the person reads then.
+func (a *App) storageLow(ctx context.Context) error {
+	return busyError{userError{a.trc(ctx, storagePaused)}, http.StatusInsufficientStorage}
+}
+
+// busy turns the answer of a budget into one for the person; other errors stay as they are.
+func (a *App) busy(ctx context.Context, err error) error {
+	if errors.Is(err, imaging.ErrBusy) {
+		return busyError{userError{a.trc(ctx, err.Error())}, http.StatusServiceUnavailable}
+	}
+	return err
 }

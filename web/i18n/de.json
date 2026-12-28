@@ -1347,5 +1347,15 @@
   "docs.tr_writes": "Davon Uploads und Änderungen (alles außer <code>GET</code>)",
   "docs.tr_pieces": "Teile großer Dateien, getrennt gezählt",
   "docs.limits_2": "Jede Antwort auf einen Aufruf mit Schlüssel sagt, was übrig ist: <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> und <code>RateLimit-Reset</code> (Sekunden), dazu dasselbe als <code>X-RateLimit-…</code>, dort mit dem Reset als Unix-Zeit. Über dem Limit wird der Aufruf nicht ausgeführt: Die Antwort ist <code>429</code> mit <code>Retry-After</code> und <code>retry_after</code> im JSON, beide in Sekunden. Aufrufe mit der Antwort <code>401</code> oder <code>403</code> zählen nicht, aber eine Adresse, die in einer Minute {n} falsche Schlüssel sendet, muss warten.",
-  "docs.limits_3": "Für Uploads gilt außerdem ein Limit pro IP-Adresse; angemeldete Konten bekommen das Vierfache des Gästelimits. Konten haben ein Speicherkontingent, das du unter <code>/api/v1/me</code> abfragen kannst."
+  "docs.limits_3": "Für Uploads gilt außerdem ein Limit pro IP-Adresse; angemeldete Konten bekommen das Vierfache des Gästelimits. Konten haben ein Speicherkontingent, das du unter <code>/api/v1/me</code> abfragen kannst.",
+  "GPS location": "GPS-Standort",
+  "camera details": "Kameradaten",
+  "date taken": "Aufnahmedatum",
+  "editing software": "Bearbeitungsprogramm",
+  "XMP data": "XMP-Daten",
+  "IPTC data": "IPTC-Daten",
+  "hidden comment": "versteckter Kommentar",
+  "embedded text": "eingebetteter Text",
+  "second picture or clip in the file": "zweites Bild oder Clip in der Datei",
+  "The server is busy with other pictures right now. Please try again in a minute.": "Der Server ist gerade mit anderen Bildern beschäftigt. Bitte versuch es in einer Minute noch einmal."
 }

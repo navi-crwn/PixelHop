@@ -547,6 +547,7 @@ COMPOSE
 Description=PixelHop
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 User=$(id -un)
@@ -554,6 +555,8 @@ WorkingDirectory=$DIR
 EnvironmentFile=$DIR/.env
 ExecStart=$DIR/bin/pixelhop
 Restart=on-failure
+RestartSec=2
+OOMPolicy=continue
 NoNewPrivileges=true
 ProtectSystem=full
 PrivateTmp=true

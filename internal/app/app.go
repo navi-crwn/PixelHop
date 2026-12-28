@@ -10,8 +10,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +22,7 @@ import (
 	"github.com/navi-crwn/pixelhop/internal/db"
 	"github.com/navi-crwn/pixelhop/internal/hop"
 	"github.com/navi-crwn/pixelhop/internal/i18n"
+	"github.com/navi-crwn/pixelhop/internal/imaging"
 	"github.com/navi-crwn/pixelhop/internal/storage"
 	"github.com/navi-crwn/pixelhop/web"
 )
@@ -44,14 +47,20 @@ type App struct {
 
 	hopNonces hop.Nonces // signed admin API: each request works once
 	started   time.Time
-	uploadMu  sync.Mutex
+	// What one person's uploads may take at once, so that nobody holds up the others (storage_pressure.go).
+	sending    turns[string]   // requests with a file in progress
+	guests     turns[string]   // from "how many files today" to "this one is counted"
+	quota      turns[int64]    // from "how much is used" to "this file is stored"
+	files      *imaging.Budget // bytes of files held in memory
+	converting *imaging.Budget // photos the AI service is turning into JPEG
+	tooling    turns[string]   // one server tool at a time for each member
+	toolFiles  *imaging.Budget // bytes of pictures on their way to the server tools
 	// shareMu orders "find the picture to share, then add the row that points at it" (an upload) against
 	// "count who points at a file, delete it, delete the row" (a removal), so a file is never deleted under a
 	// row that has just been given its address.
 	shareMu sync.Mutex
 	// hopMediaSlots bounds the /hop/media bodies held in memory before their signature is checked.
 	hopMediaSlots hopSlots
-	quota         quotaLocks
 	space         func(string) (int64, int64)
 	famAnn        famAnnCache  // the hub's family announcement, kept five minutes
 	famReg        famRegCache  // the hub's app registry, for the family menus (family_registry.go)
@@ -64,6 +73,10 @@ func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 	a := &App{cfg: cfg, db: d, log: log, limits: newLimiter(), views: newSeen(time.Hour),
 		mediaQueue: make(chan string, 256), chunks: openChunks(filepath.Join(cfg.DataDir, "uploads")), hubKeys: newHubKeys(), started: time.Now()}
 	a.space = diskSpace
+	a.sending.atOnce = sendingAtOnce
+	a.files = imaging.NewBudget(fileMemory)
+	a.converting = imaging.NewBudget(2)
+	a.toolFiles = imaging.NewBudget(toolMemory)
 	if cfg.SSOEnabled() {
 		a.hubUp = newHubProbe(cfg.HelinkURL).Up
 	}
@@ -243,6 +256,9 @@ func (a *App) ctx() context.Context { return context.Background() }
 
 // Run serves until ctx is cancelled, then drains in-flight requests.
 func (a *App) Run(ctx context.Context) error {
+	if os.Getenv("GOMEMLIMIT") == "" { // set, Go reads it by itself
+		debug.SetMemoryLimit(imaging.GoLimit(a.cfg.MaxPixels))
+	}
 	srv := &http.Server{
 		Addr:              a.cfg.Addr,
 		Handler:           a.Handler(),

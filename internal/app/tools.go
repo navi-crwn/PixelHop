@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/navi-crwn/pixelhop/internal/imaging"
@@ -63,28 +64,77 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusTooManyRequests, a.tr(r, "one moment: too many in a row"))
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 2*a.cfg.MaxUploadBytes+(1<<20))
-	img, err := formBytes(r, "file", a.cfg.MaxUploadBytes)
+	// Pictures for these tools are never written to disk (the privacy page says so). So they have some memory of their
+	// own, one request of a member at a time, and little time to arrive.
+	most := 2*a.cfg.MaxUploadBytes + 1<<20
+	if r.ContentLength > most {
+		apiError(w, http.StatusBadRequest, fmt.Sprintf("images up to %d MB", a.cfg.MaxUploadBytes>>20))
+		return
+	}
+	coming := r.ContentLength
+	if coming < 0 {
+		coming = most
+	}
+	busy := func() {
+		w.Header().Set("Retry-After", "60")
+		apiError(w, http.StatusServiceUnavailable, a.tr(r, "the server is busy with other images; please try again in a minute"))
+	}
+	wait, cancel := context.WithTimeout(r.Context(), tool.wait)
+	defer cancel()
+	who := strconv.FormatInt(u.ID, 10)
+	if !a.tooling.lock(wait, who) {
+		busy()
+		return
+	}
+	defer a.tooling.unlock(who)
+	room, err := a.toolFiles.Take(wait, coming)
+	if err != nil {
+		busy()
+		return
+	}
+	defer room()
+	http.NewResponseController(w).SetReadDeadline(time.Now().Add(time.Minute))
+	r.Body = http.MaxBytesReader(w, r.Body, most)
+	r.ParseMultipartForm(most)
+	img, size, err := formFile(r, "file", a.cfg.MaxUploadBytes)
 	if err != nil {
 		apiError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if _, ok := imaging.Sniff(img); !ok {
+	defer img.Close()
+	first := make([]byte, 64)
+	n, _ := img.ReadAt(first, 0)
+	if _, ok := imaging.Sniff(first[:n]); !ok {
 		apiError(w, http.StatusBadRequest, imaging.ErrUnsupported.Error())
 		return
 	}
 	if tool.maxPix > 0 {
-		if cfg, _, err := image.DecodeConfig(bytes.NewReader(img)); err == nil && int64(cfg.Width)*int64(cfg.Height) > tool.maxPix {
+		if cfg, _, err := image.DecodeConfig(io.NewSectionReader(img, 0, size)); err == nil && int64(cfg.Width)*int64(cfg.Height) > tool.maxPix {
 			apiError(w, http.StatusRequestEntityTooLarge, a.tr(r, "this image is {w}×{h}; resize it to about {mp} megapixel first", "w", cfg.Width, "h", cfg.Height, "mp", tool.maxPix/1_000_000))
 			return
 		}
 	}
-	var mask []byte
+	var body io.Reader = io.NewSectionReader(img, 0, size)
+	ctype := "application/octet-stream"
 	if tool.needMask {
-		if mask, err = formBytes(r, "mask", a.cfg.MaxUploadBytes); err != nil {
+		mask, maskSize, err := formFile(r, "mask", a.cfg.MaxUploadBytes)
+		if err != nil {
 			apiError(w, http.StatusBadRequest, a.tr(r, "paint over what to erase first"))
 			return
 		}
+		defer mask.Close()
+		var frame bytes.Buffer
+		mw := multipart.NewWriter(&frame)
+		mw.CreateFormFile("image", "image")
+		one := frame.String()
+		frame.Reset()
+		mw.CreateFormFile("mask", "mask")
+		two := frame.String()
+		frame.Reset()
+		mw.Close()
+		body = io.MultiReader(strings.NewReader(one), body, strings.NewReader(two), io.NewSectionReader(mask, 0, maskSize), &frame)
+		size += int64(len(one)+len(two)+frame.Len()) + maskSize
+		ctype = mw.FormDataContentType()
 	}
 
 	// The day's share counts only what gets a result: it is taken here, after the checks above, and given
@@ -120,30 +170,19 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	wait, cancel := context.WithTimeout(r.Context(), tool.wait)
+	wait, cancel = context.WithTimeout(r.Context(), tool.wait)
 	defer cancel()
 	select {
 	case aiSlot <- struct{}{}:
 		defer func() { <-aiSlot }()
 	case <-wait.Done():
 		giveBack()
-		apiError(w, http.StatusServiceUnavailable, a.tr(r, "the server is busy with other images; please try again in a minute"))
+		busy()
 		return
 	}
 
-	var body io.Reader = bytes.NewReader(img)
-	ctype := "application/octet-stream"
-	if tool.needMask {
-		var buf bytes.Buffer
-		mw := multipart.NewWriter(&buf)
-		for field, data := range map[string][]byte{"image": img, "mask": mask} {
-			fw, _ := mw.CreateFormFile(field, field)
-			fw.Write(data)
-		}
-		mw.Close()
-		body, ctype = &buf, mw.FormDataContentType()
-	}
 	req, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, a.cfg.RembgURL+tool.path, body)
+	req.ContentLength = size
 	req.Header.Set("Content-Type", ctype)
 	resp, err := aiClient.Do(req)
 	if err != nil { // service down, timeout, or the caller went away
@@ -174,15 +213,25 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 	io.Copy(w, io.LimitReader(resp.Body, 300<<20))
 }
 
-func formBytes(r *http.Request, field string, limit int64) ([]byte, error) {
-	f, _, err := r.FormFile(field)
+func formFile(r *http.Request, field string, limit int64) (multipart.File, int64, error) {
+	f, fh, err := r.FormFile(field)
 	if err != nil {
-		return nil, fmt.Errorf("send the image in a “%s” field", field)
+		return nil, 0, fmt.Errorf("send the image in a “%s” field", field)
+	}
+	if fh.Size > limit {
+		f.Close()
+		return nil, 0, fmt.Errorf("images up to %d MB", limit>>20)
+	}
+	return f, fh.Size, nil
+}
+
+func formBytes(r *http.Request, field string, limit int64) ([]byte, error) {
+	f, size, err := formFile(r, field, limit)
+	if err != nil {
+		return nil, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil || int64(len(data)) > limit {
-		return nil, fmt.Errorf("images up to %d MB", limit>>20)
-	}
-	return data, nil
+	data := make([]byte, size)
+	_, err = io.ReadFull(f, data)
+	return data, err
 }
