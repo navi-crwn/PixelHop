@@ -56,6 +56,19 @@ check "docker: stays docker, on its port and with its folder" "$([ "$rc" = 0 ] &
 installed; sed -i.bak '/^HELINK_/d;/^HOP_HUB/d' "$tmp/app/.env"; again --hub existing --hub-dir "$tmp/hub"
 check "an install without a hub can still join one" "$([ "$rc" = 0 ] && has HELINK_URL=http://localhost:18930 && has "HELINK_SSO_SECRET=$secret" && echo 1 || echo 0)"
 
+# a first install in an empty folder, then again: nothing may change the second time, whatever is in the name
+installed; rm "$tmp/app/.env"; name='Mia & Tom'"'"'s "best" $5 \o/ `date` #1'
+again --hub existing --hub-dir "$tmp/hub" --port 18931 --name "$name" --data "$tmp/store"
+check "first install" "$([ "$rc" = 0 ] && [ ! -e "$tmp/cloned" ] && has PIXELHOP_ADDR=127.0.0.1:18931 && has "PIXELHOP_DATA=$tmp/store" && has PIXELHOP_BASE_URL=http://localhost:18931 && has HELINK_URL=http://localhost:18930 && has "HELINK_SSO_SECRET=$secret" && has "HOP_HUB_DIR=$tmp/hub" && echo 1 || echo 0)"
+name_read() { (set -a; . "$tmp/app/.env"; set +a; printf '%s' "$PIXELHOP_SITE_NAME"); }
+check "the name with odd characters reaches the program as it was typed" "$([ "$(name_read 2>>"$tmp/log")" = "$name" ] && echo 1 || echo 0)"
+cp "$tmp/app/.env" "$tmp/before"; again
+check "again after a first install: the same settings and the same name" "$([ "$rc" = 0 ] && cmp "$tmp/before" "$tmp/app/.env" >>"$tmp/log" 2>&1 && grep -qF "Site name   $name" "$tmp/log" && echo 1 || echo 0)"
+check "the settings stay private" "$([ "$(ls -l "$tmp/app/.env" | cut -c1-10)" = -rw------- ] && [ -z "$(ls -A "$tmp/app" | grep '^\.env\..')" ] && echo 1 || echo 0)"
+
+installed; printf 'HELINK_URL=http://localhost:18930\nHELINK_SSO_SECRET=%s\n' "$secret" >"$tmp/app/.env"; again
+check "a short .env with only the hub: works, on the usual port and folder" "$([ "$rc" = 0 ] && [ ! -e "$tmp/cloned" ] && has HELINK_URL=http://localhost:18930 && grep -q "(port 8080)" "$tmp/log" && grep -q "Data  *$tmp/app/data" "$tmp/log" && echo 1 || echo 0)"
+
 for o in --port --hub-url; do
   installed; again "$o"
   check "$o without a value: says so and stops" "$([ "$rc" = 2 ] && is grep -q -- "$o needs a value" "$tmp/log" || echo 0)"
