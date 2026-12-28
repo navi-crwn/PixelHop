@@ -67,7 +67,8 @@ func TestSettingsAnswerOpensTheFormsTab(t *testing.T) {
 		t.Errorf("new key: the page starts on tab %q but the key is in tab %q", got, in)
 	}
 
-	body = post(h, "/settings/webhooks", url.Values{"url": {"https://example.com/hook"}}, c).Body.String()
+	kr = post(h, "/settings/webhooks", url.Values{"url": {"https://example.com/hook"}}, c)
+	body = fetch(h, strings.Split(kr.Header().Get("Location"), "#")[0], append([]*http.Cookie{c}, kr.Result().Cookies()...)...).Body.String()
 	if !strings.Contains(body, `id="wh-secret"`) {
 		t.Fatal("creating a webhook does not show the secret")
 	}

@@ -808,7 +808,7 @@
   "This address is blocked. If you think this is a mistake, contact the site owner.": "このアドレスはブロックされています。誤りだと思われる場合はサイトの管理者に連絡してください。",
   "This image was removed by the moderators.": "この画像はモデレーターにより削除されました。",
   "This delete link isn't valid.": "この削除リンクは無効です。",
-  "You can have up to 5 webhooks.": "Webhook は最大5つまで登録できます。",
+  "You can have up to {n} webhooks.": "Webhook は最大{n}個まで登録できます。",
   "Add a webhook first; there is nothing to send a test to yet.": "先に Webhook を追加してください。テストの送信先がまだありません。",
   "Uploads are temporarily paused because server storage is low or unavailable. Please try again later.": "サーバーのストレージが少ない、または利用できないため、アップロードを一時停止しています。しばらくしてからお試しください。",
   "Copied": "コピーしました",

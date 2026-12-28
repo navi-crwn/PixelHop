@@ -807,7 +807,7 @@
   "This address is blocked. If you think this is a mistake, contact the site owner.": "Этот адрес заблокирован. Если это ошибка, свяжитесь с владельцем сайта.",
   "This image was removed by the moderators.": "Это изображение удалено модераторами.",
   "This delete link isn't valid.": "Эта ссылка для удаления недействительна.",
-  "You can have up to 5 webhooks.": "Можно создать не более 5 вебхуков.",
+  "You can have up to {n} webhooks.": "Можно создать не более {n} вебхуков.",
   "Add a webhook first; there is nothing to send a test to yet.": "Сначала добавьте вебхук: пока некуда отправлять тест.",
   "Uploads are temporarily paused because server storage is low or unavailable. Please try again later.": "Загрузка временно приостановлена: на сервере мало места или хранилище недоступно. Попробуйте позже.",
   "Copied": "Скопировано",

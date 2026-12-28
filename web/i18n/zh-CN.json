@@ -808,7 +808,7 @@
   "This address is blocked. If you think this is a mistake, contact the site owner.": "此地址已被阻止。如果您认为这是误判，请联系站点管理员。",
   "This image was removed by the moderators.": "这张图片已被管理员移除。",
   "This delete link isn't valid.": "这个删除链接无效。",
-  "You can have up to 5 webhooks.": "最多可以有 5 个 Webhook。",
+  "You can have up to {n} webhooks.": "最多可以有 {n} 个 Webhook。",
   "Add a webhook first; there is nothing to send a test to yet.": "请先添加 Webhook；目前没有可发送测试的目标。",
   "Uploads are temporarily paused because server storage is low or unavailable. Please try again later.": "由于服务器存储空间不足或不可用，上传已暂时暂停。请稍后再试。",
   "Copied": "已复制",

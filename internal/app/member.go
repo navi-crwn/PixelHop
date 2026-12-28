@@ -60,7 +60,11 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	albums, _ := a.db.Albums(r.Context(), u.ID)
 	album := q.Get("album")
-	iq := db.ImageQuery{UserID: u.ID, Search: q.Get("q"), Tag: q.Get("tag"), Sort: sort, Dir: dir, Kind: kind, Limit: per, Offset: (pg - 1) * per}
+	tag := "" // tidied like the stored tags, so an old link (?tag=my-tag-) also marks its chip
+	if t := db.CleanTags([]string{q.Get("tag")}); len(t) == 1 {
+		tag = t[0]
+	}
+	iq := db.ImageQuery{UserID: u.ID, Search: q.Get("q"), Tag: tag, Sort: sort, Dir: dir, Kind: kind, Limit: per, Offset: (pg - 1) * per}
 	if album == "none" {
 		iq.NoAlbum = true
 	} else if album != "" {
@@ -89,8 +93,8 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	used, _ := a.db.UserStorage(r.Context(), u.ID)
 	d := dashData{Images: ims, Total: total, Page: pg, Pages: (total + per - 1) / per, Query: q.Get("q"), Sort: sort, Albums: albums,
-		Lib:  libraryState{Kind: kind, Query: q.Get("q"), Sort: sort, Dir: dir, Tag: q.Get("tag"), Album: album, View: a.libraryView(w, r), Per: per, DefPer: defPer, Page: pg},
-		Used: used, Quota: u.QuotaBytes, Welcome: q.Has("welcome"), Kind: kind, Sum: a.db.UserSummary(r.Context(), u.ID), Tag: q.Get("tag"), Tags: a.db.UserTags(r.Context(), u.ID)}
+		Lib:  libraryState{Kind: kind, Query: q.Get("q"), Sort: sort, Dir: dir, Tag: tag, Album: album, View: a.libraryView(w, r), Per: per, DefPer: defPer, Page: pg},
+		Used: used, Quota: u.QuotaBytes, Welcome: q.Has("welcome"), Kind: kind, Sum: a.db.UserSummary(r.Context(), u.ID), Tag: tag, Tags: a.db.UserTags(r.Context(), u.ID)}
 	if keys, _ := a.db.APIKeys(r.Context(), u.ID); keys != nil {
 		d.Keys = len(keys)
 	}
@@ -149,17 +153,42 @@ func (a *App) settingsData(r *http.Request) settingsData {
 	return settingsData{Start: settingsStartTabs[r.URL.Path], Keys: keys, Webhooks: hooks, HasPass: u.PassHash != "", BlockHotlinks: a.db.BlockHotlinks(r.Context(), u.ID), Sessions: a.sessionViews(r), Google: u.GoogleID.Valid, Notice: a.tr(r, settingsNotices[r.URL.Query().Get("ok")])}
 }
 
-// newKeyCookie carries a just-made API key from the form's redirect to the settings page, once:
-// answering the POST with the page itself made a refresh create a second key.
-const newKeyCookie = "ph_newkey"
+// newKeyCookie and newHookCookie carry a just-made API key or webhook secret from the form's redirect to
+// the settings page, once: answering the POST with the page itself made a refresh create a second one.
+const (
+	newKeyCookie  = "ph_newkey"
+	newHookCookie = "ph_newhook"
+)
+
+// showOnce hands secret to the settings page the browser is about to open.
+func (a *App) showOnce(w http.ResponseWriter, name, secret string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: secret, Path: "/settings", MaxAge: 300,
+		HttpOnly: true, Secure: a.cfg.SecureCookies(), SameSite: http.SameSiteStrictMode})
+}
+
+// takeOnce reads what showOnce left and clears it ("" = nothing).
+func (a *App) takeOnce(w http.ResponseWriter, r *http.Request, name string) string {
+	c, err := r.Cookie(name)
+	if err != nil {
+		return ""
+	}
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/settings", MaxAge: -1, HttpOnly: true, Secure: a.cfg.SecureCookies()})
+	return c.Value
+}
 
 func (a *App) settingsPage(w http.ResponseWriter, r *http.Request) {
 	d := a.settingsData(r)
-	if c, err := r.Cookie(newKeyCookie); err == nil {
-		http.SetCookie(w, &http.Cookie{Name: newKeyCookie, Value: "", Path: "/settings", MaxAge: -1, HttpOnly: true, Secure: a.cfg.SecureCookies()})
+	if key := a.takeOnce(w, r, newKeyCookie); len(key) > 9 {
 		for _, k := range d.Keys { // only a key of this account
-			if len(c.Value) > 9 && k.Prefix == c.Value[:9] {
-				d.NewKey, d.Start = c.Value, "api"
+			if k.Prefix == key[:9] {
+				d.NewKey, d.Start = key, "api"
+			}
+		}
+	}
+	if secret := a.takeOnce(w, r, newHookCookie); secret != "" {
+		for _, h := range d.Webhooks { // only a webhook of this account
+			if h.Secret == secret {
+				d.NewWebhookSecret, d.Start = secret, "api"
 			}
 		}
 	}
@@ -208,8 +237,7 @@ func (a *App) createKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Shown once on the next page; only its hash is stored.
-	http.SetCookie(w, &http.Cookie{Name: newKeyCookie, Value: key, Path: "/settings", MaxAge: 300,
-		HttpOnly: true, Secure: a.cfg.SecureCookies(), SameSite: http.SameSiteStrictMode})
+	a.showOnce(w, newKeyCookie, key)
 	http.Redirect(w, r, "/settings#api", http.StatusSeeOther)
 }
 

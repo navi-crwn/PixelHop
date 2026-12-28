@@ -23,8 +23,12 @@ func TestWebhooksCardForHopIDMembers(t *testing.T) {
 	}
 	// Adding one works from there and shows the secret once.
 	rec := post(h, "/settings/webhooks", url.Values{"url": {"https://hooks.example.com/pixelhop"}}, s)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "whsec_") || !strings.Contains(rec.Body.String(), "https://hooks.example.com/pixelhop") {
-		t.Fatalf("add webhook: %d", rec.Code)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("add webhook: %d, want a redirect", rec.Code)
+	}
+	body = fetch(h, "/settings", append([]*http.Cookie{s}, rec.Result().Cookies()...)...).Body.String()
+	if !strings.Contains(body, "whsec_") || !strings.Contains(body, "https://hooks.example.com/pixelhop") {
+		t.Fatal("the page after adding a webhook does not show it with its secret")
 	}
 
 	local, _ := member(t, a, "hooklocal@example.com")

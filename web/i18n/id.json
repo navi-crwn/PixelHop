@@ -803,7 +803,7 @@
   "This address is blocked. If you think this is a mistake, contact the site owner.": "Alamat ini diblokir. Jika Anda merasa ini kesalahan, hubungi pemilik situs.",
   "This image was removed by the moderators.": "Gambar ini dihapus oleh moderator.",
   "This delete link isn't valid.": "Tautan hapus ini tidak valid.",
-  "You can have up to 5 webhooks.": "Anda dapat memiliki hingga 5 webhook.",
+  "You can have up to {n} webhooks.": "Anda dapat memiliki hingga {n} webhook.",
   "Add a webhook first; there is nothing to send a test to yet.": "Tambahkan webhook dulu; belum ada tujuan untuk mengirim uji.",
   "Uploads are temporarily paused because server storage is low or unavailable. Please try again later.": "Unggahan dijeda sementara karena penyimpanan server menipis atau tidak tersedia. Silakan coba lagi nanti.",
   "Copied": "Disalin",

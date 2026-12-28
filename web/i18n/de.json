@@ -799,7 +799,7 @@
   "This address is blocked. If you think this is a mistake, contact the site owner.": "Diese Adresse ist gesperrt. Wenn du das für einen Fehler hältst, wende dich an den Betreiber der Website.",
   "This image was removed by the moderators.": "Dieses Bild wurde von den Moderatoren entfernt.",
   "This delete link isn't valid.": "Dieser Löschlink ist ungültig.",
-  "You can have up to 5 webhooks.": "Du kannst bis zu 5 Webhooks haben.",
+  "You can have up to {n} webhooks.": "Du kannst bis zu {n} Webhooks haben.",
   "Add a webhook first; there is nothing to send a test to yet.": "Füge zuerst einen Webhook hinzu; es gibt noch nichts, an das ein Test gesendet werden könnte.",
   "Uploads are temporarily paused because server storage is low or unavailable. Please try again later.": "Uploads sind vorübergehend pausiert, weil der Serverspeicher knapp oder nicht verfügbar ist. Bitte versuche es später erneut.",
   "Copied": "Kopiert",

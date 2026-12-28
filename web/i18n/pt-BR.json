@@ -807,7 +807,7 @@
   "This address is blocked. If you think this is a mistake, contact the site owner.": "Este endereço está bloqueado. Se acha que é um engano, fale com o administrador do site.",
   "This image was removed by the moderators.": "Esta imagem foi removida pelos moderadores.",
   "This delete link isn't valid.": "Este link de exclusão não é válido.",
-  "You can have up to 5 webhooks.": "Você pode ter até 5 webhooks.",
+  "You can have up to {n} webhooks.": "Você pode ter até {n} webhooks.",
   "Add a webhook first; there is nothing to send a test to yet.": "Adicione um webhook primeiro; ainda não há para onde enviar um teste.",
   "Uploads are temporarily paused because server storage is low or unavailable. Please try again later.": "Os envios estão temporariamente pausados porque o armazenamento do servidor está baixo ou indisponível. Tente novamente mais tarde.",
   "Copied": "Copiado",

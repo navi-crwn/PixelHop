@@ -24,6 +24,11 @@ import (
 // X-PixelHop-Signature: sha256=<hex HMAC of the body with your secret>.
 // Delivery goes through the same SSRF guard as "upload from link".
 
+const (
+	maxWebhooks     = 10 // per account
+	hookTestsPerMin = 6  // test pings per account: each one calls every webhook of the account
+)
+
 var webhookEvents = map[string]bool{"image.uploaded": true, "image.deleted": true}
 
 func (a *App) fireWebhooks(userID int64, event string, data any) {
@@ -76,10 +81,6 @@ func (a *App) createWebhook(w http.ResponseWriter, r *http.Request) {
 		a.settingsError(w, r, err.Error())
 		return
 	}
-	if hooks, _ := a.db.Webhooks(r.Context(), u.ID); len(hooks) >= 5 {
-		a.settingsError(w, r, a.tr(r, "You can have up to 5 webhooks."))
-		return
-	}
 	var events []string
 	for _, e := range r.Form["events"] {
 		if webhookEvents[e] {
@@ -90,13 +91,15 @@ func (a *App) createWebhook(w http.ResponseWriter, r *http.Request) {
 		events = []string{"image.uploaded", "image.deleted"}
 	}
 	h := &db.Webhook{UserID: u.ID, URL: raw, Secret: "whsec_" + randomToken(24), Events: strings.Join(events, ",")}
-	if err := a.db.InsertWebhook(r.Context(), h); err != nil {
+	if err := a.db.AddWebhook(r.Context(), h, maxWebhooks); errors.Is(err, db.ErrLimit) {
+		a.settingsError(w, r, a.tr(r, "You can have up to {n} webhooks.", "n", maxWebhooks))
+		return
+	} else if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
-	d := a.settingsData(r)
-	d.NewWebhookSecret = h.Secret
-	a.render(w, r, "settings", "Settings", d)
+	a.showOnce(w, newHookCookie, h.Secret)
+	http.Redirect(w, r, "/settings#webhooks", http.StatusSeeOther)
 }
 
 func (a *App) deleteWebhook(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +112,13 @@ func (a *App) testWebhook(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if hooks, _ := a.db.Webhooks(r.Context(), u.ID); len(hooks) == 0 {
 		a.settingsError(w, r, a.tr(r, "Add a webhook first; there is nothing to send a test to yet."))
+		return
+	}
+	if !a.limits.allow("hooktest:"+strconv.FormatInt(u.ID, 10), hookTestsPerMin, time.Minute) {
+		w.Header().Set("Retry-After", "60")
+		d := a.settingsData(r)
+		d.Error = a.tr(r, "You're doing this very fast. Please wait a while.")
+		a.renderStatus(w, r, http.StatusTooManyRequests, "settings", "Settings", d)
 		return
 	}
 	a.fireWebhooks(u.ID, "image.uploaded", map[string]any{"test": true, "id": "example-x7Kp2Q",
