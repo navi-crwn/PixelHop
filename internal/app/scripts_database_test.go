@@ -92,7 +92,7 @@ func runScript(t *testing.T, dir, name string, args ...string) (string, error) {
 		t.Fatal(err)
 	}
 	root := filepath.Dir(dir)
-	for _, n := range []string{"df", "awk", "tail", "cut", "tr", "id", "uname", "mv", "ls", "mktemp", "basename", "od", "wc", "touch", "sort", "stat", "chown"} {
+	for _, n := range []string{"df", "awk", "tail", "cut", "tr", "id", "uname", "mv", "ls", "mktemp", "basename", "od", "wc", "touch", "sort", "stat", "chown", "find", "xargs", "rmdir"} {
 		if p, err := exec.LookPath(n); err == nil {
 			os.Symlink(p, filepath.Join(root, "bin", n))
 		}

@@ -73,6 +73,8 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
+# q PATH: quoted for a command line, for commands that are printed to be copied.
+q() { printf '%q' "$1"; }
 rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" (or "#KEY=" when no line is in use) in place, or append. The new file is made
@@ -151,9 +153,9 @@ hop_leave_hub() {
     done
   fi
   if [ -n "$hd" ] && [ -f "$hd/artisan" ]; then
-    if [ "$DRY" = 1 ]; then say "   (dry run) cd $hd && $php artisan hop:app-remove $HOP_SLUG"
+    if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$hd") && $php artisan hop:app-remove $HOP_SLUG"
     elif (cd "$hd" && "$php" artisan hop:app-remove "$HOP_SLUG" >/dev/null 2>&1); then ok "Taken off the hub in $hd: its launcher and start-all.sh no longer list $APP"
-    else warn "Could not take $APP off the hub in $hd. There, run:  php artisan hop:app-remove $HOP_SLUG"; fi
+    else warn "Could not take $APP off the hub in $hd. Run:  cd $(q "$hd") && php artisan hop:app-remove $HOP_SLUG"; fi
   elif grep -qE "^$HUB_KEY=.+" .env 2>/dev/null; then
     say "  At the hub ($(get_env .env "$HUB_KEY")), take $APP off the list: Admin → Apps → Turn off, or there:  php artisan hop:app-remove $HOP_SLUG"
   fi
@@ -192,9 +194,87 @@ find_db() {
 }
 find_db "$SELF_DIR"; DATADIR="$(dirname "$FOUND_DB")"
 [ "$DB_UNSURE" = 0 ] || DATADIR=""   # nobody can say which folder it is: name none, delete none
-say "  Will remove:     bin/  start.sh  compose.local.yml  deploy/generated/  (and stop the docker container, if there is one)"
+[ -z "$DATADIR" ] || ! [ -d "$DATADIR" ] || ! [ -x "$DATADIR" ] || DATADIR="$(cd "$DATADIR" && pwd -P)"
+LISTS="$(mktemp -d)"; trap 'rm -rf "$LISTS"' EXIT
+
+# known DIR: the uploads and photos the database lists, when sqlite3 is here to ask it. Without it the names must do.
+known() {
+  have sqlite3 || return 0
+  sqlite3 -readonly "$1/pixelhop.db" "SELECT 'K images/'||key_full FROM images WHERE backend='local' UNION ALL SELECT 'K images/'||key_thumb FROM images WHERE backend='local' UNION ALL SELECT 'K images/'||avatar_key FROM users WHERE avatar_key<>''" 2>/dev/null || true
+}
+# scan DIR: what is in the data folder, a line each: "O file" for a file PixelHop made, "D folder" for a folder it made
+# for such a file, "F name" for everything else. DIR can be a whole disk with other things on it, and what is in
+# images/2024/05/12 can be somebody's own photos. So a file is ours only when the database lists it, or when place and
+# name are right: an upload ends in six random letters and has its small picture next to it. Links are not followed.
+scan() {
+  ( cd "$1" || exit 1
+    ls -A | LC_ALL=C awk '
+      /^pixelhop\.db(-wal|-shm|-journal)?$/ || /^\.write-test-[0-9]+$/ { print "O " $0; next }
+      !/^(images|uploads|tmp|tessdata)$/ { print "F " $0 }' || exit 1
+    { known . ; for d in images uploads tmp tessdata; do
+        if [ -d "$d" ] && [ ! -L "$d" ]; then find "$d" ! -type d || exit 1; elif [ -e "$d" ] || [ -L "$d" ]; then echo "F $d"; fi
+      done; } | LC_ALL=C awk '
+      /^F / { print; next }
+      /^K / { listed[substr($0, 3)] = 1; next }
+      { all[++n] = $0; there[$0] = 1 }
+      END {
+        r = "[a-km-zA-HJ-NP-Z2-9]"; r = r r r r r r
+        for (i = 1; i <= n; i++) {
+          f = all[i]; b = f; sub(/\.part$/, "", b); mine = 0
+          if (b in listed) mine = 1
+          else if (b ~ /^images\/[0-9][0-9][0-9][0-9]\/[0-9][0-9]\/[0-9][0-9]\/[A-Za-z0-9_-]+\.[a-z0-9]+$/) {
+            id = b; sub(/\.[a-z0-9]+$/, "", id); small = sub(/_thumb$/, "", id)
+            if (id ~ ("[/-]" r "$")) {
+              if (small) { k = split("jpg png gif webp bmp mp4 webm pdf", ext, " "); for (e = 1; e <= k; e++) if ((id "." ext[e]) in there) mine = 1 }
+              else mine = ((id "_thumb.jpg") in there) || ((id "_thumb.png") in there)
+            }
+          }
+          else if (b ~ /^images\/avatars\/[0-9]+-[A-Za-z0-9_-]+\.jpg$/) mine = 1
+          else if (b ~ /^images\/variants\/[A-Za-z0-9_-]+\/[0-9]+x[0-9]+-[a-z]*-q[0-9]+\.[a-z0-9]+$/) mine = 1
+          else if (f ~ /^uploads\/[A-Za-z0-9_-]+(\.json)?$/) mine = length(f) == (f ~ /\.json$/ ? 35 : 30)
+          else if (f ~ /^tmp\/(media|opt|up)-[0-9]+(\/|$)/) mine = 1
+          else if (b ~ /^tessdata\/[a-z_]+\.traineddata\.gz$/) mine = 1
+          print (mine ? "O " : "F ") f
+          if (mine) while (match(f, /\/[^\/]*$/)) { f = substr(f, 1, RSTART - 1); if (f in dir) break; dir[f] = 1; print "D " f }
+        }
+      }' )
+}
+lines() { sed -n "s/^$1 //p" "$LISTS/data"; }
+# some WHAT: the first eight names, a line each, and how many more there are
+some() { local n; n="$(lines "$1" | wc -l | tr -d ' ')"; lines "$1" | head -8 | sed 's/^/      /'; [ "$n" -le 8 ] || say "      … and $((n - 8)) more"; }
+
+# What install.sh and update.sh make here, by name: a file of yours in one of these folders stays.
+PROGRAM=(); for f in bin/pixelhop start.sh compose.local.yml compose.local.yml.old deploy/generated/pixelhop.service; do [ ! -e "$f" ] || PROGRAM+=("$f"); done
+SETTINGS=(); for f in .env .env.backup-*; do [ ! -f "$f" ] || SETTINGS+=("$f"); done
+COPIES=(); for f in backups/pixelhop-[0-9]*.db* backups/pixelhop-before-hub-*.db*; do [ ! -f "$f" ] || COPIES+=("$f"); done
+
+: >"$LISTS/data"; DATA_NOTE=""
 if [ "$PURGE" = 1 ]; then
-  say "  ${R}Will also delete your data:${Z}  .env  backups/  ${DATADIR:-(data folder not found)}"
+  if [ -z "$DATADIR" ]; then
+    DATA_NOTE="Your data was not deleted, and .env stays: it says the data is in /data, and compose.local.yml does not say which folder that is on this computer. If it is a docker volume, see:  docker volume ls"
+  elif [ -f "$DATADIR/pixelhop.db" ]; then
+    scan "$DATADIR" >"$LISTS/data" 2>/dev/null && [ -w "$DATADIR" ] || die "This account cannot read and change everything in $DATADIR, so nothing was changed. Run this as the owner of that folder, or with sudo."
+  elif [ -d "$DATADIR" ] && { [ ! -r "$DATADIR" ] || [ ! -x "$DATADIR" ]; }; then
+    die "This account cannot look into $DATADIR, so nothing was changed. Run this as the owner of that folder, or with sudo."
+  elif [ "$DATADIR" != "$SELF_DIR/data" ]; then
+    DATA_NOTE="There is no database in $DATADIR, so nothing there is deleted. If it is on another disk, connect that disk and run this again."
+  fi
+  # .env is the only place that says where the data is: it goes last, and only together with the data
+  [ -z "$DATA_NOTE" ] || SETTINGS=()
+fi
+
+say "  Will remove:     ${PROGRAM[*]:-(the program is not here any more)}  (and stop the docker container, if there is one)"
+if [ "$PURGE" = 1 ]; then
+  say "  ${R}Will also delete your data:${Z}"
+  for f in ${SETTINGS[@]+"${SETTINGS[@]}"} ${COPIES[@]+"${COPIES[@]}"}; do say "      $f"; done
+  if [ -n "$(lines O | head -1)" ]; then
+    say "    in $DATADIR:"
+    for f in $(lines O | grep '^pixelhop\.db'); do say "      $f"; done
+    for d in images uploads tmp tessdata; do n="$(lines O | grep -c "^$d/" || true)"; [ "$n" = 0 ] || say "      $d/: $n files made by PixelHop"; done
+  fi
+  if [ "$DATADIR" != "$(pwd -P)" ] && [ -n "$(lines F | head -1)" ]; then say "  Stays in $DATADIR, because PixelHop did not make it:"; some F; fi
+  [ -z "$DATA_NOTE" ] || warn "$DATA_NOTE"
+  [ "$(get_env .env PIXELHOP_STORAGE)" != s3 ] || warn "Files in your S3 bucket $(get_env .env S3_BUCKET) stay. Delete them there."
 else
   say "  Will keep:       .env  ${DATADIR:-the data folder} (database and files)  backups/   (run with --purge to remove them too)"
 fi
@@ -205,22 +285,44 @@ if [ "$PURGE" = 1 ] && [ "$YES" = 0 ]; then
   [ "$CONFIRM_NAME" = "$NAME" ] || die "Not confirmed: nothing was changed."
 fi
 hop_leave_hub
-rm_() { for p in "$@"; do if [ -e "$p" ] || [ -L "$p" ]; then if [ "$DRY" = 1 ]; then say "   (dry run) rm -rf $p"; else rm -rf "$p" && ok "Removed $p"; fi; fi; done; }
+rm_() { local p; for p in "$@"; do if [ "$DRY" = 1 ]; then say "   (dry run) rm $(q "$p")"; else rm -f "$p" && ok "Removed $p"; fi; done; }
+# rmdir_ FOLDER: only when it is empty, and never the root or your home folder. A disk of its own cannot be removed this way.
+rmdir_() {
+  [ -d "$1" ] && [ ! -L "$1" ] || return 0
+  case "$(cd "$1" && pwd -P)" in /|"$(cd "${HOME:-/}" 2>/dev/null && pwd -P)"|"$(pwd -P)") return 0 ;; esac
+  if [ "$DRY" = 1 ]; then say "   (dry run) rmdir $(q "$1")   (if it is empty by then)"; elif rmdir "$1" 2>/dev/null; then ok "Removed the empty folder $1"; fi
+}
 if [ -f compose.local.yml ] && have docker; then
   if [ "$DRY" = 1 ]; then say "   (dry run) docker compose down"; else docker compose -f compose.local.yml down >/dev/null 2>&1 && ok "Stopped the docker container"; fi
 fi
 if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^pixelhop.service'; then
   warn "A systemd service named pixelhop is installed. Remove it yourself:  sudo systemctl disable --now pixelhop && sudo rm /etc/systemd/system/pixelhop.service && sudo systemctl daemon-reload"
 fi
-rm_ bin start.sh compose.local.yml deploy/generated
+rm_ ${PROGRAM[@]+"${PROGRAM[@]}"}; rmdir_ bin; rmdir_ deploy/generated
 if [ "$PURGE" = 1 ]; then
-  rm_ .env .env.backup-* backups
-  [ -n "$DATADIR" ] && [ "$DATADIR" != "/" ] && [ "$DATADIR" != "$HOME" ] && rm_ "$DATADIR"
-  [ -n "$DATADIR" ] || warn "Your data was not deleted: .env says /data, and compose.local.yml does not say which folder that is on this computer. If it is a docker volume, see:  docker volume ls"
+  rm_ ${COPIES[@]+"${COPIES[@]}"}; rmdir_ backups
+  if [ -n "$(lines O | head -1)" ]; then
+    if [ "$DRY" = 1 ]; then say "   (dry run) delete the $(lines O | wc -l | tr -d ' ') files of PixelHop in $DATADIR, then its folders that are empty"
+    else
+      lines O | tr '\n' '\0' | (cd "$DATADIR" && xargs -0 rm -f) 2>/dev/null || true
+      { lines D; printf '%s\n' images/avatars images/variants images uploads tmp tessdata; } | LC_ALL=C sort -ru | tr '\n' '\0' | (cd "$DATADIR" && xargs -0 -n 50 rmdir) 2>/dev/null || true
+      scan "$DATADIR" >"$LISTS/data" 2>/dev/null || true
+      if [ -n "$(lines O | head -1)" ]; then
+        bad "These files could not be deleted, so .env stays too:"; some O
+        die "Run this again as the owner of $DATADIR, or with sudo."
+      fi
+      ok "Deleted the database and the uploads in $DATADIR"
+    fi
+    rmdir_ "$DATADIR"
+    if [ "$DRY" = 0 ] && [ "$DATADIR" != "$(pwd -P)" ] && [ -n "$(lines F | head -1)" ]; then say "  Still in $DATADIR, because PixelHop did not make it:"; some F; fi
+  elif [ -n "$DATADIR" ] && [ -z "$DATA_NOTE" ]; then rmdir_ "$DATADIR"
+  fi
+  rm_ ${SETTINGS[@]+"${SETTINGS[@]}"}
+  [ -z "$DATA_NOTE" ] || warn "$DATA_NOTE"
 fi
 hdr "Done"
 if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was removed"; else ok "PixelHop was removed from this folder."; fi
-say "  The folder itself ($SELF_DIR) is still here: delete it yourself when you are sure:  rm -rf $SELF_DIR"
+say "  The folder itself ($SELF_DIR) is still here, with the source code and anything of yours in it. Look into it, then delete it yourself."
 
 }
 main "$@"; exit $?

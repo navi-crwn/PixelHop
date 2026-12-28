@@ -55,11 +55,17 @@ func TestInstallDryRunCreatesNothing(t *testing.T) {
 }
 
 // Running the installer again keeps the port, the files and the hub of the install that is there.
-func TestInstallAgainKeepsTheSettings(t *testing.T) {
+func TestInstallAgainKeepsTheSettings(t *testing.T) { shellTest(t, "test_install_again.sh") }
+
+// uninstall.sh --purge leaves every file that PixelHop did not make.
+func TestPurgeLeavesTheFilesOfOthers(t *testing.T) { shellTest(t, "test_uninstall.sh") }
+
+func shellTest(t *testing.T, name string) {
+	t.Helper()
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash is not installed")
 	}
-	if out, err := exec.Command("bash", filepath.Join("..", "..", "tests", "test_install_again.sh")).CombinedOutput(); err != nil {
+	if out, err := exec.Command("bash", filepath.Join("..", "..", "tests", name)).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
