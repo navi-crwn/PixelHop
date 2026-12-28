@@ -26,7 +26,7 @@ func (a *App) ownAlbum(w http.ResponseWriter, r *http.Request) (*db.User, *db.Al
 	}
 	al, err := a.db.Album(r.Context(), r.PathValue("id"))
 	if err != nil || !(al.UserID.Valid && al.UserID.Int64 == u.ID || u.IsAdmin()) {
-		apiError(w, http.StatusNotFound, "album not found")
+		apiError(w, http.StatusNotFound, a.tr(r, "album not found"))
 		return nil, nil
 	}
 	return u, al
@@ -50,7 +50,7 @@ func (a *App) apiAlbums(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.db.Albums(r.Context(), u.ID)
 	if err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't list albums")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't list albums"))
 		return
 	}
 	out := make([]map[string]any, 0, len(rows))
@@ -86,7 +86,7 @@ func (a *App) apiCreateAlbum(w http.ResponseWriter, r *http.Request) {
 		Auto bool `json:"auto"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, albumMaxBody)).Decode(&body); err != nil {
-		apiError(w, http.StatusBadRequest, `send JSON like {"title": "Trip", "ids": ["…"]}`)
+		apiError(w, http.StatusBadRequest, a.tr(r, "send JSON like {example}", "example", `{"title": "Trip", "ids": ["…"]}`))
 		return
 	}
 	if len(body.IDs) > albumMaxIDs {
@@ -98,12 +98,12 @@ func (a *App) apiCreateAlbum(w http.ResponseWriter, r *http.Request) {
 		body.ContentWarning = "none"
 	}
 	if !validWarning(body.ContentWarning) {
-		apiError(w, http.StatusBadRequest, "invalid content warning")
+		apiError(w, http.StatusBadRequest, a.tr(r, "invalid content warning"))
 		return
 	}
 	al.ContentWarning, al.WarningReason = body.ContentWarning, trim(body.WarningReason, 255)
 	if err := a.db.InsertAlbum(r.Context(), al); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't create the album")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't create the album"))
 		return
 	}
 	al.Description = trim(strings.TrimSpace(body.Description), 1000)
@@ -154,7 +154,7 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 		Remove         []string `json:"remove"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, albumMaxBody)).Decode(&body); err != nil {
-		apiError(w, http.StatusBadRequest, "send JSON")
+		apiError(w, http.StatusBadRequest, a.tr(r, "send JSON"))
 		return
 	}
 	if max(len(body.Order), len(body.Add), len(body.Remove)) > albumMaxIDs {
@@ -167,7 +167,7 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	was, why := al.ContentWarning, al.WarningReason
 	if body.ContentWarning != nil {
 		if !validWarning(*body.ContentWarning) {
-			apiError(w, http.StatusBadRequest, "invalid content warning")
+			apiError(w, http.StatusBadRequest, a.tr(r, "invalid content warning"))
 			return
 		}
 		al.ContentWarning = *body.ContentWarning
@@ -200,12 +200,12 @@ func (a *App) apiUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	if len(body.Order) > 0 {
 		if err := a.db.OrderAlbum(r.Context(), al.ID, body.Order); err != nil {
 			a.log.Error("album order", "album", al.ID, "err", err)
-			apiError(w, http.StatusInternalServerError, "couldn't save")
+			apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save"))
 			return
 		}
 	}
 	if err := a.db.UpdateAlbum(r.Context(), al); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't save")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save"))
 		return
 	}
 	apiOK(w, a.albumJSON(r, al))
@@ -218,7 +218,7 @@ func (a *App) apiDeleteAlbum(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.db.DeleteAlbum(r.Context(), al.ID); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't delete")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't delete"))
 		return
 	}
 	apiOK(w, map[string]any{"deleted": al.ID})

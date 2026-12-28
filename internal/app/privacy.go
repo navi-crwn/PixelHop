@@ -94,7 +94,7 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 		Tags           *[]string `json:"tags"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
-		apiError(w, http.StatusBadRequest, `send JSON like {"title": "…"}`)
+		apiError(w, http.StatusBadRequest, a.tr(r, "send JSON like {example}", "example", `{"title": "…"}`))
 		return
 	}
 	was, why := im.ContentWarning, im.WarningReason
@@ -126,19 +126,19 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 			im.Private, im.PassHash = true, ""
 		case "password":
 			if body.Password == "" && im.PassHash == "" {
-				apiError(w, http.StatusBadRequest, "choose a password")
+				apiError(w, http.StatusBadRequest, a.tr(r, "choose a password"))
 				return
 			}
 			if body.Password != "" {
 				if len(body.Password) < 4 || len(body.Password) > 200 {
-					apiError(w, http.StatusBadRequest, "passwords are 4 to 200 characters")
+					apiError(w, http.StatusBadRequest, a.tr(r, "passwords are 4 to 200 characters"))
 					return
 				}
 				im.PassHash = HashPassword(body.Password)
 			}
 			im.Private = false
 		default:
-			apiError(w, http.StatusBadRequest, "visibility is unlisted, private or password")
+			apiError(w, http.StatusBadRequest, a.tr(r, "visibility is unlisted, private or password"))
 			return
 		}
 	}
@@ -149,7 +149,7 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 		im.Listed = false // locked images never appear on profiles or public listings
 	}
 	if err := a.db.UpdateImageMeta(r.Context(), im); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't save")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save"))
 		return
 	}
 	if body.Tags != nil {
@@ -206,7 +206,7 @@ func (a *App) changeLockedWarning(w http.ResponseWriter, r *http.Request, set fu
 		return false
 	}
 	if err := set(r.Context(), id, warning, reason); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't save")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save"))
 		return false
 	}
 	return true

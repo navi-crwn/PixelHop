@@ -33,7 +33,7 @@ func (a *App) apiMyMedia(w http.ResponseWriter, r *http.Request) {
 	limit, offset := hopCursor(r, 40, 100)
 	ims, total, err := a.db.Images(r.Context(), db.ImageQuery{UserID: u.ID, Kind: kind, Embeddable: true, Limit: limit, Offset: offset})
 	if err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't list files")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't list files"))
 		return
 	}
 	albums := map[string]string{}
@@ -101,7 +101,7 @@ func (a *App) mediaCaller(w http.ResponseWriter, r *http.Request) *db.User {
 		apiError(w, http.StatusNotFound, "no_account")
 		return nil
 	case err != nil:
-		apiError(w, http.StatusInternalServerError, "couldn't look up the account")
+		apiError(w, http.StatusInternalServerError, "db_error") // the hub reads codes
 		return nil
 	case u.Status != "active":
 		apiError(w, http.StatusForbidden, "account_suspended")

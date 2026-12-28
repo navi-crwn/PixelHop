@@ -53,6 +53,8 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Signing out, what stays on the device.** Files you uploaded with your account are no longer listed under "Uploaded from this device" after you sign out. What you uploaded without an account stays there, with its delete link.
 - **Signing out, other tabs.** A tab that still shows your account now notices that you signed out, here or at HOP ID, and goes to the sign-in page. A picture that is open in the studio stays open.
 - **PixelHop as an app on your phone.** The page that says there is no connection is now in your language and has a "Try again" button. It also comes after four seconds when a connection hangs; before, the screen stayed empty. The shortcuts of the app icon are in your language too.
+- **All pages, language.** Dates, error messages, the result of a webhook and the text of link previews are now in the language of the page. Before, many were in English, such as "28 Dec 2026" on a Japanese page.
+- **Counting one.** It now says "1 image" or "1 file", not "1 images", in every language that makes the difference.
 - **Settings, adding a webhook.** Refreshing the page after you add a webhook no longer adds it a second time. The secret is still shown once, on the API tab. You can now have up to 10 webhooks (before: 5), and sending more than 6 tests in a minute asks you to wait.
 - **Trash, "Delete forever" clicked twice.** Clicking it again, or in a second tab after the file is gone, now takes you back to the trash. Before, you got a "not found" page.
 - **Trash, "Empty the trash".** It now deletes every file in the trash. Before, it stopped after 200 files and you had to press it again.

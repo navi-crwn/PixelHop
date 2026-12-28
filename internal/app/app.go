@@ -433,8 +433,10 @@ var browserKeys = sync.OnceValue(func() map[string]bool {
 		}
 		for _, m := range lit.FindAllSubmatch(src, -1) {
 			k := strings.NewReplacer(`\'`, `'`, `\\`, `\`).Replace(string(m[1]))
-			if i18n.Known(k) {
-				keys[k] = true
+			for _, k := range []string{k, k + ".one"} { // the text for n = 1, see i18n.T
+				if i18n.Known(k) {
+					keys[k] = true
+				}
 			}
 		}
 	}

@@ -9,6 +9,7 @@
   // The catalog (/i18n/<lang>.js) is loaded before this file.
   var I18N = window.PIXEL_I18N || {};
   function T(key, vars) {
+    if (vars && +vars.n === 1 && I18N[key + '.one']) key += '.one'; // "1 image", not "1 images"
     var s = Object.prototype.hasOwnProperty.call(I18N, key) ? I18N[key] : key;
     return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m; }) : s;
   }
@@ -362,7 +363,7 @@
     function show() {
       var list = pending();
       if (!list.length || snoozed()) { box.hidden = true; return; }
-      $('#claim-title').textContent = list.length === 1 ? T('claim.title_one') : T('claim.title', { n: list.length });
+      $('#claim-title').textContent = T('claim.title', { n: list.length });
       var peek = $('#claim-peek'); peek.innerHTML = '';
       list.slice(0, 3).forEach(function (x) { var i = document.createElement('img'); i.src = x.thumb; i.alt = ''; i.loading = 'lazy'; i.onerror = function () { i.remove(); }; peek.appendChild(i); });
       box.hidden = false;
@@ -587,7 +588,7 @@
         api('GET', '/api/v1/me').then(function (me) {
           var k = me.kinds || {}, set = function (sel, v) { var el = $(sel); if (el && v !== undefined) el.textContent = v; };
           set('[data-stat="files"]', me.files);
-          set('[data-stat="files_sub"]', T('dash.files_sub', { images: k.image, videos: k.video, pdfs: k.pdf }));
+          set('[data-stat="files_sub"]', [T('album.n_images', { n: k.image }), T('dash.n_videos', { n: k.video }), T('dash.n_pdfs', { n: k.pdf })].join(' · '));
           set('[data-stat="albums"]', me.albums);
           set('[data-stat="storage"]', fmtBytes(me.storage_used));
           set('[data-count="all"]', me.files); set('[data-count="image"]', k.image); set('[data-count="video"]', k.video); set('[data-count="pdf"]', k.pdf);

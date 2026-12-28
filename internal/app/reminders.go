@@ -46,12 +46,12 @@ func (a *App) apiDismissReminder(w http.ResponseWriter, r *http.Request) {
 		Key string `json:"key"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256)).Decode(&q); err != nil || !reminderKeys[q.Key] {
-		apiError(w, http.StatusBadRequest, "unknown reminder")
+		apiError(w, http.StatusBadRequest, a.tr(r, "unknown reminder"))
 		return
 	}
 	if err := a.db.DismissReminder(r.Context(), u.ID, q.Key); err != nil {
 		a.log.Error("dismiss reminder", "err", err)
-		apiError(w, http.StatusInternalServerError, "could not save that; please try again")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "could not save that; please try again"))
 		return
 	}
 	apiOK(w, map[string]any{"again": time.Now().Add(reminderQuiet).Unix()})

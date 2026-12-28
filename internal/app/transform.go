@@ -106,7 +106,7 @@ func (s transformSpec) key(id string) string {
 func (a *App) serveTransformed(w http.ResponseWriter, r *http.Request, im *db.Image) {
 	spec, err := parseTransform(r, im)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, a.localizedError(withLang(r), err.Error()), http.StatusBadRequest)
 		return
 	}
 	if spec.Format == "webp" && !r.URL.Query().Has("format") && a.cfg.RembgURL == "" {
@@ -138,13 +138,13 @@ func (a *App) serveTransformed(w http.ResponseWriter, r *http.Request, im *db.Im
 		return
 	}
 	if !a.limits.allow("transform:"+limitIP(r), 30, time.Minute) {
-		http.Error(w, "too many new sizes at once; try again in a minute", http.StatusTooManyRequests)
+		http.Error(w, a.tr(r, "too many new sizes at once; try again in a minute"), http.StatusTooManyRequests)
 		return
 	}
 	select {
 	case transformSlot <- struct{}{}:
 	case <-time.After(20 * time.Second):
-		http.Error(w, "busy, try again", http.StatusServiceUnavailable)
+		http.Error(w, a.tr(r, "busy, try again"), http.StatusServiceUnavailable)
 		return
 	}
 	out, err := func() ([]byte, error) {
@@ -157,11 +157,11 @@ func (a *App) serveTransformed(w http.ResponseWriter, r *http.Request, im *db.Im
 	}
 	if errors.Is(err, imaging.ErrBusy) {
 		h.Set("Retry-After", "30")
-		http.Error(w, "busy, try again", http.StatusServiceUnavailable)
+		http.Error(w, a.tr(r, "busy, try again"), http.StatusServiceUnavailable)
 		return
 	}
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		http.Error(w, a.localizedError(withLang(r), err.Error()), http.StatusUnprocessableEntity)
 		return
 	}
 	// The oldest sizes make room: anybody can ask for new ones, and the owner's must go on working. One that is asked

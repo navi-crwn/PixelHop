@@ -124,7 +124,7 @@
     <p class="muted small">{{$.L.H "settings.wh_sub"}}</p>
     {{with $d.NewWebhookSecret}}<div class="key-once"><b>{{$.L.T "settings.wh_secret"}}</b><div class="copy" style="margin-top:8px"><input type="text" readonly value="{{.}}" id="wh-secret"><button class="btn sm" type="button" data-copy="#wh-secret"><svg><use href="#i-copy"/></svg>{{$.L.T "upload.copy"}}</button></div></div>{{end}}
     {{range $d.Webhooks}}
-    <div class="out-info" style="align-items:center"><span class="mono small" style="overflow:hidden;text-overflow:ellipsis">{{.URL}}<br><span class="faint">{{.Events}}{{with .LastStatus}} · {{$.L.T "settings.wh_last" "status" .}}{{end}}</span></span>
+    <div class="out-info" style="align-items:center"><span class="mono small" style="overflow:hidden;text-overflow:ellipsis">{{.URL}}<br><span class="faint">{{.Events}}{{with .LastStatus}} · {{$.L.T "settings.wh_last" "status" (webhookStatus $.L .)}}{{end}}</span></span>
       <form method="post" action="/settings/webhooks/{{.ID}}/delete" data-confirm="{{$.L.T "settings.wh_confirm"}}" data-confirm-danger><button class="btn sm ghost danger" type="submit">{{$.L.T "view.delete"}}</button></form></div>
     {{end}}
     <form method="post" action="/settings/webhooks" class="copy" style="margin-top:8px">

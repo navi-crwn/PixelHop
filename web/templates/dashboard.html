@@ -16,7 +16,7 @@
     <span class="avatar xl">{{with avatar .User}}<img src="{{.}}" alt="" referrerpolicy="no-referrer">{{else}}{{initial .User}}{{end}}</span>
     <div class="dash-hello">
       <h1>{{$.L.T "dash.hi" "name" (display .User)}}</h1>
-      <p class="muted">{{with .User.Username.String}}@{{.}} · {{end}}{{$.L.T "dash.member_since" "date" (date .User.CreatedAt)}}{{if $d.Sum.Week}} · <b class="up-week">{{$.L.T "dash.new_week" "n" $d.Sum.Week}}</b>{{end}}</p>
+      <p class="muted">{{with .User.Username.String}}@{{.}} · {{end}}{{$.L.T "dash.member_since" "date" ($.L.Date .User.CreatedAt)}}{{if $d.Sum.Week}} · <b class="up-week">{{$.L.T "dash.new_week" "n" $d.Sum.Week}}</b>{{end}}</p>
     </div>
     <div class="btn-row dash-head-actions">
       <a class="btn" href="/settings"><svg><use href="#i-gear"/></svg>{{$.L.T "mytabs.settings"}}</a>
@@ -48,7 +48,7 @@
       <span class="stat-ico"><svg><use href="#i-image"/></svg></span>
       <span class="stat-label">{{$.L.T "dash.files"}}</span>
       <b data-stat="files">{{$files}}</b>
-      <span class="stat-sub" data-stat="files_sub">{{$.L.T "dash.files_sub" "images" $d.Sum.Images "videos" $d.Sum.Videos "pdfs" $d.Sum.PDFs}}</span>
+      <span class="stat-sub" data-stat="files_sub">{{$.L.T "album.n_images" "n" $d.Sum.Images}} · {{$.L.T "dash.n_videos" "n" $d.Sum.Videos}} · {{$.L.T "dash.n_pdfs" "n" $d.Sum.PDFs}}</span>
     </a>
     <div class="stat" style="--c:var(--lime)">
       <span class="stat-ico"><svg><use href="#i-eye"/></svg></span>
@@ -203,7 +203,7 @@
           <td class="num nw">{{bytes .Size}}</td>
           <td class="num nw">{{if .Width}}{{dims .Width .Height}}{{else}}—{{end}}</td>
           <td class="nw">{{if eq .Kind "video"}}▶ {{else if eq .Kind "pdf"}}📄 {{end}}{{.Ext}}</td>
-          <td class="nw"><time datetime="{{iso .CreatedAt}}" title="{{date .CreatedAt}}">{{date .CreatedAt}}</time></td>
+          <td class="nw"><time datetime="{{iso .CreatedAt}}" title="{{$.L.Date .CreatedAt}}">{{$.L.Date .CreatedAt}}</time></td>
           <td class="cut">{{if .AlbumID.Valid}}<a href="/a/{{.AlbumID.String}}">{{$d.AlbumTitle .AlbumID.String}}</a>{{else}}<span class="muted">—</span>{{end}}</td>
           <td class="nw">{{if .Hidden}}<span class="pill bad">{{$.L.T "dash.hidden"}}</span>{{else if .Private}}<span class="pill warn">{{$.L.T "dash.only_you"}}</span>{{else if .Locked}}<span class="pill warn">{{$.L.T "form.password"}}</span>{{else if .Listed}}<span class="pill acc">{{$.L.T "dash.profile_badge"}}</span>{{else}}<span class="muted">{{$.L.T "lib.link_only"}}</span>{{end}}{{if .ExpiresAt}} <span class="pill warn">{{$.L.Until .ExpiresAt}}</span>{{end}}</td>
           <td class="num nw">{{.Views}}</td>
@@ -216,7 +216,7 @@
     {{else}}
     <div class="gallery{{if eq $d.Lib.View "large"}} large{{else if eq $d.Lib.View "small"}} small{{end}}" id="my-gallery" data-view="{{$d.Lib.View}}" {{if not $d.Images}}hidden{{end}}>
       {{range $d.Images}}
-      <div class="tile" style="background:{{.Color}}" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" title="{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}} · {{bytes .Size}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}">
+      <div class="tile" style="background:{{.Color}}" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" title="{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}} · {{bytes .Size}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{$.L.Date .CreatedAt}}">
         <a href="/{{.ID}}"{{if .Hidden}} aria-label="{{.Title}}"{{end}}>{{if not .Hidden}}<img src="{{thumb .}}" alt="{{.Label}}" loading="lazy">{{end}}</a>
         {{if or (ne .Kind "image") .ExpiresAt .Hidden .Locked .Listed}}<div class="tile-badges">{{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}
         {{if .ExpiresAt}}<span class="pill warn"><svg width="11" height="11"><use href="#i-clock"/></svg>{{$.L.Until .ExpiresAt}}</span>{{end}}
@@ -226,7 +226,7 @@
         <input class="tick" type="checkbox" value="{{.ID}}" data-kind="{{.Kind}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}">
         {{if eq .Kind "image"}}<a class="tile-edit" href="/tools?src={{.ID}}" title="{{$.L.T "Edit in studio"}}" aria-label="{{$.L.T "Edit in studio"}}"><svg width="15" height="15"><use href="#i-edit"/></svg></a>{{end}}
         <div class="tile-quick">{{template "lib-quick" (withL $.L .)}}</div>
-        <div class="cap">{{with .TagList}}<div class="tile-tags" aria-label="{{$.L.T "view.tags"}}">{{range .}}<a class="tag-chip" href="{{$d.URL "tag" .}}">{{.}}</a>{{end}}</div>{{end}}<span>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</span>{{if ne $d.Lib.View "small"}}<span class="tile-meta">{{bytes .Size}}{{if eq $d.Lib.View "large"}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}{{end}}</span>{{end}}<span><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-eye"/></svg> {{.Views}}</span></div>
+        <div class="cap">{{with .TagList}}<div class="tile-tags" aria-label="{{$.L.T "view.tags"}}">{{range .}}<a class="tag-chip" href="{{$d.URL "tag" .}}">{{.}}</a>{{end}}</div>{{end}}<span>{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</span>{{if ne $d.Lib.View "small"}}<span class="tile-meta">{{bytes .Size}}{{if eq $d.Lib.View "large"}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{$.L.Date .CreatedAt}}{{end}}</span>{{end}}<span><svg width="11" height="11" style="vertical-align:-1px"><use href="#i-eye"/></svg> {{.Views}}</span></div>
       </div>
       {{end}}
     </div>

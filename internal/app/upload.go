@@ -563,6 +563,10 @@ var errorKeys = []struct {
 	{regexp.MustCompile(`^image is too large \((\d+)×(\d+)\); the limit is (\d+) megapixels$`), "This image is too large ({w}×{h}); the limit is {mp} megapixels.", []string{"w", "h", "mp"}},
 	{regexp.MustCompile(`^that link answered (.+)$`), "That link answered {status}.", []string{"status"}},
 	{regexp.MustCompile(`^that image is larger than (\d+) MB$`), "That image is larger than {mb} MB.", []string{"mb"}},
+	{regexp.MustCompile(`^images up to (\d+) MB$`), "images up to {mb} MB", []string{"mb"}},
+	{regexp.MustCompile(`^send the image in a “(.+)” field$`), "send the image in a “{field}” field", []string{"field"}},
+	{regexp.MustCompile(`^(\w+) must be between (\d+) and (\d+)$`), "{name} must be between {lo} and {hi}", []string{"name", "lo", "hi"}},
+	{regexp.MustCompile(`^(\w+) output needs the AI service on this server; use format=jpeg or png$`), "{format} output needs the AI service on this server; use format=jpeg or png", []string{"format"}},
 }
 
 // localizedError words an error from the imaging or download code for the person: a fixed message is

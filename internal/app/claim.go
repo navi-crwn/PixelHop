@@ -68,7 +68,7 @@ func (a *App) claimUploads(w http.ResponseWriter, r *http.Request) {
 	a.shareMu.Unlock()
 	if err != nil {
 		a.log.Error("claim", "user", u.ID, "err", err)
-		apiError(w, http.StatusInternalServerError, "couldn't claim")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "claim.error"))
 		return
 	}
 	skipped := make([]map[string]string, 0, len(res.Skipped))

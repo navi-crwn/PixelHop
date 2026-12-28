@@ -131,7 +131,15 @@ func T(lang, key string, kv ...any) string {
 	if !ok {
 		c = catalogs[Default]
 	}
-	s, ok := c[key]
+	s, ok := "", false
+	for i := 0; i+1 < len(kv); i += 2 { // "1 image", not "1 images": the text for one has .one after its key
+		if kv[i] == "n" && fmt.Sprint(kv[i+1]) == "1" {
+			s, ok = c[key+".one"]
+		}
+	}
+	if !ok {
+		s, ok = c[key]
+	}
 	if !ok {
 		// A language that lacks this key reads in English, never as the key.
 		if s, ok = catalogs[Default][key]; !ok {

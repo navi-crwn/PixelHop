@@ -47,14 +47,14 @@ func (a *App) lookup(w http.ResponseWriter, r *http.Request, id string, page boo
 			if page {
 				a.notFound(w, r)
 			} else {
-				http.Error(w, "not found", http.StatusNotFound)
+				http.Error(w, a.tr(r, "not found"), http.StatusNotFound)
 			}
 			return nil
 		}
 		if page {
 			a.fail(w, r, http.StatusUnavailableForLegalReasons, a.tr(r, "This image was removed by the moderators."))
 		} else {
-			http.Error(w, "removed", http.StatusUnavailableForLegalReasons)
+			http.Error(w, a.tr(r, "removed"), http.StatusUnavailableForLegalReasons)
 		}
 		return nil
 	}
@@ -242,10 +242,10 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 func (a *App) missingObject(w http.ResponseWriter, r *http.Request, im *db.Image, err error) {
 	if !errors.Is(err, storage.ErrNotFound) {
 		a.log.Error("storage", "id", im.ID, "err", err)
-		http.Error(w, "storage unavailable", http.StatusBadGateway)
+		http.Error(w, a.tr(r, "storage unavailable"), http.StatusBadGateway)
 		return
 	}
-	http.Error(w, "not found", http.StatusNotFound)
+	http.Error(w, a.tr(r, "not found"), http.StatusNotFound)
 }
 
 // ---- pages ----
@@ -360,15 +360,16 @@ func (a *App) view(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = im.ID
 	}
-	desc := humanDims(im.Width, im.Height) + " · " + humanBytes(im.Size) + " · shared on " + a.cfg.SiteName
+	sharedOn := " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName)
+	desc := humanDims(im.Width, im.Height) + " · " + humanBytes(im.Size) + sharedOn
 	switch im.Kind() {
 	case "video":
-		desc = "Video · " + desc
+		desc = a.tr(r, "og.video") + " · " + desc
 	case "pdf":
-		desc = "PDF · " + humanBytes(im.Size) + " · shared on " + a.cfg.SiteName
+		desc = "PDF · " + humanBytes(im.Size) + sharedOn
 	}
 	if d.Owner != nil {
-		desc = "Shared by " + d.Owner.Name + " · " + desc
+		desc = a.tr(r, "og.shared_by", "name", d.Owner.Name) + " · " + desc
 	}
 	og := a.directURL(im)
 	if !im.IsImage() {
@@ -378,7 +379,7 @@ func (a *App) view(w http.ResponseWriter, r *http.Request) {
 		og = "" // previews of locked or adult images show no picture
 	}
 	if im.IsAdult() {
-		desc = "Content warning: 18+ adult material · shared on " + a.cfg.SiteName
+		desc = a.tr(r, "og.adult") + sharedOn
 	}
 	a.renderPage(w, r, "view", page{Title: title, Canon: a.pageURL(im.ID), Data: d, OGImage: og, OGType: "image", Desc: desc,
 		// Shared images are never in a search index (owner decision, no opt-in); link previews (og tags) still work.
@@ -404,9 +405,9 @@ func (a *App) legacyResult(w http.ResponseWriter, r *http.Request) {
 	case 1:
 		http.Redirect(w, r, "/"+ims[0].ID, http.StatusMovedPermanently)
 	default:
-		title := strconv.Itoa(len(ims)) + " images"
+		title := a.tr(r, "dash.n_files", "n", len(ims))
 		a.renderPage(w, r, "album", page{Title: title, OGImage: a.previewURL(ims[0]), NoIndex: true,
-			Desc: title + " on " + a.cfg.SiteName,
+			Desc: title + " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName),
 			Data: albumData{Album: &db.Album{Title: title, CreatedAt: ims[0].CreatedAt}, Images: ims, Total: len(ims), Link: a.cfg.BaseURL + r.URL.RequestURI(), GatePassed: true}})
 	}
 }
@@ -460,12 +461,12 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	title := al.Title
 	if title == "" {
-		title = strconv.Itoa(len(live)) + " images"
+		title = a.tr(r, "dash.n_files", "n", len(live))
 	}
 	by := a.ownerOf(r.Context(), al.UserID)
 	mine := u != nil && (al.UserID.Int64 == u.ID || u.IsAdmin())
 	gatePassed := !al.HasWarning() || a.hasAlbumGatePassed(r, al.ID) || mine
-	og, desc := "", albumDesc(len(live), by, a.cfg.SiteName)
+	og, desc := "", a.albumDesc(r, len(live), by)
 	if len(live) > 0 {
 		cover := live[0]
 		for _, im := range live {
@@ -476,12 +477,12 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 		og = a.previewURL(cover)
 		if cover.HasWarning() {
 			og = ""
-			desc = "Content warning · shared on " + a.cfg.SiteName
+			desc = a.tr(r, "Content warning") + " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName)
 		}
 	}
 	if al.HasWarning() {
 		og = ""
-		desc = "Content warning · shared on " + a.cfg.SiteName
+		desc = a.tr(r, "Content warning") + " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName)
 	}
 	shown, more := showUpTo(r, live, albumPage)
 	a.renderPage(w, r, "album", page{Title: title, Canon: a.albumURL(al.ID), OGImage: og,
@@ -558,7 +559,7 @@ func (a *App) report(w http.ResponseWriter, r *http.Request) {
 	}
 	reason := r.FormValue("reason")
 	if !reportReasons[reason] {
-		apiError(w, http.StatusBadRequest, "pick a reason")
+		apiError(w, http.StatusBadRequest, a.tr(r, "pick a reason"))
 		return
 	}
 	ip := clientIP(r)
@@ -567,17 +568,18 @@ func (a *App) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.db.InsertReport(r.Context(), &db.Report{ImageID: im.ID, Reason: reason, Note: netsafe.ScrubNoteKeys(trim(r.FormValue("note"), 1000)), IP: ip}); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't save the report")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save the report"))
 		return
 	}
 	apiOK(w, map[string]any{"reported": true})
 }
 
-func albumDesc(n int, by *owner, site string) string {
+func (a *App) albumDesc(r *http.Request, n int, by *owner) string {
+	desc := a.tr(r, "og.album", "n", n, "site", a.cfg.SiteName)
 	if by != nil {
-		return "An album of " + strconv.Itoa(n) + " images shared by " + by.Name + " on " + site
+		desc += " · " + a.tr(r, "og.shared_by", "name", by.Name)
 	}
-	return "An album of " + strconv.Itoa(n) + " images on " + site
+	return desc
 }
 
 // fileAllowed stops private and password-protected files for visitors who
@@ -594,7 +596,7 @@ func (a *App) fileAllowed(w http.ResponseWriter, r *http.Request, im *db.Image) 
 		if im.AlbumID.Valid {
 			al, err := a.db.Album(r.Context(), im.AlbumID.String)
 			if err != nil {
-				http.Error(w, "album unavailable", http.StatusForbidden)
+				http.Error(w, a.tr(r, "album unavailable"), http.StatusForbidden)
 				return false
 			}
 			if al.HasWarning() && !a.hasAlbumGatePassed(r, al.ID) {
@@ -612,9 +614,9 @@ func (a *App) fileAllowed(w http.ResponseWriter, r *http.Request, im *db.Image) 
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	if im.Private {
-		http.Error(w, "not found", http.StatusNotFound)
+		http.Error(w, a.tr(r, "not found"), http.StatusNotFound)
 	} else {
-		http.Error(w, "this image is password protected", http.StatusForbidden)
+		http.Error(w, a.tr(r, "this image is password protected"), http.StatusForbidden)
 	}
 	return false
 }

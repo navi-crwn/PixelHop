@@ -198,7 +198,7 @@ func (a *App) recoverer(next http.Handler) http.Handler {
 					panic(v)
 				}
 				a.log.Error("panic", "err", fmt.Sprint(v), "path", r.URL.Path, "stack", string(debug.Stack()))
-				http.Error(w, "Something went wrong on our side.", http.StatusInternalServerError)
+				http.Error(w, a.tr(r, "Something went wrong on our side."), http.StatusInternalServerError)
 			}
 		}()
 		next.ServeHTTP(w, r)

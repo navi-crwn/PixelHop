@@ -257,7 +257,7 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 		Size int64  `json:"size"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || body.Size <= 0 {
-		apiError(w, http.StatusBadRequest, `send JSON like {"name": "video.mp4", "size": 12345678}`)
+		apiError(w, http.StatusBadRequest, a.tr(r, "send JSON like {example}", "example", `{"name": "video.mp4", "size": 12345678}`))
 		return
 	}
 	if limit := a.mediaLimit(u); body.Size > limit {
@@ -286,7 +286,7 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 	id, err := a.chunks.start(trim(body.Name, 200), body.Size, key)
 	if err != nil {
 		a.log.Error("start upload", "err", err)
-		apiError(w, http.StatusInternalServerError, "couldn't start the upload")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't start the upload"))
 		return
 	}
 	apiOK(w, map[string]any{"id": id, "chunk_size": chunkSize})
@@ -295,7 +295,7 @@ func (a *App) apiStartUpload(w http.ResponseWriter, r *http.Request) {
 func (a *App) ownChunk(w http.ResponseWriter, r *http.Request) *chunkUpload {
 	c := a.chunks.get(r.PathValue("id"))
 	if c == nil || c.owner != uploaderKey(r) {
-		apiError(w, http.StatusNotFound, "this upload expired; please start again")
+		apiError(w, http.StatusNotFound, a.tr(r, "this upload expired; please start again"))
 		return nil
 	}
 	return c
@@ -318,7 +318,7 @@ func (a *App) apiPutChunk(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := os.OpenFile(c.path, os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't save this piece")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save this piece"))
 		return
 	}
 	limit := min(int64(chunkSize), c.size-c.got)
@@ -326,7 +326,7 @@ func (a *App) apiPutChunk(w http.ResponseWriter, r *http.Request) {
 	if n > limit {
 		f.Truncate(c.got)
 		f.Close()
-		apiError(w, http.StatusBadRequest, "this piece is too big")
+		apiError(w, http.StatusBadRequest, a.tr(r, "this piece is too big"))
 		return
 	}
 	f.Close()
@@ -340,10 +340,10 @@ func (a *App) apiPutChunk(w http.ResponseWriter, r *http.Request) {
 		var ours *os.PathError
 		if errors.As(err, &ours) { // the disk refused it, not the line
 			a.log.Error("save piece", "err", err)
-			apiError(w, http.StatusInternalServerError, "couldn't save this piece")
+			apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save this piece"))
 			return
 		}
-		apiError(w, http.StatusBadRequest, "this piece didn't arrive whole; please resend it")
+		apiError(w, http.StatusBadRequest, a.tr(r, "this piece didn't arrive whole; please resend it"))
 		return
 	}
 	c.got += n

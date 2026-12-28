@@ -66,13 +66,13 @@ func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
 func (a *App) oembed(w http.ResponseWriter, r *http.Request) {
 	u, err := url.Parse(r.URL.Query().Get("url"))
 	if err != nil || !a.isOurHost(u.Hostname()) {
-		apiError(w, http.StatusNotFound, "not one of our links")
+		apiError(w, http.StatusNotFound, a.tr(r, "not one of our links"))
 		return
 	}
 	id := strings.Trim(u.Path, "/")
 	im, err := a.db.Image(r.Context(), id)
 	if err != nil || im.Hidden || im.Locked() || a.mediaHasWarning(r, im) || !im.IsImage() || (im.ExpiresAt > 0 && im.ExpiresAt < time.Now().Unix()) {
-		apiError(w, http.StatusNotFound, "not found")
+		apiError(w, http.StatusNotFound, a.tr(r, "not found"))
 		return
 	}
 	out := map[string]any{"version": "1.0", "type": "photo", "provider_name": a.cfg.SiteName, "provider_url": a.cfg.BaseURL,
@@ -94,7 +94,7 @@ func (a *App) oembed(w http.ResponseWriter, r *http.Request) {
 func (a *App) apiPublicGallery(w http.ResponseWriter, r *http.Request) {
 	u, err := a.db.UserByUsername(r.Context(), r.PathValue("username"))
 	if err != nil || !u.ShowOwner || u.Status != "active" {
-		apiError(w, http.StatusNotFound, "no such profile")
+		apiError(w, http.StatusNotFound, a.tr(r, "no such profile"))
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))

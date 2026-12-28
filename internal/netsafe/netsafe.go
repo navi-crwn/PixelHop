@@ -121,7 +121,7 @@ func Fetch(ctx context.Context, raw string, limit int64, w io.Writer) (name stri
 func Post(ctx context.Context, raw, contentType string, body []byte, headers map[string]string) (int, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return 0, errors.New("webhook URLs must be https")
+		return 0, errors.New("webhook addresses must be https")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
 	if err != nil {

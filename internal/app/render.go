@@ -67,10 +67,10 @@ var startedAt = fmt.Sprint(time.Now().Unix())
 
 func loadPages(a *App) (*pages, error) {
 	funcs := template.FuncMap{
-		"bytes": humanBytes,
-		"dims":  humanDims,
-		"date":  func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006") },
-		"iso":   func(t int64) string { return time.Unix(t, 0).UTC().Format(time.RFC3339) },
+		"bytes":         humanBytes,
+		"dims":          humanDims,
+		"webhookStatus": webhookStatus,
+		"iso":           func(t int64) string { return time.Unix(t, 0).UTC().Format(time.RFC3339) },
 		// Pages load images by path, so they work under any host name;
 		// the absolute links people copy come from linksFor.
 		"direct": func(im *db.Image) string { return strings.TrimPrefix(a.directURL(im), a.cfg.LinkURL) },
@@ -218,7 +218,7 @@ func (a *App) renderPage(w http.ResponseWriter, r *http.Request, name string, p 
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "base", p); err != nil {
 		a.log.Error("render", "page", name, "err", err)
-		http.Error(w, "Something went wrong on our side.", http.StatusInternalServerError)
+		http.Error(w, a.tr(r, "Something went wrong on our side."), http.StatusInternalServerError)
 		return
 	}
 	h := w.Header()
@@ -297,7 +297,7 @@ func (a *App) notFound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/") {
-		apiError(w, http.StatusNotFound, "not found")
+		apiError(w, http.StatusNotFound, a.tr(r, "not found"))
 		return
 	}
 	a.renderPage(w, r, "error", page{Title: "Not found", NoIndex: true, Status: http.StatusNotFound, Data: map[string]any{

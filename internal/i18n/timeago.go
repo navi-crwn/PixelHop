@@ -19,11 +19,7 @@ func (l Locale) Dur(d time.Duration) string {
 		n, unit = int(d.Hours()/24/365), "year"
 	}
 	n = max(n, 1)
-	form := "other"
-	if n == 1 {
-		form = "one"
-	}
-	return l.T("time."+unit+"."+form, "n", n)
+	return l.T("time."+unit, "n", n)
 }
 
 // Ago says how long ago a Unix time was: "3 hours ago", "just now", "never".

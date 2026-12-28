@@ -105,7 +105,7 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 			var ue userError
 			if !errors.As(res.Err, &ue) {
 				a.log.Error("upload", "file", res.Name, "err", res.Err)
-				msg = "couldn't save this file"
+				msg = a.tr(r, "couldn't save this file")
 			}
 			var busy busyError
 			if errors.As(res.Err, &busy) {

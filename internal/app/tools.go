@@ -47,7 +47,7 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("tool")
 	tool, ok := aiTools[name]
 	if !ok {
-		apiError(w, http.StatusNotFound, "unknown tool")
+		apiError(w, http.StatusNotFound, a.tr(r, "unknown tool"))
 		return
 	}
 	if a.cfg.RembgURL == "" {
@@ -68,7 +68,7 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 	// own, one request of a member at a time, and little time to arrive.
 	most := 2*a.cfg.MaxUploadBytes + 1<<20
 	if r.ContentLength > most {
-		apiError(w, http.StatusBadRequest, fmt.Sprintf("images up to %d MB", a.cfg.MaxUploadBytes>>20))
+		apiError(w, http.StatusBadRequest, a.tr(r, "images up to {mb} MB", "mb", a.cfg.MaxUploadBytes>>20))
 		return
 	}
 	coming := r.ContentLength
@@ -98,7 +98,7 @@ func (a *App) apiAITool(w http.ResponseWriter, r *http.Request) {
 	r.ParseMultipartForm(most)
 	img, size, err := formFile(r, "file", a.cfg.MaxUploadBytes)
 	if err != nil {
-		apiError(w, http.StatusBadRequest, err.Error())
+		apiError(w, http.StatusBadRequest, a.localizedError(withLang(r), err.Error()))
 		return
 	}
 	defer img.Close()
