@@ -14,6 +14,14 @@ secret=0123456789012345678901234567890123456789
 for f in install.sh update.sh uninstall.sh; do
   sed -n '/^get_env()/p' "$root/$f" >"$tmp/log"
   check "$f reads a missing .env as empty" "$([ "$(bash -c 'set -eu -o pipefail; . "$1"; x="$(get_env "$2/none" KEY)"; echo "goes on:$x"' _ "$tmp/log" "$tmp")" = goes\ on: ] && echo 1 || echo 0)"
+  # a sentence about a setting stays; the line that is in use gets the new value
+  sed -n '/^set_env()/,/^}/p' "$root/$f" >"$tmp/set"
+  printf '# KEY=off goes without it\nKEY=true\n' >"$tmp/env"; printf '# KEY=off goes without it\nKEY=false\n' >"$tmp/want"
+  bash -c 'set -eu -o pipefail; . "$1"; set_env "$2" KEY false' _ "$tmp/set" "$tmp/env" >"$tmp/log" 2>&1 || true; cat "$tmp/env" >>"$tmp/log"
+  check "$f changes the line in use, not the comment above it" "$(is cmp "$tmp/env" "$tmp/want")"
+  printf 'A=1\n#KEY=old\nB=2\n' >"$tmp/env"; printf 'A=1\nKEY=new\nB=2\n' >"$tmp/want"
+  bash -c 'set -eu -o pipefail; . "$1"; set_env "$2" KEY new' _ "$tmp/set" "$tmp/env" >"$tmp/log" 2>&1 || true; cat "$tmp/env" >>"$tmp/log"
+  check "$f switches a setting behind a # on in its place" "$(is cmp "$tmp/env" "$tmp/want")"
 done
 
 installed() {   # an install that belongs to the hub in $tmp/hub and runs on port 18931
