@@ -89,7 +89,7 @@ make build && ./pixelhop
 
 打开 `http://localhost:8080` 并创建账户。第一个账户会成为管理员。也可以在命令行创建：`pixelhop user add you@example.com --admin`。
 
-服务器上装有 `ffmpeg`、`ffprobe` 和 Ghostscript（`gs`）时，才会处理视频和 PDF；没有它们，这些文件按上传时的原样保存。Docker 镜像里一个都没有，所以如果要托管视频或 PDF，请在宿主机上安装，或者自己构建镜像。HEIC 和 AVIF 照片、缩放链接输出 WebP 和 AVIF，以及服务器端的工坊工具，都需要可选的 [`tools/ai-server.py`](tools/ai-server.py)。
+服务器上装有 `ffmpeg`、`ffprobe` 和 Ghostscript（`gs`）时，会用它们处理视频和 PDF。没有 `ffmpeg` 和 `ffprobe` 时，视频里的位置和其他隐藏数据仍会被清除，但不会有预览图，也不会被压缩。没有 `gs` 时，PDF 按上传时的原样保存。Docker 镜像里一个都没有，所以如果要托管视频或 PDF，请在宿主机上安装，或者自己构建镜像。HEIC 和 AVIF 照片、缩放链接输出 WebP 和 AVIF，以及服务器端的工坊工具，都需要可选的 [`tools/ai-server.py`](tools/ai-server.py)。
 
 <a id="what-gets-removed"></a>
 
@@ -97,7 +97,7 @@ make build && ./pixelhop
 
 PixelHop 只处理文件结构，压缩后的图像数据原样复制，所以画质不变。
 
-3.15 或更早版本保存的图片里，可能还留有手机放在第一张图片后面的第二张图片，并带有自己的位置信息。运行一次 `pixelhop clean-pictures` 即可清除（使用 Docker 时：`docker exec pixelhop /pixelhop clean-pictures`）。加上 `--dry-run` 只统计数量。服务器可以继续运行，所有链接保持不变。
+3.15 或更早版本保存的图片里，可能还留有手机放在第一张图片后面的第二张图片，并带有自己的位置信息；如果当时服务器没有 `ffmpeg`，视频里也还留有位置。运行一次 `pixelhop clean-media` 即可清除（使用 Docker 时：`docker exec pixelhop /pixelhop clean-media`）。加上 `--dry-run` 只统计数量。服务器可以继续运行，所有链接保持不变。
 
 | 文件 | 处理方式 |
 |---|---|
@@ -107,7 +107,7 @@ PixelHop 只处理文件结构，压缩后的图像数据原样复制，所以�
 | GIF | 按上传时的原样保存，不删除任何内容。 |
 | BMP | 转换为 PNG。 |
 | HEIC, AVIF | 设置好 AI 服务时，转换为转正后的、不含元数据的 JPEG 或 PNG；否则上传会被拒绝。 |
-| 视频（MP4、MOV、3GP、WebM、MKV） | 装有 `ffmpeg` 时，不重新编码就删除位置、日期、相机和编码器标签，只保留第一条视频轨和第一条音轨。随后后台任务会把视频压成 H.264 和 AAC，长边最多 1280 像素，最高 30 帧每秒。没有 `ffmpeg` 时，文件按上传时的原样保存。 |
+| 视频（MP4、MOV、3GP、WebM、MKV） | 不重新编码就删除位置、日期、相机和编码器标签，既不是画面也不是声音的轨道也会删除。装有 `ffmpeg` 时，只保留第一条视频轨和第一条音轨，随后后台任务会把视频压成 H.264 和 AAC，长边最多 1280 像素，最高 30 帧每秒。 |
 | PDF | 装有 Ghostscript 时，文件会被重写以减小体积，如果至少小 10%，就保留较小的版本。标题、作者等文档属性不会被删除。没有 Ghostscript 时，文件按上传时的原样保存。 |
 
 上传完成后，页面会说明删除了哪几类数据。检查按类型进行（GPS 位置、相机信息、拍摄日期、编辑软件、XMP、IPTC、注释、内嵌文本），不会读出具体的值。
@@ -275,6 +275,7 @@ internal/db/      SQLite 表结构、迁移和查询
 internal/imaging/ 类型识别、元数据删除、缩略图
 internal/storage/ 本地磁盘、S3（自带 SigV4 签名）、旧版 URL
 internal/netsafe/ “从链接上传”的防 SSRF 抓取
+internal/video/   没有 ffmpeg 时删除视频的元数据
 web/              模板、脚本和九种语言文件，嵌入程序中
 docs/             GitHub Pages 网站和 README 图片
 scripts/          辅助脚本（README 图片、更新日志数据、HOP 家族检查）

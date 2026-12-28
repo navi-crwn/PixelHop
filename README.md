@@ -87,13 +87,13 @@ make build && ./pixelhop
 
 Open `http://localhost:8080` and create an account. The first account becomes the admin. You can also create one on the command line with `pixelhop user add you@example.com --admin`.
 
-Video and PDF processing uses `ffmpeg`, `ffprobe` and Ghostscript (`gs`) when they are installed on the server. Without them those files are stored as uploaded. The Docker image contains none of them, so install them on the host or build your own image if you host videos or PDFs. HEIC and AVIF photos, WebP and AVIF output from the resize URL, and the server-side studio tools need the optional [`tools/ai-server.py`](tools/ai-server.py).
+Video and PDF processing uses `ffmpeg`, `ffprobe` and Ghostscript (`gs`) when they are installed on the server. Without `ffmpeg` and `ffprobe` a video still loses its location and other hidden data, but it gets no preview picture and is not made smaller. Without `gs` a PDF is stored as uploaded. The Docker image contains none of them, so install them on the host or build your own image if you host videos or PDFs. HEIC and AVIF photos, WebP and AVIF output from the resize URL, and the server-side studio tools need the optional [`tools/ai-server.py`](tools/ai-server.py).
 
 ## What gets removed
 
 PixelHop works on the file's structure and copies the compressed picture data unchanged, so quality stays the same.
 
-Pictures stored by version 3.15 or older can still hold a second picture that a phone put behind the first one, with a location of its own. Run `pixelhop clean-pictures` once to take it out (with Docker: `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` only counts. The server can keep running and every link stays the same.
+Pictures stored by version 3.15 or older can still hold a second picture that a phone put behind the first one, with a location of its own, and a video its location if the server had no `ffmpeg`. Run `pixelhop clean-media` once to take it out (with Docker: `docker exec pixelhop /pixelhop clean-media`). `--dry-run` only counts. The server can keep running and every link stays the same.
 
 | File | What happens |
 |---|---|
@@ -103,7 +103,7 @@ Pictures stored by version 3.15 or older can still hold a second picture that a 
 | GIF | Stored as uploaded. Nothing is removed. |
 | BMP | Converted to PNG. |
 | HEIC, AVIF | Converted to upright JPEG or PNG without metadata, when the AI service is set up. Otherwise the upload is refused. |
-| Video (MP4, MOV, 3GP, WebM, MKV) | With `ffmpeg` installed, location, dates, camera and encoder tags are removed without re-encoding. Only the first video and first audio track are kept. A background job then shrinks the video to H.264 and AAC, at most 1280 px on the long side and 30 frames per second. Without `ffmpeg` the file is stored as uploaded. |
+| Video (MP4, MOV, 3GP, WebM, MKV) | Location, dates, camera and encoder tags are removed without re-encoding. Tracks that are neither picture nor sound go as well. With `ffmpeg` installed, only the first video and first audio track are kept, and a background job then shrinks the video to H.264 and AAC, at most 1280 px on the long side and 30 frames per second. |
 | PDF | With Ghostscript installed, the file is rewritten to make it smaller, and the smaller copy is kept if it saves at least 10%. Document properties such as title and author are not removed. Without Ghostscript the file is stored as uploaded. |
 
 After an upload, the page says which kinds of data were removed. The check is by type (GPS location, camera details, date taken, editing software, XMP, IPTC, comment, embedded text). The values are never read out.
@@ -279,6 +279,7 @@ internal/db/      SQLite schema, migrations and queries
 internal/imaging/ type sniffing, metadata stripping, thumbnails
 internal/storage/ local disk, S3 (own SigV4 signer), legacy URLs
 internal/netsafe/ SSRF-safe fetching for "upload from link"
+internal/video/   metadata stripping for videos when ffmpeg is not installed
 web/              templates, scripts and the nine language files, embedded in the binary
 docs/             the GitHub Pages website and the README images
 scripts/          helper scripts (README images, changelog data, HOP family check)

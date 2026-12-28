@@ -25,6 +25,7 @@ import (
 
 	"github.com/navi-crwn/pixelhop/internal/db"
 	"github.com/navi-crwn/pixelhop/internal/imaging"
+	"github.com/navi-crwn/pixelhop/internal/video"
 )
 
 // Videos and PDFs (for example proof of a payment: a screen recording, a
@@ -33,7 +34,9 @@ import (
 // copy, no re-encoding); afterwards a background job shrinks it to 720p
 // H.264 so it plays everywhere and loads fast on phones. PDFs are
 // compressed with Ghostscript right away. ffmpeg/ffprobe and gs are
-// optional: without them files are kept as they are.
+// optional. Without ffmpeg a video loses its location all the same
+// (package video), but gets no poster and is not made smaller; without gs
+// a PDF is kept as it is.
 
 // mediaKind sniffs the first bytes of a file: "video", "pdf" or "".
 func mediaKind(head []byte) string {
@@ -55,6 +58,28 @@ func (a *App) tmpDir() string {
 }
 
 func have(tool string) bool { _, err := exec.LookPath(tool); return err == nil }
+
+func videoTools() bool { return have("ffmpeg") && have("ffprobe") }
+
+// cleanCopy copies a video to dst and takes the hidden data out of the copy, without ffmpeg.
+func cleanCopy(src, dst string) (video.Info, error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return video.Info{}, err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return video.Info{}, err
+	}
+	defer out.Close()
+	n, err := io.Copy(out, in)
+	if err != nil {
+		return video.Info{}, err
+	}
+	info, err := video.Clean(out, n)
+	return info, errors.Join(err, out.Close())
+}
 
 // run executes a media tool with a time limit and low priority.
 func run(ctx context.Context, limit time.Duration, name string, args ...string) error {
@@ -238,10 +263,20 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 	switch kind {
 	case "video":
 		mime, ext = "video/mp4", "mp4"
-		if !have("ffprobe") {
+		if !videoTools() {
 			if strings.HasPrefix(string(head(src, 4)), "\x1a\x45") {
 				mime, ext = "video/webm", "webm"
 			}
+			file = filepath.Join(work, "clean."+ext)
+			info, err := cleanCopy(src, file)
+			if errors.Is(err, video.ErrFormat) { // nobody knows whether it says where it was filmed
+				a.log.Warn("video", "file", name, "err", err)
+				return nil, "", false, userError{a.trc(ctx, "{name} isn't a video we can read.", "name", name)}
+			}
+			if err != nil {
+				return nil, "", false, err
+			}
+			w, h, stripped = info.Width, info.Height, info.Found
 			break
 		}
 		vi, err := probeVideo(ctx, src)
@@ -252,17 +287,15 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		if strings.Contains(vi.Format, "webm") || strings.Contains(vi.Format, "matroska") {
 			mime, ext = "video/webm", "webm"
 		}
-		if have("ffmpeg") {
-			clean, isMP4, err := cleanVideo(ctx, src, work, mime == "video/webm")
-			if err != nil { // storing it as it is could publish where it was filmed
-				a.log.Warn("video remux", "file", name, "err", err)
-				return nil, "", false, userError{a.trc(ctx, "{name} isn't a video we can read.", "name", name)}
-			}
-			if file = clean; isMP4 {
-				mime, ext = "video/mp4", "mp4"
-			}
-			stripped = videoMetadata(vi.Tags)
+		clean, isMP4, err := cleanVideo(ctx, src, work, mime == "video/webm")
+		if err != nil { // storing it as it is could publish where it was filmed
+			a.log.Warn("video remux", "file", name, "err", err)
+			return nil, "", false, userError{a.trc(ctx, "{name} isn't a video we can read.", "name", name)}
 		}
+		if file = clean; isMP4 {
+			mime, ext = "video/mp4", "mp4"
+		}
+		stripped = videoMetadata(vi.Tags)
 		at := "1"
 		if vi.Duration > 0 && vi.Duration < 3 {
 			at = "0"
@@ -272,7 +305,7 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 			"-vf", "scale='min(960,iw)':-2", "-q:v", "4", poster); err == nil {
 			thumb, _ = os.ReadFile(poster)
 		}
-		queue = have("ffmpeg")
+		queue = true
 	case "pdf":
 		mime, ext = "application/pdf", "pdf"
 		if !have("gs") {
@@ -400,7 +433,7 @@ func head(file string, n int) []byte {
 
 // mediaWorker shrinks uploaded videos one at a time, in the background.
 func (a *App) mediaWorker(ctx context.Context) {
-	if !have("ffmpeg") {
+	if !videoTools() {
 		return
 	}
 	// The database is the list of what is left to do; the queue only says "now". What a restart cut off, what

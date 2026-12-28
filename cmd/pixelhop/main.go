@@ -55,7 +55,7 @@ func run(args []string) error {
 	}
 
 	switch cmd { // a mistyped command must not create the data folder and database first
-	case "serve", "user", "import", "clean-pictures":
+	case "serve", "user", "import", "clean-media":
 	default:
 		fmt.Print(usage)
 		return fmt.Errorf("unknown command %q", cmd)
@@ -68,7 +68,7 @@ func run(args []string) error {
 		return err
 	}
 	open := db.Open
-	if cmd == "user" && len(args) > 1 && args[0] == "merge" && slices.Contains(args, "--dry-run") || cmd == "clean-pictures" && slices.Contains(args, "--dry-run") {
+	if cmd == "user" && len(args) > 1 && args[0] == "merge" && slices.Contains(args, "--dry-run") || cmd == "clean-media" && slices.Contains(args, "--dry-run") {
 		open = db.OpenReadOnly // a dry run writes nothing, not even a pending migration
 	} else if err := canWrite(cfg.DataDir); err != nil {
 		return err
@@ -93,7 +93,7 @@ func run(args []string) error {
 		return userCmd(cfg, d, args)
 	case "import":
 		return importCmd(cfg, d, args)
-	case "clean-pictures":
+	case "clean-media":
 		return cleanCmd(cfg, d, args)
 	}
 	return fmt.Errorf("unknown command %q", cmd)
@@ -122,10 +122,10 @@ Usage:
                                        photo) into NEW, then close OLD; --dry-run only prints numbers
   pixelhop import --images FILE [--mysql DSN]
                                        bring over images (and users) from PixelHop 2
-  pixelhop clean-pictures [--dry-run]  take hidden data out of pictures an older version stored: a second
-                                       picture behind the first with its own location, for example. The
-                                       server can keep running, and you can stop it and go on later;
-                                       --dry-run only counts
+  pixelhop clean-media [--dry-run]     take hidden data out of pictures and videos an older version
+                                       stored: a second picture behind the first with its own location,
+                                       for example. The server can keep running, and you can stop it and
+                                       go on later; --dry-run only counts
   pixelhop version
 
 On your own computer, with an account on a PixelHop server:
@@ -236,7 +236,7 @@ func cleanCmd(cfg *config.Config, d *db.DB, args []string) error {
 	dry := false
 	for _, x := range args {
 		if x != "--dry-run" {
-			return errors.New("usage: pixelhop clean-pictures [--dry-run]")
+			return errors.New("usage: pixelhop clean-media [--dry-run]")
 		}
 		dry = true
 	}
@@ -248,10 +248,10 @@ func cleanCmd(cfg *config.Config, d *db.DB, args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	r, err := app.CleanPictures(ctx, cfg, d, dry, func(r app.CleanReport) {
-		fmt.Printf("  %d pictures (%s), %d with hidden data\n", r.Looked, humanSize(r.Read), r.Cleaned)
+	r, err := app.CleanMedia(ctx, cfg, d, dry, func(r app.CleanReport) {
+		fmt.Printf("  %d files (%s), %d with hidden data\n", r.Looked, humanSize(r.Read), r.Cleaned)
 	})
-	fmt.Printf("Pictures looked at: %d (%s)\nWith hidden data: %d\n", r.Looked, humanSize(r.Read), r.Cleaned)
+	fmt.Printf("Pictures and videos looked at: %d (%s)\nWith hidden data: %d\n", r.Looked, humanSize(r.Read), r.Cleaned)
 	for _, k := range []string{"gps", "camera", "extra"} {
 		if n := r.Kinds[k]; n > 0 {
 			fmt.Printf("  %s: %d\n", map[string]string{"gps": "location", "camera": "camera details", "extra": "a second picture or clip"}[k], n)

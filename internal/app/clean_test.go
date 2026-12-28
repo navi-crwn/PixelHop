@@ -28,7 +28,7 @@ func dirty(t *testing.T, width int) (stored, clean []byte) {
 	return slices.Concat(plain.Bytes(), second), plain.Bytes()
 }
 
-func TestCleanPictures(t *testing.T) {
+func TestCleanMedia(t *testing.T) {
 	a, h := guestApp(t)
 	ctx := t.Context()
 	_, key := member(t, a, "clean@example.com")
@@ -69,7 +69,7 @@ func TestCleanPictures(t *testing.T) {
 	address := fetch(h, "/i/"+ids[0]+".png")
 
 	run := func(ctx context.Context, dry bool, step func()) (*cleaner, error) {
-		c := &cleaner{db: a.db, backends: a.backends, grace: 50 * time.Millisecond, report: CleanReport{Kinds: map[string]int{}}}
+		c := &cleaner{db: a.db, tmp: t.TempDir(), backends: a.backends, grace: 50 * time.Millisecond, report: CleanReport{Kinds: map[string]int{}}}
 		return c, c.run(ctx, dry, func(CleanReport) { step() })
 	}
 	c, err := run(ctx, true, func() {})

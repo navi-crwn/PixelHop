@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -14,10 +16,12 @@ import (
 	"github.com/navi-crwn/pixelhop/internal/db"
 	"github.com/navi-crwn/pixelhop/internal/imaging"
 	"github.com/navi-crwn/pixelhop/internal/storage"
+	"github.com/navi-crwn/pixelhop/internal/video"
 )
 
-// Pictures that were stored by an older version can hold data that is taken out at the upload today, such as a second
-// picture behind the first one. "pixelhop clean-pictures" takes it out of them, once, while the server goes on serving.
+// Files that were stored by an older version can hold data that is taken out at the upload today: a second picture
+// behind the first one, or the location in a video on a server without ffmpeg. "pixelhop clean-media" takes it out of
+// them, once, while the server goes on serving.
 //
 // A cleaned picture gets a new name in storage: the ETag is made of that name, so browsers and CDNs fetch the picture
 // again. Its address stays (it is made of the id). The checksum stays too: it is the one of the file as it was uploaded,
@@ -28,15 +32,15 @@ import (
 
 const (
 	cleanGrace   = time.Minute
-	cleanPending = 512 << 20           // bytes of old files that may wait for their minute
-	cleanDone    = "clean_pictures_at" // setting: the last picture that is finished with, so that a new start goes on there
+	cleanPending = 512 << 20        // bytes of old files that may wait for their minute
+	cleanDone    = "clean_media_at" // setting: the last picture that is finished with, so that a new start goes on there
 )
 
 type CleanReport struct {
 	Looked, Cleaned int
 	Read, Saved     int64
 	Kinds           map[string]int // what was found: gps, camera, extra ...
-	Failed          []string       // ids of pictures that could not be read
+	Failed          []string       // ids of files that could not be read
 }
 
 func cleanKey(key string) string {
@@ -46,6 +50,7 @@ func cleanKey(key string) string {
 
 type cleaner struct {
 	db       *db.DB
+	tmp      string // for videos
 	backends map[string]storage.Backend
 	grace    time.Duration
 	report   CleanReport
@@ -58,14 +63,18 @@ type oldFile struct {
 	due time.Time
 }
 
-// CleanPictures goes through the stored pictures, the oldest first, from where the last run stopped. A dry run only reads.
+// CleanMedia goes through the stored pictures and videos, the oldest first, from where the last run stopped. A dry run only reads.
 // It stops between two pictures when ctx ends; nothing is lost then.
-func CleanPictures(ctx context.Context, cfg *config.Config, d *db.DB, dry bool, progress func(CleanReport)) (CleanReport, error) {
+func CleanMedia(ctx context.Context, cfg *config.Config, d *db.DB, dry bool, progress func(CleanReport)) (CleanReport, error) {
 	backends, _, err := openBackends(cfg)
 	if err != nil {
 		return CleanReport{}, err
 	}
-	c := &cleaner{db: d, backends: backends, grace: cleanGrace, report: CleanReport{Kinds: map[string]int{}}}
+	tmp := filepath.Join(cfg.DataDir, "tmp") // the server clears it
+	if _, err := os.Stat(tmp); err != nil {
+		tmp = ""
+	}
+	c := &cleaner{db: d, tmp: tmp, backends: backends, grace: cleanGrace, report: CleanReport{Kinds: map[string]int{}}}
 	err = c.run(ctx, dry, progress)
 	if ctx.Err() != nil {
 		err = ctx.Err() // whatever was going on at that moment
@@ -86,7 +95,7 @@ func (c *cleaner) run(ctx context.Context, dry bool, progress func(CleanReport))
 	pos := db.ParseCleanPos(c.db.Setting(ctx, cleanDone, ""))
 	seen := map[string]bool{} // files that several uploads share
 	for {
-		ims, err := c.db.PicturesAfter(ctx, pos, 200)
+		ims, err := c.db.MediaAfter(ctx, pos, 200)
 		if err != nil {
 			return err
 		}
@@ -139,6 +148,9 @@ func (c *cleaner) one(ctx context.Context, im *db.Image, dry bool) error {
 	if err != nil {
 		return err
 	}
+	if im.Kind() == "video" {
+		return c.video(ctx, im, obj.Body, dry)
+	}
 	data, err := io.ReadAll(io.LimitReader(obj.Body, 200<<20))
 	obj.Body.Close()
 	if err != nil {
@@ -153,9 +165,45 @@ func (c *cleaner) one(ctx context.Context, im *db.Image, dry bool) error {
 	if bytes.Equal(out, data) {
 		return nil
 	}
+	return c.replace(ctx, im, bytes.NewReader(out), int64(len(out)), int64(len(data)), imaging.MetadataFound(data), dry)
+}
+
+// video does the same for a video: on disk, and without ffmpeg also when there is one. What ffmpeg has cleaned stays.
+func (c *cleaner) video(ctx context.Context, im *db.Image, body io.ReadCloser, dry bool) error {
+	defer body.Close()
+	f, err := os.CreateTemp(c.tmp, "media-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	was, err := io.Copy(f, body)
+	if err != nil {
+		return err
+	}
+	c.report.Read += was
+	info, err := video.Clean(f, was)
+	if errors.Is(err, video.ErrFormat) {
+		c.report.Failed = append(c.report.Failed, im.ID)
+		return nil
+	}
+	if err != nil || !info.Changed {
+		return err
+	}
+	size, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	return c.replace(ctx, im, f, size, was, info.Found, dry)
+}
+
+// replace stores the clean file and points the rows at it.
+func (c *cleaner) replace(ctx context.Context, im *db.Image, out io.Reader, size, was int64, found []string, dry bool) error {
 	c.report.Cleaned++
-	c.report.Saved += int64(len(data) - len(out))
-	found := imaging.MetadataFound(data)
+	c.report.Saved += was - size
 	for _, k := range found {
 		c.report.Kinds[k]++
 	}
@@ -164,8 +212,9 @@ func (c *cleaner) one(ctx context.Context, im *db.Image, dry bool) error {
 	}
 	// From here to the row it is one step, also when the program is being stopped.
 	ctx = context.WithoutCancel(ctx)
-	f := db.OldFile{Backend: im.Backend, Old: im.KeyFull, New: cleanKey(im.KeyFull), Size: int64(len(out)), Was: int64(len(data)), Stripped: imaging.JoinKinds(im.Stripped, found)}
-	if err := b.Put(ctx, f.New, bytes.NewReader(out), f.Size, im.Mime); err != nil {
+	b := c.backends[im.Backend]
+	f := db.OldFile{Backend: im.Backend, Old: im.KeyFull, New: cleanKey(im.KeyFull), Size: size, Was: was, Stripped: imaging.JoinKinds(im.Stripped, found)}
+	if err := b.Put(ctx, f.New, out, f.Size, im.Mime); err != nil {
 		return err
 	}
 	if _, err := c.db.ReplaceCleaned(ctx, f); err != nil {

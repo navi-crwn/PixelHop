@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// CleanPos is a place in the list of pictures, the oldest first.
+// CleanPos is a place in the list of pictures and videos, the oldest first.
 type CleanPos struct {
 	CreatedAt int64
 	ID        string
@@ -24,10 +24,10 @@ func ParseCleanPos(s string) CleanPos {
 	return CleanPos{n, id}
 }
 
-// PicturesAfter lists stored JPEG, PNG and WebP pictures after pos: also hidden ones and those in the trash.
-func (d *DB) PicturesAfter(ctx context.Context, pos CleanPos, limit int) ([]*Image, error) {
+// MediaAfter lists stored videos and JPEG, PNG and WebP pictures after pos: also hidden ones and those in the trash.
+func (d *DB) MediaAfter(ctx context.Context, pos CleanPos, limit int) ([]*Image, error) {
 	rows, err := d.QueryContext(ctx, `SELECT `+imageCols+` FROM images
-		WHERE (created_at, id) > (?, ?) AND backend<>'remote' AND mime IN ('image/jpeg','image/png','image/webp')
+		WHERE (created_at, id) > (?, ?) AND backend<>'remote' AND (mime IN ('image/jpeg','image/png','image/webp') OR mime LIKE 'video/%')
 		ORDER BY created_at, id LIMIT ?`, pos.CreatedAt, pos.ID, limit)
 	if err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ type OldFile struct {
 	Stripped          string
 }
 
-const oldFilePrefix = "clean_pictures_old:"
+const oldFilePrefix = "clean_media_old:"
 
 // ReplaceCleaned points every row that uses the file f.Old at f.New, and notes in the same step that the old one has to go.
 // It says how many rows there were.

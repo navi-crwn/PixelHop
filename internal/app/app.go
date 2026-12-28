@@ -267,6 +267,12 @@ func (a *App) Run(ctx context.Context) error {
 	if os.Getenv("GOMEMLIMIT") == "" { // set, Go reads it by itself
 		debug.SetMemoryLimit(imaging.GoLimit(a.cfg.MaxPixels))
 	}
+	if !videoTools() {
+		a.log.Info("ffmpeg and ffprobe are not both installed: videos get no preview picture and are not made smaller")
+	}
+	if !have("gs") {
+		a.log.Info("Ghostscript is not installed: PDFs get no preview picture and are not made smaller")
+	}
 	srv := &http.Server{
 		Addr:              a.cfg.Addr,
 		Handler:           a.Handler(),

@@ -89,7 +89,7 @@ make build && ./pixelhop
 
 Ouvrez `http://localhost:8080` et créez un compte. Le premier compte devient administrateur. Vous pouvez aussi en créer un en ligne de commande : `pixelhop user add vous@example.com --admin`.
 
-Les vidéos et les PDF ne sont traités que si `ffmpeg`, `ffprobe` et Ghostscript (`gs`) sont installés sur le serveur. Sans eux, ces fichiers sont conservés tels qu'ils ont été envoyés. L'image Docker n'en contient aucun : installez-les sur l'hôte ou construisez votre propre image si vous hébergez des vidéos ou des PDF. Les photos HEIC et AVIF, la sortie WebP et AVIF de l'URL de redimensionnement et les outils du studio côté serveur demandent le [`tools/ai-server.py`](tools/ai-server.py) facultatif.
+Les vidéos et les PDF sont traités avec `ffmpeg`, `ffprobe` et Ghostscript (`gs`) s'ils sont installés sur le serveur. Sans `ffmpeg` et `ffprobe`, une vidéo perd quand même sa position et ses autres données cachées, mais elle n'a pas d'image d'aperçu et n'est pas réduite. Sans `gs`, un PDF est conservé tel qu'il a été envoyé. L'image Docker n'en contient aucun : installez-les sur l'hôte ou construisez votre propre image si vous hébergez des vidéos ou des PDF. Les photos HEIC et AVIF, la sortie WebP et AVIF de l'URL de redimensionnement et les outils du studio côté serveur demandent le [`tools/ai-server.py`](tools/ai-server.py) facultatif.
 
 <a id="what-gets-removed"></a>
 
@@ -97,7 +97,7 @@ Les vidéos et les PDF ne sont traités que si `ffmpeg`, `ffprobe` et Ghostscrip
 
 PixelHop travaille sur la structure du fichier et copie telles quelles les données d'image compressées, la qualité reste donc identique.
 
-Les images enregistrées par la version 3.15 ou une version antérieure peuvent encore contenir une seconde image qu'un téléphone a placée derrière la première, avec sa propre position. Lancez une fois `pixelhop clean-pictures` pour la retirer (avec Docker : `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` se contente de compter. Le serveur peut continuer à tourner et tous les liens restent les mêmes.
+Les images enregistrées par la version 3.15 ou une version antérieure peuvent encore contenir une seconde image qu'un téléphone a placée derrière la première, avec sa propre position, et une vidéo la sienne si le serveur n'avait pas `ffmpeg`. Lancez une fois `pixelhop clean-media` pour retirer ces données (avec Docker : `docker exec pixelhop /pixelhop clean-media`). `--dry-run` se contente de compter. Le serveur peut continuer à tourner et tous les liens restent les mêmes.
 
 | Fichier | Ce qui se passe |
 |---|---|
@@ -107,7 +107,7 @@ Les images enregistrées par la version 3.15 ou une version antérieure peuvent 
 | GIF | Conservé tel qu'il a été envoyé. Rien n'est retiré. |
 | BMP | Converti en PNG. |
 | HEIC, AVIF | Si le service d'IA est configuré, converti en JPEG ou PNG redressé et sans métadonnées. Sinon, le téléversement est refusé. |
-| Vidéo (MP4, MOV, 3GP, WebM, MKV) | Avec `ffmpeg` installé, la position, les dates, l'appareil et les balises de l'encodeur sont retirés sans réencodage. Seules la première piste vidéo et la première piste audio sont conservées. Ensuite, une tâche en arrière-plan réduit la vidéo en H.264 et AAC, avec 1280 px au maximum sur le grand côté et 30 images par seconde. Sans `ffmpeg`, le fichier est conservé tel qu'il a été envoyé. |
+| Vidéo (MP4, MOV, 3GP, WebM, MKV) | La position, les dates, l'appareil et les balises de l'encodeur sont retirés sans réencodage, ainsi que les pistes qui ne sont ni image ni son. Avec `ffmpeg` installé, seules la première piste vidéo et la première piste audio sont conservées, puis une tâche en arrière-plan réduit la vidéo en H.264 et AAC, avec 1280 px au maximum sur le grand côté et 30 images par seconde. |
 | PDF | Avec Ghostscript installé, le fichier est réécrit pour être plus léger, et la copie plus petite est conservée si elle fait gagner au moins 10 %. Les propriétés du document, comme le titre et l'auteur, ne sont pas retirées. Sans Ghostscript, le fichier est conservé tel qu'il a été envoyé. |
 
 Après un téléversement, la page indique quels types de données ont été retirés. La vérification se fait par type (position GPS, informations d'appareil, date de prise de vue, logiciel de retouche, XMP, IPTC, commentaire, texte intégré). Les valeurs elles-mêmes ne sont jamais lues.
@@ -275,6 +275,7 @@ internal/db/      schéma SQLite, migrations et requêtes
 internal/imaging/ détection du type, retrait des métadonnées, miniatures
 internal/storage/ disque local, S3 (signataire SigV4 maison), anciennes URL
 internal/netsafe/ récupération à l'épreuve du SSRF pour « Téléverser depuis un lien »
+internal/video/   retrait des métadonnées des vidéos sans ffmpeg
 web/              modèles, scripts et fichiers des neuf langues, intégrés au binaire
 docs/             le site GitHub Pages et les images du README
 scripts/          scripts d'aide (images du README, données du journal des modifications, vérification de la famille HOP)

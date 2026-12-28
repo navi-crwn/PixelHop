@@ -89,7 +89,7 @@ make build && ./pixelhop
 
 Buka `http://localhost:8080` dan buat akun. Akun pertama menjadi admin. Kamu juga bisa membuatnya lewat baris perintah: `pixelhop user add kamu@example.com --admin`.
 
-Video dan PDF hanya diproses jika `ffmpeg`, `ffprobe`, dan Ghostscript (`gs`) terpasang di server. Tanpa semuanya itu, file disimpan apa adanya. Image Docker tidak berisi satu pun dari alat itu, jadi pasang di host atau buat image sendiri jika kamu menyimpan video atau PDF. Foto HEIC dan AVIF, keluaran WebP dan AVIF dari URL ubah ukuran, dan alat studio di sisi server membutuhkan [`tools/ai-server.py`](tools/ai-server.py) yang opsional.
+Video dan PDF diproses dengan `ffmpeg`, `ffprobe`, dan Ghostscript (`gs`) jika terpasang di server. Tanpa `ffmpeg` dan `ffprobe`, lokasi dan data tersembunyi lain di video tetap dihapus, tetapi video tidak punya gambar pratinjau dan tidak dikecilkan. Tanpa `gs`, PDF disimpan apa adanya. Image Docker tidak berisi satu pun dari alat itu, jadi pasang di host atau buat image sendiri jika kamu menyimpan video atau PDF. Foto HEIC dan AVIF, keluaran WebP dan AVIF dari URL ubah ukuran, dan alat studio di sisi server membutuhkan [`tools/ai-server.py`](tools/ai-server.py) yang opsional.
 
 <a id="what-gets-removed"></a>
 
@@ -97,7 +97,7 @@ Video dan PDF hanya diproses jika `ffmpeg`, `ffprobe`, dan Ghostscript (`gs`) te
 
 PixelHop bekerja pada struktur file dan menyalin data gambar terkompresi apa adanya, sehingga kualitasnya tidak berubah.
 
-Gambar yang disimpan oleh versi 3.15 atau lebih lama mungkin masih membawa gambar kedua yang ditaruh ponsel di belakang gambar pertama, lengkap dengan lokasinya sendiri. Jalankan `pixelhop clean-pictures` satu kali untuk menghapusnya (dengan Docker: `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` hanya menghitung. Server boleh tetap berjalan dan semua tautan tetap sama.
+Gambar yang disimpan oleh versi 3.15 atau lebih lama mungkin masih membawa gambar kedua yang ditaruh ponsel di belakang gambar pertama, lengkap dengan lokasinya sendiri, dan video masih menyimpan lokasinya jika server tidak punya `ffmpeg`. Jalankan `pixelhop clean-media` satu kali untuk menghapusnya (dengan Docker: `docker exec pixelhop /pixelhop clean-media`). `--dry-run` hanya menghitung. Server boleh tetap berjalan dan semua tautan tetap sama.
 
 | File | Yang terjadi |
 |---|---|
@@ -107,7 +107,7 @@ Gambar yang disimpan oleh versi 3.15 atau lebih lama mungkin masih membawa gamba
 | GIF | Disimpan apa adanya. Tidak ada yang dihapus. |
 | BMP | Dikonversi ke PNG. |
 | HEIC, AVIF | Jika layanan AI disiapkan, dikonversi menjadi JPEG atau PNG tegak tanpa metadata. Jika tidak, unggahan ditolak. |
-| Video (MP4, MOV, 3GP, WebM, MKV) | Jika `ffmpeg` terpasang, lokasi, tanggal, kamera, dan tag encoder dihapus tanpa pengodean ulang. Hanya trek video pertama dan trek audio pertama yang dipertahankan. Setelah itu tugas latar belakang mengecilkan video ke H.264 dan AAC, paling besar 1280 piksel pada sisi panjang dan 30 frame per detik. Tanpa `ffmpeg`, file disimpan apa adanya. |
+| Video (MP4, MOV, 3GP, WebM, MKV) | Lokasi, tanggal, kamera, dan tag encoder dihapus tanpa pengodean ulang, begitu juga trek yang bukan gambar atau suara. Jika `ffmpeg` terpasang, hanya trek video pertama dan trek audio pertama yang dipertahankan, lalu tugas latar belakang mengecilkan video ke H.264 dan AAC, paling besar 1280 piksel pada sisi panjang dan 30 frame per detik. |
 | PDF | Jika Ghostscript terpasang, file ditulis ulang agar lebih kecil, dan salinan yang lebih kecil dipakai bila menghemat minimal 10%. Properti dokumen seperti judul dan penulis tidak dihapus. Tanpa Ghostscript, file disimpan apa adanya. |
 
 Setelah unggahan, halaman menyebutkan jenis data apa yang dihapus. Pemeriksaannya berdasarkan jenis (lokasi GPS, detail kamera, tanggal pengambilan, perangkat lunak penyunting, XMP, IPTC, komentar, teks tersemat). Nilainya tidak pernah dibaca.
@@ -275,6 +275,7 @@ internal/db/      skema SQLite, migrasi, dan kueri
 internal/imaging/ pengenalan jenis, penghapusan metadata, thumbnail
 internal/storage/ disk lokal, S3 (penanda tangan SigV4 sendiri), URL lama
 internal/netsafe/ pengambilan aman dari SSRF untuk "Unggah dari tautan"
+internal/video/   penghapusan metadata video jika ffmpeg tidak ada
 web/              templat, skrip, dan sembilan file bahasa, tertanam di dalam biner
 docs/             situs GitHub Pages dan gambar README
 scripts/          skrip bantu (gambar README, data changelog, pemeriksaan keluarga HOP)

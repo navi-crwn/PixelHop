@@ -89,7 +89,7 @@ make build && ./pixelhop
 
 Abre `http://localhost:8080` y crea una cuenta. La primera cuenta pasa a ser la de administrador. También puedes crear una desde la línea de comandos: `pixelhop user add tu@example.com --admin`.
 
-Los vídeos y los PDF solo se procesan si `ffmpeg`, `ffprobe` y Ghostscript (`gs`) están instalados en el servidor. Sin ellos, esos archivos se guardan tal como se subieron. La imagen de Docker no incluye ninguno, así que instálalos en el host o crea tu propia imagen si alojas vídeos o PDF. Las fotos HEIC y AVIF, la salida en WebP y AVIF desde la URL de cambio de tamaño y las herramientas del estudio en el servidor necesitan el [`tools/ai-server.py`](tools/ai-server.py) opcional.
+Los vídeos y los PDF se procesan con `ffmpeg`, `ffprobe` y Ghostscript (`gs`) si están instalados en el servidor. Sin `ffmpeg` y `ffprobe`, un vídeo pierde igualmente la ubicación y otros datos ocultos, pero no tiene imagen de vista previa ni se reduce. Sin `gs`, un PDF se guarda tal como se subió. La imagen de Docker no incluye ninguno, así que instálalos en el host o crea tu propia imagen si alojas vídeos o PDF. Las fotos HEIC y AVIF, la salida en WebP y AVIF desde la URL de cambio de tamaño y las herramientas del estudio en el servidor necesitan el [`tools/ai-server.py`](tools/ai-server.py) opcional.
 
 <a id="what-gets-removed"></a>
 
@@ -97,7 +97,7 @@ Los vídeos y los PDF solo se procesan si `ffmpeg`, `ffprobe` y Ghostscript (`gs
 
 PixelHop trabaja sobre la estructura del archivo y copia sin cambios los datos comprimidos de la imagen, así que la calidad se mantiene.
 
-Las imágenes guardadas por la versión 3.15 o anterior pueden contener todavía una segunda imagen que un teléfono puso detrás de la primera, con su propia ubicación. Ejecuta una vez `pixelhop clean-pictures` para quitarla (con Docker: `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` solo cuenta. El servidor puede seguir en marcha y todos los enlaces siguen iguales.
+Las imágenes guardadas por la versión 3.15 o anterior pueden contener todavía una segunda imagen que un teléfono puso detrás de la primera, con su propia ubicación, y un vídeo la suya si el servidor no tenía `ffmpeg`. Ejecuta una vez `pixelhop clean-media` para quitar esos datos (con Docker: `docker exec pixelhop /pixelhop clean-media`). `--dry-run` solo cuenta. El servidor puede seguir en marcha y todos los enlaces siguen iguales.
 
 | Archivo | Qué ocurre |
 |---|---|
@@ -107,7 +107,7 @@ Las imágenes guardadas por la versión 3.15 o anterior pueden contener todavía
 | GIF | Se guarda tal como se subió. No se elimina nada. |
 | BMP | Se convierte a PNG. |
 | HEIC, AVIF | Si el servicio de IA está configurado, se convierte a JPEG o PNG derecho y sin metadatos. Si no, la subida se rechaza. |
-| Vídeo (MP4, MOV, 3GP, WebM, MKV) | Con `ffmpeg` instalado, se quitan la ubicación, las fechas, la cámara y las etiquetas del codificador sin recodificar. Solo se conservan la primera pista de vídeo y la primera de audio. Después, una tarea en segundo plano reduce el vídeo a H.264 y AAC, con 1280 px como máximo en el lado largo y 30 fotogramas por segundo. Sin `ffmpeg`, el archivo se guarda tal como se subió. |
+| Vídeo (MP4, MOV, 3GP, WebM, MKV) | Se quitan la ubicación, las fechas, la cámara y las etiquetas del codificador sin recodificar, y también las pistas que no son ni imagen ni sonido. Con `ffmpeg` instalado, solo se conservan la primera pista de vídeo y la primera de audio, y una tarea en segundo plano reduce después el vídeo a H.264 y AAC, con 1280 px como máximo en el lado largo y 30 fotogramas por segundo. |
 | PDF | Con Ghostscript instalado, el archivo se reescribe para que pese menos, y se conserva la copia más pequeña si ahorra al menos un 10 %. Las propiedades del documento, como el título y el autor, no se eliminan. Sin Ghostscript, el archivo se guarda tal como se subió. |
 
 Después de una subida, la página indica qué tipos de datos se eliminaron. La comprobación es por tipo (ubicación GPS, datos de la cámara, fecha de la toma, software de edición, XMP, IPTC, comentario, texto incrustado). Los valores en sí nunca se leen.
@@ -275,6 +275,7 @@ internal/db/      esquema de SQLite, migraciones y consultas
 internal/imaging/ detección de tipo, eliminación de metadatos, miniaturas
 internal/storage/ disco local, S3 (firmador SigV4 propio), URL antiguas
 internal/netsafe/ descarga a prueba de SSRF para "Subir desde un enlace"
+internal/video/   eliminación de metadatos de vídeos cuando no hay ffmpeg
 web/              plantillas, scripts y los archivos de los nueve idiomas, incluidos en el binario
 docs/             el sitio de GitHub Pages y las imágenes del README
 scripts/          scripts de ayuda (imágenes del README, datos del registro de cambios, comprobación de la familia HOP)

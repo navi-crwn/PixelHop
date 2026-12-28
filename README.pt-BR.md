@@ -89,7 +89,7 @@ make build && ./pixelhop
 
 Abra `http://localhost:8080` e crie uma conta. A primeira conta vira administradora. Também dá para criar uma pela linha de comando: `pixelhop user add voce@example.com --admin`.
 
-Vídeos e PDFs só são processados quando `ffmpeg`, `ffprobe` e o Ghostscript (`gs`) estão instalados no servidor. Sem eles, esses arquivos são guardados como foram enviados. A imagem Docker não traz nenhum deles, então instale-os no host ou monte uma imagem própria se você hospeda vídeos ou PDFs. Fotos HEIC e AVIF, saída WebP e AVIF pela URL de redimensionamento e as ferramentas do estúdio no servidor precisam do [`tools/ai-server.py`](tools/ai-server.py), que é opcional.
+Vídeos e PDFs são processados com `ffmpeg`, `ffprobe` e o Ghostscript (`gs`) quando estão instalados no servidor. Sem `ffmpeg` e `ffprobe`, um vídeo perde a localização e outros dados ocultos do mesmo jeito, mas fica sem imagem de prévia e não é reduzido. Sem o `gs`, um PDF é guardado como foi enviado. A imagem Docker não traz nenhum deles, então instale-os no host ou monte uma imagem própria se você hospeda vídeos ou PDFs. Fotos HEIC e AVIF, saída WebP e AVIF pela URL de redimensionamento e as ferramentas do estúdio no servidor precisam do [`tools/ai-server.py`](tools/ai-server.py), que é opcional.
 
 <a id="what-gets-removed"></a>
 
@@ -97,7 +97,7 @@ Vídeos e PDFs só são processados quando `ffmpeg`, `ffprobe` e o Ghostscript (
 
 O PixelHop trabalha na estrutura do arquivo e copia os dados comprimidos da imagem sem alterá-los, então a qualidade continua a mesma.
 
-Imagens salvas pela versão 3.15 ou anterior ainda podem conter uma segunda imagem que um celular colocou atrás da primeira, com uma localização própria. Execute `pixelhop clean-pictures` uma vez para removê-la (com Docker: `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` só conta. O servidor pode continuar rodando e todos os links continuam iguais.
+Imagens salvas pela versão 3.15 ou anterior ainda podem conter uma segunda imagem que um celular colocou atrás da primeira, com uma localização própria, e um vídeo a dele, se o servidor não tinha `ffmpeg`. Execute `pixelhop clean-media` uma vez para remover esses dados (com Docker: `docker exec pixelhop /pixelhop clean-media`). `--dry-run` só conta. O servidor pode continuar rodando e todos os links continuam iguais.
 
 | Arquivo | O que acontece |
 |---|---|
@@ -107,7 +107,7 @@ Imagens salvas pela versão 3.15 ou anterior ainda podem conter uma segunda imag
 | GIF | Guardado como foi enviado. Nada é removido. |
 | BMP | Convertido para PNG. |
 | HEIC, AVIF | Com o serviço de IA configurado, é convertido para JPEG ou PNG na vertical e sem metadados. Caso contrário, o envio é recusado. |
-| Vídeo (MP4, MOV, 3GP, WebM, MKV) | Com o `ffmpeg` instalado, localização, datas, câmera e tags do codificador são removidos sem recodificar. Só a primeira faixa de vídeo e a primeira de áudio ficam. Depois, uma tarefa em segundo plano reduz o vídeo para H.264 e AAC, com no máximo 1280 px no lado maior e 30 quadros por segundo. Sem o `ffmpeg`, o arquivo é guardado como foi enviado. |
+| Vídeo (MP4, MOV, 3GP, WebM, MKV) | Localização, datas, câmera e tags do codificador são removidos sem recodificar, e também as faixas que não são imagem nem som. Com o `ffmpeg` instalado, só a primeira faixa de vídeo e a primeira de áudio ficam, e depois uma tarefa em segundo plano reduz o vídeo para H.264 e AAC, com no máximo 1280 px no lado maior e 30 quadros por segundo. |
 | PDF | Com o Ghostscript instalado, o arquivo é reescrito para ficar menor, e a cópia menor é mantida se economizar pelo menos 10%. Propriedades do documento, como título e autor, não são removidas. Sem o Ghostscript, o arquivo é guardado como foi enviado. |
 
 Depois de um envio, a página diz que tipos de dados foram removidos. A verificação é por tipo (localização GPS, dados da câmera, data da foto, software de edição, XMP, IPTC, comentário, texto incorporado). Os valores em si nunca são lidos.
@@ -275,6 +275,7 @@ internal/db/      esquema do SQLite, migrações e consultas
 internal/imaging/ detecção de tipo, remoção de metadados, miniaturas
 internal/storage/ disco local, S3 (assinador SigV4 próprio), URLs antigas
 internal/netsafe/ busca à prova de SSRF para "Enviar por link"
+internal/video/   remoção de metadados de vídeos sem ffmpeg
 web/              modelos, scripts e os arquivos dos nove idiomas, embutidos no binário
 docs/             o site do GitHub Pages e as imagens do README
 scripts/          scripts auxiliares (imagens do README, dados do changelog, verificação da família HOP)
