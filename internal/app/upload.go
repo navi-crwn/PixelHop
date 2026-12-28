@@ -34,6 +34,7 @@ type uploadInput struct {
 	name           string
 	data           []byte
 	path           string // big videos and PDFs wait on disk instead of in memory
+	keep           bool   // the caller removes path itself
 	size           int64
 	err            error
 	contentWarning string
@@ -54,6 +55,11 @@ var errBlockedFile = errors.New("blocked file")
 type userError struct{ msg string }
 
 func (e userError) Error() string { return e.msg }
+
+// busyError is a userError about trouble on our side: the same file may be fine in a minute.
+type busyError struct{ userError }
+
+func (e busyError) Unwrap() error { return e.userError }
 
 // signInError is a userError for a visitor who must sign in: the API answers 401, whatever the language.
 type signInError struct{ userError }
@@ -328,7 +334,9 @@ func (a *App) storeImage(ctx context.Context, in uploadInput, u *db.User, ip, al
 		}
 	}
 	if in.path != "" {
-		defer os.Remove(in.path)
+		if !in.keep {
+			defer os.Remove(in.path)
+		}
 		kind := mediaKind(head(in.path, 64))
 		if kind == "" { // an image that arrived in pieces
 			data, err := os.ReadFile(in.path)
@@ -525,7 +533,7 @@ func (a *App) normalize(ctx context.Context, data []byte) ([]byte, []string, err
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := aiClient.Do(req)
 	if err != nil {
-		return nil, nil, userError{a.trc(ctx, "Couldn't convert this photo right now; please try again.")}
+		return nil, nil, busyError{userError{a.trc(ctx, "Couldn't convert this photo right now; please try again.")}}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -598,13 +606,19 @@ func (a *App) deleteImageObjects(ctx context.Context, im *db.Image) error {
 		}
 	}
 	if b != nil && refs <= 1 {
-		if err := b.Delete(ctx, im.KeyFull); err != nil {
-			return fmt.Errorf("delete original: %w", err)
-		}
+		// The original goes last: when an earlier step fails the row stays, and so must the file itself.
 		if im.KeyThumb != im.KeyFull {
 			if err := b.Delete(ctx, im.KeyThumb); err != nil {
 				return fmt.Errorf("delete thumbnail: %w", err)
 			}
+		}
+		if im.Kind() == "video" { // a smaller copy a restart left behind before the row named it
+			if err := b.Delete(ctx, optimisedKey(im.KeyFull)); err != nil {
+				return fmt.Errorf("delete smaller copy: %w", err)
+			}
+		}
+		if err := b.Delete(ctx, im.KeyFull); err != nil {
+			return fmt.Errorf("delete original: %w", err)
 		}
 	}
 	return nil
@@ -612,17 +626,35 @@ func (a *App) deleteImageObjects(ctx context.Context, im *db.Image) error {
 
 // removeImage deletes an image's row and its stored files.
 func (a *App) removeImage(ctx context.Context, im *db.Image) error {
+	_, err := a.removeImageIf(ctx, im, nil)
+	return err
+}
+
+// removeImageIf is removeImage for work that picked the image from a list some time ago. The row is read
+// again under the lock: its file may have another name by now (an optimised video), and still, when given,
+// decides whether it must go at all (it may have been restored). False means nothing was deleted.
+func (a *App) removeImageIf(ctx context.Context, im *db.Image, still func(*db.Image) bool) (bool, error) {
 	// A dropped connection must not cut the removal in the middle (objects gone, row left, or the reverse).
 	ctx = context.WithoutCancel(ctx)
 	a.shareMu.Lock() // counting who still points at the file, deleting it and dropping the row are one step
 	defer a.shareMu.Unlock()
+	im, err := a.db.Image(ctx, im.ID)
+	if errors.Is(err, db.ErrNotFound) {
+		return false, nil // somebody else removed it
+	}
+	if err != nil {
+		return false, err
+	}
+	if still != nil && !still(im) {
+		return false, nil
+	}
 	if err := a.deleteImageObjects(ctx, im); err != nil {
-		return err
+		return false, err
 	}
 	if im.UserID.Valid {
 		a.fireWebhooks(im.UserID.Int64, "image.deleted", map[string]any{"id": im.ID})
 	}
-	return a.db.DeleteImage(ctx, im.ID)
+	return true, a.db.DeleteImage(ctx, im.ID)
 }
 
 const idAlphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"

@@ -1,0 +1,5 @@
+{{define "more"}}{{if .O.Next}}
+<div class="show-more" data-more data-from="{{.O.Shown}}" data-all="{{.O.All}}">
+  <a class="btn" href="{{.O.Next}}">{{.L.T "home.history_more"}}</a>
+  <span class="small muted">{{.L.T "more.pos" "shown" .O.Shown "total" .O.Total}}</span>
+</div>{{end}}{{end}}

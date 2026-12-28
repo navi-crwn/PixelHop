@@ -14,7 +14,7 @@ import (
 // URL, written by the importer, never taken from a visitor's request.
 type Remote struct{ client *http.Client }
 
-func NewRemote() *Remote { return &Remote{client: &http.Client{Timeout: time.Minute}} }
+func NewRemote() *Remote { return &Remote{client: patientClient(time.Minute)} }
 
 func (r *Remote) Name() string { return "remote" }
 

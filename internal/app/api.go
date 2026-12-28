@@ -204,7 +204,12 @@ func (a *App) apiDeleteImage(w http.ResponseWriter, r *http.Request) {
 		apiOK(w, map[string]any{"deleted": im.ID, "trashed": true})
 		return
 	}
-	if err := a.removeImage(r.Context(), im); err != nil {
+	remove := func() error { return a.removeImage(r.Context(), im) }
+	if u := currentUser(r); u != nil && im.UserID.Int64 == u.ID && r.URL.Query().Get("permanent") != "1" {
+		// A second delete of a file in the trash. If it is restored at this moment, it stays.
+		remove = func() error { _, err := a.removeTrashed(r.Context(), im, time.Now().Unix()); return err }
+	}
+	if err := remove(); err != nil {
 		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't delete"))
 		return
 	}
@@ -218,7 +223,7 @@ func (a *App) apiRestoreImage(w http.ResponseWriter, r *http.Request) {
 	if im == nil {
 		return
 	}
-	if err := a.db.RestoreImage(r.Context(), im.ID); err != nil {
+	if err := a.restoreImage(r.Context(), im.ID); err != nil {
 		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't restore"))
 		return
 	}
