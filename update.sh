@@ -73,6 +73,8 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
+# q PATH: quoted for a command line, for commands that are printed to be copied.
+q() { printf '%q' "$1"; }
 rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" (or "#KEY=" when no line is in use) in place, or append. The new file is made
@@ -95,10 +97,11 @@ set_env() {
 }
 get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$`\\]\)/\1/g'; }   # the reverse of set_env
 
+# A program of another user, such as Docker, does not show in lsof: so knock on the port first.
 port_free() {
-  if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
-  else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
+  if (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; then return 1; fi
+  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
 disk_free_mb() { df -Pm "${1:-.}" 2>/dev/null | awk 'NR==2{print $4}'; }
@@ -120,7 +123,7 @@ star_prompt() {
 }
 
 # Run a step, show it, stop with a clear message when it fails.
-step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run) $*"; return 0; fi; "$@" || die "Step failed: $msg"; }
+step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run) $(for a in "$@"; do q "$a"; printf " "; done)"; return 0; fi; "$@" || die "Step failed: $msg"; }
 
 common_usage() {
 cat <<USAGE
@@ -247,12 +250,30 @@ elif [ -d "$(dirname "$DBF")" ] && [ -x "$(dirname "$DBF")" ]; then no_backup "T
 else no_backup "The database $DBF cannot be reached from this account, or its disk is not connected."
 fi
 
+# running_version PORT: RUNNING is the version its status page names
+running_version() { RUNNING="$(curl -fsS -m 5 "http://127.0.0.1:$1/status" 2>/dev/null | sed -n 's#.*<dd class="mono">\([^<]*\)</dd>.*#\1#p' | head -1)" && [ -n "$RUNNING" ]; }
+
 git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Run:  git checkout main  and try again."
 step "Fetching the new version" git pull --ff-only
 VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
 VERSION="${VERSION#v}" # as the release build does: 3.8.0, not v3.8.0
 if [ "$DOCKER" = 1 ]; then
+  # The image shows the version that compose.local.yml names: that of the day it was written.
+  if [ "$DRY" = 0 ] && grep -q '^ *VERSION: "' compose.local.yml; then
+    sed 's#^\( *VERSION: \)".*"#\1"'"$VERSION"'"#' compose.local.yml >compose.local.yml.new && cat compose.local.yml.new >compose.local.yml
+    rm -f compose.local.yml.new
+  fi
   step "Rebuilding and restarting (docker)" docker compose -f compose.local.yml up -d --build
+  RUN_PORT="$(sed -n 's#.*"127\.0\.0\.1:\([0-9]*\):8080".*#\1#p' compose.local.yml | head -1)"
+  # The status page names the version, so an answer of the old container does not count.
+  if [ "$DRY" = 0 ] && [ -n "$RUN_PORT" ] && have curl; then
+    UP=0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+      if running_version "$RUN_PORT" && [ "$RUNNING" = "$VERSION" ]; then UP=1; break; fi
+      sleep 1
+    done
+    [ "$UP" = 1 ] || die "The new version does not answer on port $RUN_PORT. See why:  cd $(q "$SELF_DIR") && docker compose -f compose.local.yml logs --tail 50"
+    ok "The new version answers on port $RUN_PORT"
+  fi
 else
   step "Rebuilding" env CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/navi-crwn/pixelhop/internal/app.Version=$VERSION" -o bin/pixelhop ./cmd/pixelhop
 fi
@@ -260,7 +281,10 @@ AFTER="$(git describe --tags --always 2>/dev/null || git rev-parse --short HEAD)
 hdr "Done"
 ok "PixelHop updated: $BEFORE → $AFTER"
 if [ "$DOCKER" = 0 ]; then
-  if have systemctl && systemctl is-active --quiet pixelhop 2>/dev/null; then say "  It runs as a service: sudo systemctl restart pixelhop"; else say "  Stop it (Ctrl+C) and start it again with ./start.sh"; fi
+  RUN_PORT="$(get_env .env PIXELHOP_ADDR)"; RUN_PORT="${RUN_PORT##*:}"
+  if have systemctl && systemctl is-active --quiet pixelhop 2>/dev/null; then warn "The old version still runs until you restart it:  sudo systemctl restart pixelhop"
+  elif [ "$DRY" = 0 ] && ! port_free "${RUN_PORT:-8080}"; then warn "The old version still runs. Stop it (Ctrl+C where it runs), then:  cd $(q "$SELF_DIR") && ./start.sh"
+  else say "  Start it:  cd $(q "$SELF_DIR") && ./start.sh"; fi
 fi
 
 hop_join_offer

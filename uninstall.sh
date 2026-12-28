@@ -97,10 +97,11 @@ set_env() {
 }
 get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$`\\]\)/\1/g'; }   # the reverse of set_env
 
+# A program of another user, such as Docker, does not show in lsof: so knock on the port first.
 port_free() {
-  if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
-  else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
+  if (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; then return 1; fi
+  if have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
 disk_free_mb() { df -Pm "${1:-.}" 2>/dev/null | awk 'NR==2{print $4}'; }
@@ -122,7 +123,7 @@ star_prompt() {
 }
 
 # Run a step, show it, stop with a clear message when it fails.
-step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run) $*"; return 0; fi; "$@" || die "Step failed: $msg"; }
+step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run) $(for a in "$@"; do q "$a"; printf " "; done)"; return 0; fi; "$@" || die "Step failed: $msg"; }
 
 common_usage() {
 cat <<USAGE

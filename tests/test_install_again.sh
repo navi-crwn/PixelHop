@@ -125,4 +125,40 @@ for o in --port --hub-url; do
   installed; again "$o"
   check "$o without a value: says so and stops" "$([ "$rc" = 2 ] && is grep -q -- "$o needs a value" "$tmp/log" || echo 0)"
 done
+
+# printed commands, for a folder with a space in its name: a shell must read them as they are meant
+installed; mv "$tmp/app" "$tmp/my pictures"; mv "$tmp/hub" "$tmp/my hub"; inst="$tmp/my pictures"
+sed "s#^HOP_HUB_DIR=.*#HOP_HUB_DIR=\"$tmp/my hub\"#" "$inst/.env" >"$tmp/env"; cp "$tmp/env" "$inst/.env"
+spaced() { rc=0; (cd "$inst" && PATH="$tmp/bin:$PATH" PHP_BIN=php HOME="$tmp" bash ./install.sh --yes --no-star "$@" </dev/null) >"$tmp/log" 2>&1 || rc=$?; }
+line() { sed -n "s/^.*$1 *//p" "$tmp/log" | head -1; }   # what follows these words
+enters() { [ "$(cd / && bash -c "${1%%&&*} && pwd" 2>/dev/null)" = "$2" ]; }
+words() { bash -c "set -- ${1%% &&*}; echo \"\$#:\$1\"" 2>/dev/null; }
+for run in foreground none; do
+  spaced --run $run
+  check "--run $run: the line that starts it enters a folder with a space" "$(enters "$(line 'Start it:')" "$inst" && echo 1 || echo 0)"
+done
+l="$(line 'every app:')"
+check "the line that starts the hub names the file" "$([ "$(words "${l%%    *}")" = "1:$tmp/my hub/start-all.sh" ] && echo 1 || echo 0)"
+spaced --run systemd
+check "--run systemd: the line that copies the service names the file" "$([ "$(words "$(line 'sudo cp')")" = "2:$inst/deploy/generated/pixelhop.service" ] && echo 1 || echo 0)"
+check "the service starts the program in that folder" "$(is grep -qxF "ExecStart=\"$inst/bin/pixelhop\"" "$inst/deploy/generated/pixelhop.service")"
+if command -v systemd-analyze >/dev/null 2>&1; then
+  systemd-analyze verify "$inst/deploy/generated/pixelhop.service" >"$tmp/verify" 2>&1 || true; cat "$tmp/verify" >>"$tmp/log"
+  check "systemd reads the service without a complaint" "$(grep -q 'pixelhop.service' "$tmp/verify" && echo 0 || echo 1)"
+fi
+spaced --run foreground --dry-run
+check "a dry run prints the hub's folder in quotes" "$(enters "$(line '(dry run) cd' | sed 's/^/cd /')" "$tmp/my hub" && echo 1 || echo 0)"
+rm -rf "$inst" "$tmp/my hub"
+
+# the self-test counts only an answer of the program that was just built
+installed; printf '#!/bin/sh\nexit 1\n' >"$tmp/app/bin/pixelhop"; again
+check "another program answers and the new one ends at once: not installed" "$([ "$rc" != 0 ] && ! grep -q 'started and answered' "$tmp/log" && echo 1 || echo 0)"
+if command -v python3 >/dev/null 2>&1; then
+  installed; : >"$tmp/listens"
+  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",18931)); s.listen(9); print(1,flush=True); time.sleep(60)' >"$tmp/listens" & old=$!
+  for i in 1 2 3 4 5 6 7 8 9 10; do [ ! -s "$tmp/listens" ] || break; sleep 1; done
+  again; kill $old; wait $old 2>/dev/null || true
+  check "while the old program holds the port, the new one is tested on another" "$([ "$rc" = 0 ] && grep -q '/healthz' "$tmp/asked" && ! grep -q ':18931/healthz' "$tmp/asked" && echo 1 || echo 0)"
+  check "it says that the old one goes on, and .env keeps the port" "$(grep -q 'old program' "$tmp/log" && has PIXELHOP_ADDR=0.0.0.0:18931 && echo 1 || echo 0)"
+fi
 exit "$bad"
