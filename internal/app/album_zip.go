@@ -1,14 +1,13 @@
 package app
 
 import (
-	"archive/zip"
-	"io"
 	"net/http"
 	"path"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/navi-crwn/pixelhop/internal/db"
 )
@@ -41,8 +40,7 @@ func (a *App) albumZipFiles(r *http.Request, al *db.Album, ims []*db.Image) []*d
 	return out
 }
 
-// albumZip sends /a/{id}/download.zip: the album's files in one ZIP, written while it is read (files are
-// stored as they are; pictures and videos are compressed already).
+// albumZip sends /a/{id}/download.zip: every file of the album in one ZIP (zipout.go).
 func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !validID(id) {
@@ -54,7 +52,11 @@ func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: 200})
+	ims, _, err := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", All: true})
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
 	files := a.albumZipFiles(r, al, ims)
 	if len(files) == 0 {
 		a.notFound(w, r)
@@ -68,42 +70,17 @@ func (a *App) albumZip(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, http.StatusRequestEntityTooLarge, a.tr(r, "This album is too big to download in one go (more than {size}). Open the files and download them one by one.", "size", humanBytes(albumZipMax)))
 		return
 	}
-	if !a.limits.allow("zip:"+clientIP(r), 20, time.Hour) {
+	if !a.limits.allow("zip:"+limitIP(r), 20, time.Hour) {
 		a.fail(w, r, http.StatusTooManyRequests, a.tr(r, "Too many downloads. Please wait a while and try again."))
 		return
 	}
 
-	name := zipName(al.Title, al.ID)
-	h := w.Header()
-	h.Set("Content-Type", "application/zip")
-	h.Set("Content-Disposition", `attachment; filename="`+name+`.zip"`)
-	h.Set("Cache-Control", "private, no-store")
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("X-Robots-Tag", "noindex")
-	zw := zip.NewWriter(w)
-	used := map[string]int{}
+	z := a.newZip(w, r, zipName(al.Title, al.ID))
+	used := map[string]bool{}
 	for _, im := range files {
-		b := a.backends[im.Backend]
-		if b == nil {
-			continue
-		}
-		obj, err := b.Get(r.Context(), im.KeyFull, "")
-		if err != nil {
-			a.log.Error("album zip", "album", al.ID, "id", im.ID, "err", err)
-			continue
-		}
-		entry := zipEntryName(im, used)
-		fw, err := zw.CreateHeader(&zip.FileHeader{Name: entry, Method: zip.Store, Modified: time.Unix(im.CreatedAt, 0).UTC()})
-		if err == nil {
-			_, err = io.Copy(fw, io.LimitReader(obj.Body, albumZipMax))
-		}
-		obj.Body.Close()
-		if err != nil { // the visitor went away, or a file broke mid-way: stop, the ZIP is unusable anyway
-			a.log.Info("album zip stopped", "album", al.ID, "err", err)
-			return
-		}
+		z.add(im, func(im *db.Image) string { return zipEntryName(im, used) })
 	}
-	zw.Close()
+	z.close()
 }
 
 // zipName is a safe file name from the album title (letters, digits, - and _), or "album-<id>".
@@ -133,7 +110,7 @@ func zipName(title, id string) string {
 
 // zipEntryName names a file inside the ZIP after its title (or original name), with its real extension,
 // never a path, and made unique with " (2)", " (3)".
-func zipEntryName(im *db.Image, used map[string]int) string {
+func zipEntryName(im *db.Image, used map[string]bool) string {
 	base := strings.TrimSpace(im.Title)
 	if base == "" {
 		base = strings.TrimSuffix(path.Base(strings.ReplaceAll(im.OrigName, `\`, "/")), path.Ext(im.OrigName))
@@ -144,20 +121,25 @@ func zipEntryName(im *db.Image, used map[string]int) string {
 		}
 		return c
 	}, base)
-	base = strings.Trim(base, ". ")
-	if len(base) > 100 {
-		base = base[:100]
-	}
+	base = strings.Trim(shorten(strings.Trim(base, ". "), 200), ". ") // with " (2)" and .webp below the 255 bytes of most disks
 	if base == "" {
 		base = im.ID
 	}
 	name := base + "." + im.Ext
-	key := strings.ToLower(name)
-	if n := used[key]; n > 0 {
-		used[key] = n + 1
-		name = base + " (" + strconv.Itoa(n+1) + ")." + im.Ext
-	} else {
-		used[key] = 1
+	for n := 2; used[strings.ToLower(name)]; n++ {
+		name = base + " (" + strconv.Itoa(n) + ")." + im.Ext
 	}
+	used[strings.ToLower(name)] = true
 	return name
+}
+
+// shorten cuts s to n bytes at most, never inside a letter.
+func shorten(s string, n int) string {
+	if s = strings.ToValidUTF8(s, "_"); len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }

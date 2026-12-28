@@ -17,7 +17,7 @@ import (
 
 // The same binary is also a small client for any PixelHop server:
 //
-//	pixelhop login --server https://pixel.hel.ink --key ph_...
+//	pixelhop login --server https://pixel.hel.ink --key hlk_...   (or an older ph_... key)
 //	pixelhop push photo.jpg screenshot.png [--expire 1d] [--format markdown]
 //
 // Settings live in ~/.config/pixelhop/client.json (or PIXELHOP_SERVER /
@@ -57,23 +57,45 @@ func loadClientConfig() clientConfig {
 func loginCmd(args []string) error {
 	fs := flag.NewFlagSet("login", flag.ContinueOnError)
 	server := fs.String("server", "https://pixel.hel.ink", "PixelHop server")
-	key := fs.String("key", "", "API key from Settings → API keys (starts with ph_)")
+	key := fs.String("key", "", "API key from Settings → API keys (starts with hlk_ or ph_)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if !strings.HasPrefix(*key, "ph_") {
-		return errors.New("give your API key: pixelhop login --key ph_…  (create one in Settings → API keys)")
+	if !strings.HasPrefix(*key, "ph_") && !strings.HasPrefix(*key, "hlk_") {
+		return errors.New("give your API key: pixelhop login --key hlk_…  (create one in Settings → API keys)")
 	}
 	c := clientConfig{Server: strings.TrimRight(*server, "/"), Key: *key}
-	req, _ := http.NewRequest(http.MethodGet, c.Server+"/api/v1/me", nil)
-	req.Header.Set("Authorization", "Bearer "+c.Key)
 	var me struct {
 		Success bool `json:"success"`
 		Error   string
 		Data    struct{ Email, Name string }
 	}
-	if err := doJSON(req, &me); err != nil {
+	ask := func(path string, into any) (int, error) {
+		req, err := http.NewRequest(http.MethodGet, c.Server+path, nil)
+		if err != nil {
+			return 0, err
+		}
+		req.Header.Set("Authorization", "Bearer "+c.Key)
+		b, status, err := doRaw(req)
+		if err != nil {
+			return 0, err
+		}
+		if json.Unmarshal(b, into) != nil {
+			return status, fmt.Errorf("unexpected answer from %s (status %d)", c.Server, status)
+		}
+		return status, nil
+	}
+	status, err := ask("/api/v1/me", &me)
+	if err != nil {
 		return err
+	}
+	who := "as " + me.Data.Email
+	if status == http.StatusForbidden {
+		// An upload-only key may not read the account, and that is the key to use here.
+		var up struct{ Success bool }
+		if status, err := ask("/api/v1/upload-status", &up); err == nil && status == http.StatusOK && up.Success {
+			me.Success, who = true, "with a key that can only upload"
+		}
 	}
 	if !me.Success {
 		return fmt.Errorf("the server said: %s", me.Error)
@@ -84,7 +106,7 @@ func loginCmd(args []string) error {
 	if err := os.WriteFile(p, b, 0o600); err != nil {
 		return err
 	}
-	fmt.Printf("Signed in to %s as %s. Saved in %s\n", c.Server, me.Data.Email, p)
+	fmt.Printf("Signed in to %s %s. Saved in %s\n", c.Server, who, p)
 	return nil
 }
 
@@ -159,7 +181,7 @@ func pushCmd(args []string) error {
 			Errors   []struct{ File, Error string }
 		} `json:"data"`
 	}
-	raw, err := doRaw(req)
+	raw, _, err := doRaw(req)
 	if err != nil {
 		return err
 	}
@@ -202,21 +224,14 @@ func pushCmd(args []string) error {
 	return nil
 }
 
-func doRaw(req *http.Request) ([]byte, error) {
+func doRaw(req *http.Request) (body []byte, status int, err error) {
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "pixelhop-cli")
 	resp, err := (&http.Client{Timeout: 5 * time.Minute}).Do(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	return io.ReadAll(io.LimitReader(resp.Body, 10<<20))
-}
-
-func doJSON(req *http.Request, v any) error {
-	b, err := doRaw(req)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, v)
+	body, err = io.ReadAll(io.LimitReader(resp.Body, 10<<20))
+	return body, resp.StatusCode, err
 }

@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +43,15 @@ type Config struct {
 	InactiveDays     int   // delete images not viewed for N days (0 = never)
 	TrustedProxies   []netip.Prefix
 	UploadsPerMinute int
+
+	// The API, for requests that bring a key: how many keys an account may have, and how many requests all
+	// its keys make together (writes are everything but GET). 0 = no limit. The names are the family's, so
+	// every HOP app on a server reads the same numbers; for HOP ID keys the hub's answer decides.
+	APIMaxKeys         int
+	APIPerMinute       int
+	APIPerHour         int
+	APIWritesPerMinute int
+	APIWritesPerHour   int
 
 	Storage   string // "local" or "s3"
 	S3        S3Config
@@ -114,6 +124,18 @@ var cloudflare = []string{
 	"2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
 }
 
+var cloudflareNets = func() (out []netip.Prefix) {
+	for _, r := range cloudflare {
+		out = append(out, netip.MustParsePrefix(r))
+	}
+	return
+}()
+
+// Cloudflare reports whether ip is one of Cloudflare's own.
+func Cloudflare(ip netip.Addr) bool {
+	return slices.ContainsFunc(cloudflareNets, func(p netip.Prefix) bool { return p.Contains(ip) })
+}
+
 func Load() (*Config, error) {
 	c := &Config{
 		Addr:             env("PIXELHOP_ADDR", ":8080"),
@@ -137,7 +159,14 @@ func Load() (*Config, error) {
 		DefaultQuota:     int64(envInt("PIXELHOP_DEFAULT_QUOTA_MB", 128)) << 20,
 		InactiveDays:     envInt("PIXELHOP_INACTIVE_DAYS", 0),
 		UploadsPerMinute: envInt("PIXELHOP_UPLOADS_PER_MINUTE", 30),
-		Storage:          env("PIXELHOP_STORAGE", "local"),
+
+		APIMaxKeys:         envInt("HOP_API_MAX_KEYS", 10),
+		APIPerMinute:       envInt("HOP_API_PER_MINUTE", 60),
+		APIPerHour:         envInt("HOP_API_PER_HOUR", 600),
+		APIWritesPerMinute: envInt("HOP_API_WRITES_PER_MINUTE", 30),
+		APIWritesPerHour:   envInt("HOP_API_WRITES_PER_HOUR", 300),
+
+		Storage: env("PIXELHOP_STORAGE", "local"),
 		S3: S3Config{
 			Endpoint:  strings.TrimRight(env("S3_ENDPOINT", ""), "/"),
 			Region:    env("S3_REGION", "auto"),
@@ -158,9 +187,7 @@ func Load() (*Config, error) {
 		case raw == "":
 			continue
 		case raw == "cloudflare":
-			for _, r := range cloudflare {
-				c.TrustedProxies = append(c.TrustedProxies, netip.MustParsePrefix(r))
-			}
+			c.TrustedProxies = append(c.TrustedProxies, cloudflareNets...)
 		default:
 			if !strings.Contains(raw, "/") {
 				if a, err := netip.ParseAddr(raw); err == nil {

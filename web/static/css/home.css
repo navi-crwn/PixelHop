@@ -36,7 +36,7 @@
 .pixel-home .px-fly { width:min(70%,260px); box-shadow:0 22px 40px -22px #0f172a99; }
 .sc-on .pixel-home .px-scene:not(.is-static) .px-fly { transform:translate(calc((1 - var(--f)) * 46%), calc((1 - var(--f)) * -110%)) rotate(calc((1 - var(--f)) * 9deg)) scale(calc(.72 + var(--f) * .28)); opacity:calc(.2 + var(--f) * .8); }
 .pixel-home .px-prog small { display:flex; justify-content:space-between; margin-top:8px; font:11px var(--h-mono); color:var(--home-muted); letter-spacing:.06em; text-transform:uppercase; }
-.pixel-home .px-prog-b { color:#10b981; }
+.pixel-home .px-prog-b { color:var(--px-ok); }
 .pixel-home .px-prog .sc-meter i { width:calc(var(--u) * 100%); }
 .pixel-home .px-prog:has(.px-prog-b.on) .px-prog-a { visibility:hidden; }
 .pixel-home .px-prog small .px-prog-a { order:0; } .pixel-home .px-prog small .px-prog-b { order:1; margin-inline-start:auto; }
@@ -57,14 +57,14 @@
 .pixel-home .px-rows th { text-align:start; padding:9px 12px 9px 0; color:var(--home-muted); font-weight:500; white-space:nowrap; width:1%; }
 .pixel-home .px-rows td { padding:9px 0; border-bottom:1px solid var(--home-line); position:relative; }
 .pixel-home .px-rows .v { transition:opacity .35s; }
-.pixel-home .px-rows tr:not(.px-size) .v { text-decoration:line-through; opacity:.35; }
-.pixel-home .px-rows .x { position:absolute; inset-inline-end:0; top:9px; color:#10b981; font-weight:600; }
+.pixel-home .px-rows tr:not(.px-size) .v { text-decoration:line-through; opacity:.65; }
+.pixel-home .px-rows .x { position:absolute; inset-inline-end:0; top:9px; color:var(--px-ok); font-weight:600; }
 .sc-on .pixel-home .px-scene:not(.is-static) .px-rows tr:not(.px-size):not(.on) .v { text-decoration:none; opacity:1; }
 .sc-on .pixel-home .px-scene:not(.is-static) .px-rows tr:not(.px-size):not(.on) .x { opacity:0; }
 .pixel-home .px-rows .x { transition:opacity .35s; }
 .pixel-home .px-size td { font-weight:700; }
-.pixel-home .px-clean { grid-column:1 / -1; margin:0; padding:10px 14px; border-radius:12px; background:#10b9811f; color:#047857; font:600 13px var(--h-mono); }
-.dark .pixel-home .px-clean, [data-theme=dark] .pixel-home .px-clean { color:#6ee7b7; }
+.pixel-home .px-clean { grid-column:1 / -1; margin:0; padding:10px 14px; border-radius:12px; background:#10b9811f; color:var(--px-ok); font:600 13px var(--h-mono); }
+.pixel-home { --px-ok:light-dark(#047857, #6ee7b7); }
 
 /* 03 studio: a live mini tool in each card (loops only while motion is allowed) */
 .pixel-home .px-bento { margin-top:0; }
@@ -138,7 +138,7 @@
 .pixel-home .px-timer .fg { stroke:#f43f5e; stroke-linecap:round; stroke-dasharray:100; stroke-dashoffset:calc(var(--tm) * 100); }
 .pixel-home .px-timer b { position:relative; font:700 20px/1 var(--h-mono); } .pixel-home .px-timer b small { font-size:10px; font-weight:500; color:var(--home-muted); }
 .pixel-home .px-timer .lft { position:absolute; bottom:-18px; font:10px var(--h-mono); color:var(--home-muted); letter-spacing:.06em; text-transform:uppercase; }
-.pixel-home .px-bye { position:absolute; inset-inline:0; bottom:22px; margin:0; text-align:center; font:600 14px var(--h-mono); color:#10b981; }
+.pixel-home .px-bye { position:absolute; inset-inline:0; bottom:22px; margin:0; text-align:center; font:600 14px var(--h-mono); color:var(--px-ok); }
 
 /* 06 / 08 terminals, 07 compare */
 .pixel-home .px-term { margin:0; }
@@ -167,7 +167,7 @@
   .pixel-home .px-gone-body { min-height:0; padding-bottom:56px; }
 }
 @media(max-width:480px) { .pixel-home .h-hero h1 em { display:block; } }
-@media(prefers-color-scheme:dark) { :root:not([data-theme=light]) .pixel-home { --h-ink:linear-gradient(100deg,#a3e635 0%,#22d3ee 45%,#a78bfa 100%); --home-text:#f1f5f9; --home-muted:#acb6c8; --home-panel:#151c2d; --home-line:#94a3b844; } :root:not([data-theme=light]) .pixel-home .px-map { background:repeating-linear-gradient(0deg,transparent 0 23px,#ffffff10 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,#ffffff10 23px 24px),linear-gradient(140deg,#1e293b,#0f172a); } :root:not([data-theme=light]) .pixel-home .px-clean { color:#6ee7b7; } :root:not([data-theme=light]) .pixel-home .px-bg .cut { background:conic-gradient(#334155 25%, #1e293b 0 50%, #334155 0 75%, #1e293b 0) 0 0 / 14px 14px; } }
+@media(prefers-color-scheme:dark) { :root:not([data-theme=light]) .pixel-home { --h-ink:linear-gradient(100deg,#a3e635 0%,#22d3ee 45%,#a78bfa 100%); --home-text:#f1f5f9; --home-muted:#acb6c8; --home-panel:#151c2d; --home-line:#94a3b844; } :root:not([data-theme=light]) .pixel-home .px-map { background:repeating-linear-gradient(0deg,transparent 0 23px,#ffffff10 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,#ffffff10 23px 24px),linear-gradient(140deg,#1e293b,#0f172a); } :root:not([data-theme=light]) .pixel-home .px-bg .cut { background:conic-gradient(#334155 25%, #1e293b 0 50%, #334155 0 75%, #1e293b 0) 0 0 / 14px 14px; } }
 
 /* The terminal boxes sit on a dark panel in both themes: the site-wide code/pre styles must not paint them. */
 .hop-home .h-shell code, .hop-home .h-shell pre { background:none; border:0; border-radius:0; padding:0; font-size:inherit; }
@@ -191,3 +191,5 @@
 .foot-col nav a img { width: 16px; height: 16px; flex: none; border-radius: 4px; }
 
 .drop .guest-ttl { margin:10px 0 0; font-size:.8rem; line-height:1.4; color:var(--muted,inherit); text-align:center; text-wrap:balance; }
+/* The 3D mark is see-through until it is drawn, and so would its focus ring be: the frame around it has the ring. */
+.pixel-home .h-art:has(canvas:focus-visible) { outline: 3px solid var(--hop-focus); outline-offset: 4px; border-radius: 16px; }

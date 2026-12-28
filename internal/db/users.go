@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -298,8 +299,9 @@ func (d *DB) DeleteSession(ctx context.Context, tokenHash string) {
 	d.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash=?`, tokenHash)
 }
 
-func (d *DB) DeleteUserSessions(ctx context.Context, userID int64) {
-	d.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, userID)
+func (d *DB) DeleteUserSessions(ctx context.Context, userID int64) error {
+	_, err := d.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, userID)
+	return err
 }
 
 func (d *DB) PurgeSessions(ctx context.Context) {
@@ -324,12 +326,25 @@ func (d *DB) InsertAPIKey(ctx context.Context, userID int64, name, prefix, keyHa
 
 // InsertAPIKeyScoped stores a key limited to scope ("full" or "upload").
 func (d *DB) InsertAPIKeyScoped(ctx context.Context, userID int64, name, prefix, keyHash, scope string) error {
+	return d.AddAPIKey(ctx, userID, name, prefix, keyHash, scope, 1<<30)
+}
+
+// AddAPIKey is InsertAPIKeyScoped for an account that may hold at most max keys (ErrLimit): the count and the
+// insert are one statement, so two forms sent at the same moment cannot both slip under the limit.
+func (d *DB) AddAPIKey(ctx context.Context, userID int64, name, prefix, keyHash, scope string, max int) error {
 	if scope != "upload" {
 		scope = "full"
 	}
-	_, err := d.ExecContext(ctx, `INSERT INTO api_keys (user_id,name,prefix,key_hash,created_at,scope) VALUES (?,?,?,?,?,?)`,
-		userID, name, prefix, keyHash, now(), scope)
-	return err
+	res, err := d.ExecContext(ctx, `INSERT INTO api_keys (user_id,name,prefix,key_hash,created_at,scope)
+		SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM api_keys WHERE user_id=?) < ?`,
+		userID, name, prefix, keyHash, now(), scope, userID, max)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, ErrLimit)
+	}
+	return nil
 }
 
 func (d *DB) APIKeys(ctx context.Context, userID int64) ([]APIKey, error) {
@@ -370,6 +385,18 @@ func (d *DB) APIKeyUser(ctx context.Context, keyHash string) (*User, error) {
 		d.ExecContext(ctx, `UPDATE api_keys SET last_used=? WHERE key_hash=?`, now(), keyHash)
 	}
 	return u, err
+}
+
+// MarkHubKeyUsed remembers that the account has used a HOP ID key; HubKeyUsed reads it.
+func (d *DB) MarkHubKeyUsed(ctx context.Context, userID int64) {
+	if !d.HubKeyUsed(ctx, userID) {
+		d.ExecContext(ctx, `INSERT OR IGNORE INTO hub_key_use (user_id,first_used) VALUES (?,?)`, userID, now())
+	}
+}
+
+func (d *DB) HubKeyUsed(ctx context.Context, userID int64) bool {
+	var n int
+	return d.QueryRowContext(ctx, `SELECT 1 FROM hub_key_use WHERE user_id=?`, userID).Scan(&n) == nil
 }
 
 func prefixed(p, cols string) string {

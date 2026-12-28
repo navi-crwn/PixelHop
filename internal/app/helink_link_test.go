@@ -84,8 +84,9 @@ func TestLinkingByEmailTakesFilledHubFields(t *testing.T) {
 	}
 }
 
-// A row linked to another HOP ID is never handed to a new one just because the e-mail matches.
-func TestLinkingRefusesARowOfAnotherHopID(t *testing.T) {
+// A row linked to another HOP ID is never handed to a new one just because the e-mail matches: the hub gave the
+// address to somebody else and the message about it never came. The newcomer gets a row of their own.
+func TestLinkingNeverTakesARowOfAnotherHopID(t *testing.T) {
 	a, h := ssoApp(t)
 	ctx := t.Context()
 	owner := &db.User{Email: "ivan@example.com", QuotaBytes: 1 << 20, HelinkID: sql.NullString{String: "10", Valid: true}, Bio: "mine"}
@@ -95,15 +96,39 @@ func TestLinkingRefusesARowOfAnotherHopID(t *testing.T) {
 
 	c, state := start(t, h)
 	rec := callback(h, c, signTicket(ticketFor(state), testSecret)) // sub 42, the same e-mail
-	if rec.Code != http.StatusConflict || hasSession(rec) || !strings.Contains(rec.Body.String(), "already belongs to another PixelHop account") {
+	if rec.Code != http.StatusSeeOther || !hasSession(rec) {
 		t.Fatalf("callback: %d session=%v", rec.Code, hasSession(rec))
 	}
 	got, _ := a.db.UserByID(ctx, owner.ID)
-	if got.HelinkID.String != "10" || got.Bio != "mine" || a.db.CountUsers(ctx) != n {
-		t.Fatalf("data moved or created: helink=%q users %d→%d", got.HelinkID.String, n, a.db.CountUsers(ctx))
+	if got.HelinkID.String != "10" || got.Bio != "mine" || a.db.CountUsers(ctx) != n+1 {
+		t.Fatalf("data moved: helink=%q users %d→%d", got.HelinkID.String, n, a.db.CountUsers(ctx))
 	}
-	if _, err := a.db.UserByHelink(ctx, "42"); err == nil {
-		t.Fatal("the new HOP ID was linked to some row")
+	if !strings.HasSuffix(got.Email, ".invalid") {
+		t.Errorf("the first person's row still shows the address it lost: %q", got.Email)
+	}
+	mine, err := a.db.UserByHelink(ctx, "42")
+	if err != nil || mine.ID == owner.ID || mine.Email != "ivan@example.com" || mine.Bio == "mine" {
+		t.Fatalf("the newcomer's row: %+v (%v)", mine, err)
+	}
+	// The first person signs in with the address they have now: their own row, as they left it.
+	c, state = start(t, h)
+	tk := ticketFor(state)
+	tk.Sub, tk.Email = "10", "moved@example.com"
+	if rec := callback(h, c, signTicket(tk, testSecret)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("first person's sign-in: %d", rec.Code)
+	}
+	if got, _ := a.db.UserByHelink(ctx, "10"); got.ID != owner.ID || got.Email != "moved@example.com" {
+		t.Errorf("first person's row: id %d e-mail %q", got.ID, got.Email)
+	}
+	// They swap: 42 now shows an address the row of 10 still holds.
+	c, state = start(t, h)
+	tk = ticketFor(state)
+	tk.Email = "moved@example.com"
+	if rec := callback(h, c, signTicket(tk, testSecret)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("sign-in with an address another HOP ID gave up: %d", rec.Code)
+	}
+	if got, _ := a.db.UserByHelink(ctx, "42"); got.ID != mine.ID || got.Email != "moved@example.com" {
+		t.Errorf("row of 42: id %d e-mail %q", got.ID, got.Email)
 	}
 }
 

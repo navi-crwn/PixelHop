@@ -17,7 +17,7 @@ This is the audit that led to PixelHop 3. It covers two code bases that had drif
 | 6 | Unbounded remote download | Whole body read, then size checked | — | `LimitReader`, size cap, timeouts, max 3 redirects |
 | 7 | Debug log of every upload URL and IP | `temp/upload_debug.log` | Present (≈40 KB and growing) | No request bodies or URLs logged |
 | 8 | Descriptive links (v2.3.0) break `/i/` links | `i.php` regex rejects `_` in ids | Fixed | Ids allow `-` and `_`; old `/i/YYYY/MM/DD/id_size.ext` still served |
-| 9 | Heavy AI on the server | Python + rembg/PaddleOCR per request | Same, plus upscale, erase, face blur | Runs in the visitor's browser (WASM) |
+| 9 | Heavy AI on the server | Python + rembg/PaddleOCR per request | Same, plus upscale, erase, face blur | Most tools run in the visitor's browser. Four use an optional service on the server, with a limit per person and one queue |
 | 10 | Thumbnail domain no longer resolves | — | `r2.p.hel.ink` has no DNS; R2 is reached through signed URLs | Importer prefers public sizes, or `--copy` re-hosts everything |
 | 11 | Hard-coded paths | `/var/www/pichost/python/venv` in `AiService.php` | Same | Nothing machine-specific |
 | 12 | Moving parts | nginx + PHP-FPM + MySQL + Python venv + 4 cron jobs | Same | One binary (SQLite inside, background janitor) |

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/navi-crwn/pixelhop/internal/db"
+	"github.com/navi-crwn/pixelhop/internal/i18n"
 	"github.com/navi-crwn/pixelhop/internal/netsafe"
 )
 
@@ -23,6 +24,11 @@ import (
 // POST JSON {"event","created_at","data"} with header
 // X-PixelHop-Signature: sha256=<hex HMAC of the body with your secret>.
 // Delivery goes through the same SSRF guard as "upload from link".
+
+const (
+	maxWebhooks     = 10 // per account
+	hookTestsPerMin = 6  // test pings per account: each one calls every webhook of the account
+)
 
 var webhookEvents = map[string]bool{"image.uploaded": true, "image.deleted": true}
 
@@ -57,7 +63,7 @@ func (a *App) deliver(h db.Webhook, body []byte) {
 			"X-PixelHop-Signature": sig, "User-Agent": "PixelHop-Webhook/1"})
 		cancel()
 		if err == nil && code/100 == 2 {
-			status = fmt.Sprintf("%d at %s", code, time.Now().UTC().Format("2006-01-02 15:04"))
+			status = fmt.Sprintf("%d · %s", code, time.Now().UTC().Format("2006-01-02 15:04"))
 			break
 		}
 		if err != nil {
@@ -69,15 +75,20 @@ func (a *App) deliver(h db.Webhook, body []byte) {
 	a.db.SetWebhookStatus(context.Background(), h.ID, status)
 }
 
+// webhookStatus words what deliver wrote down about the last try for the owner.
+func webhookStatus(l i18n.Locale, status string) string {
+	why, failed := strings.CutPrefix(status, "failed: ")
+	if !failed {
+		return strings.Replace(status, " at ", " · ", 1) // older entries
+	}
+	return l.T("settings.wh_failed", "why", l.T(why))
+}
+
 func (a *App) createWebhook(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	raw := strings.TrimSpace(r.FormValue("url"))
 	if err := a.checkWebhookURL(raw); err != nil {
-		a.settingsError(w, r, err.Error())
-		return
-	}
-	if hooks, _ := a.db.Webhooks(r.Context(), u.ID); len(hooks) >= 5 {
-		a.settingsError(w, r, a.tr(r, "You can have up to 5 webhooks."))
+		a.settingsError(w, r, a.tr(r, err.Error()))
 		return
 	}
 	var events []string
@@ -90,13 +101,15 @@ func (a *App) createWebhook(w http.ResponseWriter, r *http.Request) {
 		events = []string{"image.uploaded", "image.deleted"}
 	}
 	h := &db.Webhook{UserID: u.ID, URL: raw, Secret: "whsec_" + randomToken(24), Events: strings.Join(events, ",")}
-	if err := a.db.InsertWebhook(r.Context(), h); err != nil {
+	if err := a.db.AddWebhook(r.Context(), h, maxWebhooks); errors.Is(err, db.ErrLimit) {
+		a.settingsError(w, r, a.tr(r, "You can have up to {n} webhooks.", "n", maxWebhooks))
+		return
+	} else if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
-	d := a.settingsData(r)
-	d.NewWebhookSecret = h.Secret
-	a.render(w, r, "settings", "Settings", d)
+	a.showOnce(w, newHookCookie, h.Secret)
+	http.Redirect(w, r, "/settings#webhooks", http.StatusSeeOther)
 }
 
 func (a *App) deleteWebhook(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +122,13 @@ func (a *App) testWebhook(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if hooks, _ := a.db.Webhooks(r.Context(), u.ID); len(hooks) == 0 {
 		a.settingsError(w, r, a.tr(r, "Add a webhook first; there is nothing to send a test to yet."))
+		return
+	}
+	if !a.limits.allow("hooktest:"+strconv.FormatInt(u.ID, 10), hookTestsPerMin, time.Minute) {
+		w.Header().Set("Retry-After", "60")
+		d := a.settingsData(r)
+		d.Error = a.tr(r, "You're doing this very fast. Please wait a while.")
+		a.renderStatus(w, r, http.StatusTooManyRequests, "settings", "Settings", d)
 		return
 	}
 	a.fireWebhooks(u.ID, "image.uploaded", map[string]any{"test": true, "id": "example-x7Kp2Q",
@@ -125,10 +145,10 @@ func (a *App) checkWebhookURL(raw string) error {
 	}
 	host := strings.ToLower(pu.Hostname())
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".local") {
-		return errors.New("That address is not allowed.")
+		return errors.New("that address is not allowed")
 	}
 	if ip, err := netip.ParseAddr(host); err == nil && !netsafe.Public(ip) {
-		return errors.New("That address is not allowed.")
+		return errors.New("that address is not allowed")
 	}
 	return nil
 }

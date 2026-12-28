@@ -3,7 +3,7 @@
   "info": {
     "title": "PixelHop API",
     "version": "1",
-    "description": "Upload from scripts, apps and ShareX. Everything is plain HTTP with JSON answers. Send a key as `Authorization: Bearer ph_...`. Keys can be limited to uploading."
+    "description": "Upload from scripts, apps and ShareX. Everything is plain HTTP with JSON answers. Send a key as `Authorization: Bearer YOUR_KEY`. Keys made at HOP ID start with `hlk_` and have scopes (pixel:read, pixel:upload, pixel:write); keys made on a PixelHop site start with `ph_` and can be limited to uploading. Limits count per account, all its keys together: the RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset headers say what is left, and a 429 has Retry-After. The numbers are on the /docs page of each server."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "API key made in Settings → API keys"
+        "description": "API key from Settings → API keys (hlk_... or ph_...)"
       }
     },
     "schemas": {
@@ -66,6 +66,55 @@
                 "type": "string"
               }
             }
+          },
+          "alt": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "listed": {
+            "type": "boolean"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "password": {
+            "type": "boolean",
+            "description": "The file is behind a password"
+          },
+          "content_warning": {
+            "type": "string"
+          },
+          "warning_reason": {
+            "type": "string"
+          },
+          "content_warning_locked": {
+            "type": "boolean",
+            "description": "A moderator set the warning; you can't change it"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Only there, and true, when the moderators removed the file"
+          },
+          "hidden_reason": {
+            "type": "string",
+            "description": "Only with hidden"
+          },
+          "expires_at": {
+            "type": "integer",
+            "description": "Only for a file that deletes itself"
+          },
+          "album_url": {
+            "type": "string",
+            "description": "Only for a file in an album"
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Hidden data that was taken out of the file"
           }
         }
       },
@@ -105,7 +154,7 @@
                   },
                   "url": {
                     "type": "string",
-                    "description": "Links to images on the web, one per line"
+                    "description": "Links to files on the web, one per line"
                   },
                   "expire": {
                     "type": "string",
@@ -123,23 +172,53 @@
                     "enum": [
                       "0",
                       "1"
-                    ]
+                    ],
+                    "description": "0: only random characters in the link"
                   },
                   "album": {
                     "type": "string",
                     "enum": [
                       "0",
-                      "1"
-                    ]
+                      "1",
+                      "force"
+                    ],
+                    "description": "0: don't group several files; force: make an album for a single file too"
                   },
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Title of the new album"
+                  },
+                  "album_id": {
+                    "type": "string",
+                    "description": "Add the files to this album of yours"
+                  },
+                  "note": {
+                    "type": "string",
+                    "description": "A note with the new album that only you and the moderators see"
+                  },
+                  "alt": {
+                    "type": "string",
+                    "description": "Description for screen readers"
                   },
                   "listed": {
                     "type": "string",
                     "enum": [
                       "1"
-                    ]
+                    ],
+                    "description": "Show the files on your public profile (needs a key)"
+                  },
+                  "content_warning": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "sensitive",
+                      "adult"
+                    ],
+                    "description": "Visitors confirm before they see the files"
+                  },
+                  "warning_reason": {
+                    "type": "string",
+                    "description": "Short reason shown with the warning"
                   }
                 }
               }
@@ -220,6 +299,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "429": {
             "description": "Failed call",
@@ -337,6 +419,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -376,8 +467,17 @@
           "200": {
             "description": "Piece received"
           },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
           "409": {
             "description": "Wrong offset; the answer says where to continue"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -395,6 +495,64 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expire": {
+                    "type": "string",
+                    "enum": [
+                      "10m",
+                      "1h",
+                      "1d",
+                      "7d",
+                      "30d",
+                      "90d"
+                    ]
+                  },
+                  "album_id": {
+                    "type": "string",
+                    "description": "Add the files to this album of yours"
+                  },
+                  "slug": {
+                    "type": "string",
+                    "enum": [
+                      "0",
+                      "1"
+                    ],
+                    "description": "0: only random characters in the link"
+                  },
+                  "alt": {
+                    "type": "string",
+                    "description": "Description for screen readers"
+                  },
+                  "listed": {
+                    "type": "string",
+                    "enum": [
+                      "1"
+                    ],
+                    "description": "Show the files on your public profile (needs a key)"
+                  },
+                  "content_warning": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "sensitive",
+                      "adult"
+                    ],
+                    "description": "Visitors confirm before they see the files"
+                  },
+                  "warning_reason": {
+                    "type": "string",
+                    "description": "Short reason shown with the warning"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The file",
@@ -413,6 +571,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -567,6 +734,12 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -603,6 +776,12 @@
               }
             }
           },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
           "404": {
             "description": "Failed call",
             "content": {
@@ -621,6 +800,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
@@ -668,6 +850,19 @@
                       "type": "string"
                     },
                     "maxItems": 12
+                  },
+                  "content_warning": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "sensitive",
+                      "adult"
+                    ],
+                    "description": "Visitors confirm before they see the files"
+                  },
+                  "warning_reason": {
+                    "type": "string",
+                    "description": "Short reason shown with the warning"
                   }
                 }
               }
@@ -677,6 +872,12 @@
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "404": {
             "description": "Failed call",
@@ -696,11 +897,14 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
       "delete": {
-        "summary": "Move a file to the trash (restorable for 7 days); delete it again or add permanent=1 to remove it for good",
+        "summary": "Move a file to the trash (restorable for 7 days), or remove it for good with permanent=1",
         "parameters": [
           {
             "name": "id",
@@ -723,7 +927,13 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "In the trash (also when it was there already), or removed for good with permanent=1"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "404": {
             "description": "Failed call",
@@ -743,6 +953,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -763,6 +976,15 @@
         "responses": {
           "200": {
             "description": "Stats"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -773,6 +995,15 @@
         "responses": {
           "200": {
             "description": "Your albums"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
@@ -796,6 +1027,26 @@
                   "auto": {
                     "type": "boolean",
                     "description": "true: remove the album when its last file is deleted. Default false: the album stays, empty, until you delete it."
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "admin_note": {
+                    "type": "string",
+                    "description": "Seen only by you and the moderators"
+                  },
+                  "content_warning": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "sensitive",
+                      "adult"
+                    ],
+                    "description": "Visitors confirm before they see the files"
+                  },
+                  "warning_reason": {
+                    "type": "string",
+                    "description": "Short reason shown with the warning"
                   }
                 }
               }
@@ -805,6 +1056,15 @@
         "responses": {
           "200": {
             "description": "The album"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -812,9 +1072,6 @@
     "/api/v1/albums/{id}": {
       "get": {
         "summary": "One album",
-        "security": [
-          {}
-        ],
         "parameters": [
           {
             "name": "id",
@@ -828,11 +1085,23 @@
         "responses": {
           "200": {
             "description": "The album"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "404": {
+            "description": "Not one of your albums"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
       "patch": {
-        "summary": "Title, description, cover, order, add or remove files",
+        "summary": "Title, description, note, warning, cover, order, add or remove files",
         "parameters": [
           {
             "name": "id",
@@ -843,9 +1112,76 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "admin_note": {
+                    "type": "string",
+                    "description": "Seen only by you and the moderators"
+                  },
+                  "content_warning": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "sensitive",
+                      "adult"
+                    ],
+                    "description": "Visitors confirm before they see the files"
+                  },
+                  "warning_reason": {
+                    "type": "string",
+                    "description": "Short reason shown with the warning"
+                  },
+                  "cover_id": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "All ids in the new order"
+                  },
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids to add"
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids to take out"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       },
@@ -864,6 +1200,15 @@
         "responses": {
           "200": {
             "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -874,6 +1219,141 @@
         "responses": {
           "200": {
             "description": "Account. ai_day maps each limited server AI tool to {limit, used, remaining, resets_at}; resets_at appears once the tool has been used in the current rolling 24 hours."
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
+          }
+        }
+      }
+    },
+    "/api/v1/me/media": {
+      "get": {
+        "summary": "Your pictures or PDFs that another page can show",
+        "description": "Private, password-protected, expiring, removed and content-warning files are left out.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "image",
+                "pdf"
+              ],
+              "default": "image"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 40,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "next from the answer before",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "thumb_url": {
+                                "type": "string"
+                              },
+                              "page_url": {
+                                "type": "string"
+                              },
+                              "width": {
+                                "type": "integer"
+                              },
+                              "height": {
+                                "type": "integer"
+                              },
+                              "bytes": {
+                                "type": "integer"
+                              },
+                              "mime": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "alt": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "album": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "next": {
+                          "type": "string",
+                          "description": "cursor of the next page"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "hotlinks_blocked": {
+                          "type": "boolean",
+                          "description": "You don't let other websites show your images"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }
@@ -938,6 +1418,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "429": {
             "description": "Today's share is used up. The body carries limit, remaining (0) and resets_at."
@@ -1064,10 +1550,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Restored"
+            "description": "The file is not in the trash (any more); restoring it again changes nothing"
+          },
+          "401": {
+            "description": "Missing or wrong key"
+          },
+          "403": {
+            "description": "The key lacks the scope this needs"
           },
           "404": {
             "description": "Not found"
+          },
+          "429": {
+            "description": "Over the limit; see Retry-After"
           }
         }
       }

@@ -19,7 +19,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{{.OGImage}}">{{else}}<meta name="twitter:card" content="summary">{{end}}
 <link rel="icon" href="/static/img/logo.svg?v={{.Asset}}" type="image/svg+xml">
-{{if not .OnLink}}<link rel="manifest" href="/manifest.webmanifest">{{end}}
+{{if not .OnLink}}<link rel="manifest" href="/manifest.webmanifest?lang={{.L.Code}}">{{end}}
 <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 {{with hopFonts}}<link rel="preconnect" href="https://hel.ink" crossorigin>
 <link rel="stylesheet" href="{{.URL}}" integrity="{{.Integrity}}" crossorigin="anonymous">{{end}}
@@ -37,7 +37,7 @@
 {{with .JSONLD}}<script type="application/ld+json">{{.}}</script>
 {{end}}{{block "head" .}}{{end}}
 </head>
-<body{{if .User}} data-member="1"{{end}}>
+<body{{if .User}} data-member="{{.User.ID}}"{{end}}>
 <a class="skip" href="#main">{{.L.T "nav.skip"}}</a>
 {{template "icons"}}
 {{if not .Dash}}{{with .Announcement}}<div class="announce">{{.}}</div>{{end}}{{end}}

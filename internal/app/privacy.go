@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -52,7 +53,7 @@ func (a *App) unlock(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	if !a.limits.allow("unlock:"+clientIP(r), 10, 10*time.Minute) {
+	if !a.limits.allow("unlock:"+limitIP(r), 10, 10*time.Minute) {
 		a.renderLocked(w, r, im, a.tr(r, "Too many tries. Please wait a few minutes."))
 		return
 	}
@@ -93,9 +94,10 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 		Tags           *[]string `json:"tags"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
-		apiError(w, http.StatusBadRequest, `send JSON like {"title": "…"}`)
+		apiError(w, http.StatusBadRequest, a.tr(r, "send JSON like {example}", "example", `{"title": "…"}`))
 		return
 	}
+	was, why := im.ContentWarning, im.WarningReason
 	if body.ContentWarning != nil {
 		cw := strings.ToLower(strings.TrimSpace(*body.ContentWarning))
 		if cw == "adult" || cw == "sensitive" {
@@ -106,6 +108,9 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.WarningReason != nil {
 		im.WarningReason = trim(strings.TrimSpace(*body.WarningReason), 255)
+	}
+	if im.WarningLocked && !a.changeLockedWarning(w, r, a.db.SetImageWarning, im.ID, was, why, im.ContentWarning, im.WarningReason) {
+		return
 	}
 	if body.Title != nil {
 		im.Title = trim(strings.TrimSpace(*body.Title), 120)
@@ -121,19 +126,19 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 			im.Private, im.PassHash = true, ""
 		case "password":
 			if body.Password == "" && im.PassHash == "" {
-				apiError(w, http.StatusBadRequest, "choose a password")
+				apiError(w, http.StatusBadRequest, a.tr(r, "choose a password"))
 				return
 			}
 			if body.Password != "" {
 				if len(body.Password) < 4 || len(body.Password) > 200 {
-					apiError(w, http.StatusBadRequest, "passwords are 4 to 200 characters")
+					apiError(w, http.StatusBadRequest, a.tr(r, "passwords are 4 to 200 characters"))
 					return
 				}
 				im.PassHash = HashPassword(body.Password)
 			}
 			im.Private = false
 		default:
-			apiError(w, http.StatusBadRequest, "visibility is unlisted, private or password")
+			apiError(w, http.StatusBadRequest, a.tr(r, "visibility is unlisted, private or password"))
 			return
 		}
 	}
@@ -144,7 +149,7 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 		im.Listed = false // locked images never appear on profiles or public listings
 	}
 	if err := a.db.UpdateImageMeta(r.Context(), im); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't save")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save"))
 		return
 	}
 	if body.Tags != nil {
@@ -160,7 +165,7 @@ func (a *App) apiUpdateImage(w http.ResponseWriter, r *http.Request) {
 // countView adds one view (once per visitor per hour) and remembers the
 // referring site's host, so owners can see where their image is shared.
 func (a *App) countView(r *http.Request, im *db.Image) {
-	if !a.views.first(clientIP(r) + "|" + im.ID) {
+	if !a.views.first(limitIP(r) + "|" + im.ID) {
 		return
 	}
 	host := ""
@@ -181,4 +186,28 @@ func (a *App) apiImageStats(w http.ResponseWriter, r *http.Request) {
 	}
 	days, hosts := a.db.ImageStats(r.Context(), im.ID)
 	apiOK(w, map[string]any{"id": im.ID, "views": im.Views, "days": days, "referrers": hosts})
+}
+
+// lockedWarning is what an owner reads about a warning they cannot change.
+const lockedWarning = "A moderator set this warning, so you can't change it. If it is wrong, contact the site owner."
+
+// changeLockedWarning handles an edit of something a moderator put a warning on. Admins may change it; an owner
+// who tries is told why not. The rest of the edit (the title, say) goes on when the warning is left as it was;
+// another reason alone is passed over, as the edit form sends back what it showed.
+func (a *App) changeLockedWarning(w http.ResponseWriter, r *http.Request, set func(ctx context.Context, id, warning, reason string) error, id, was, why, warning, reason string) bool {
+	if warning == was && reason == why {
+		return true
+	}
+	if u := currentUser(r); u == nil || !u.IsAdmin() {
+		if warning == was {
+			return true
+		}
+		apiError(w, http.StatusForbidden, a.tr(r, lockedWarning))
+		return false
+	}
+	if err := set(r.Context(), id, warning, reason); err != nil {
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save"))
+		return false
+	}
+	return true
 }

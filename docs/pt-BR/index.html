@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; Hospedagem de imagens e estúdio</p>
         <h1>Solte uma imagem, limpe metadados, compartilhe em segundos</h1>
-        <p class="lede">O PixelHop envia suas imagens, organiza tudo em álbuns e tem um estúdio de fotos que roda no navegador. Os links curtos ficam em p.hel.ink e seu painel em pixel.hel.ink. É um único programa em Go que você pode rodar no seu próprio servidor, de código aberto sob a licença MIT.</p>
+        <p class="lede">O PixelHop envia suas imagens, organiza tudo em álbuns e tem um estúdio de fotos que roda quase todo no navegador. Os links curtos ficam em p.hel.ink e seu painel em pixel.hel.ink. É um único programa em Go que você pode rodar no seu próprio servidor, de código aberto sob a licença MIT.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">Experimentar PixelHop</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">Ver o código</a>
@@ -79,14 +79,14 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">O que o PixelHop faz</h2>
       <ul class="features">
-        <li><strong>Uploads rápidos e links limpos</strong><p>Arraste fotos, capturas de tela ou ilustrações para gerar links curtos em p.hel.ink/{slug}, links diretos, Markdown e códigos de incorporação.</p></li>
-        <li><strong>Metadados removidos por padrão</strong><p>A posição de GPS, os números de série do aparelho e outras tags EXIF são removidos reescrevendo o contêiner do arquivo, então a imagem nunca é comprimida de novo.</p></li>
-        <li><strong>Estúdio fotográfico privado no navegador</strong><p>Comprima, redimensione, recorte, converta para WebP ou AVIF, desfoque detalhes privados e leia texto com OCR no navegador, antes de enviar qualquer coisa. Com login feito, você também pode abrir uma imagem que já enviou.</p></li>
+        <li><strong>Uploads rápidos e links limpos</strong><p>Arraste fotos, capturas de tela ou ilustrações para gerar links curtos em p.hel.ink/{slug}, links diretos, Markdown e códigos de incorporação. Vídeos e PDFs também funcionam.</p></li>
+        <li><strong>Metadados removidos por padrão</strong><p>A posição de GPS, os números de série do aparelho e outras tags EXIF são removidos reescrevendo o contêiner do arquivo, então a imagem não é comprimida de novo. Só uma foto que precisa ser girada para ficar em pé é salva outra vez.</p></li>
+        <li><strong>Estúdio fotográfico privado no navegador</strong><p>Comprima, redimensione, recorte, converta para WebP ou AVIF, desfoque detalhes privados e leia texto com OCR no navegador, antes de enviar qualquer coisa. Com login feito, você também pode abrir uma imagem que já enviou. Remover fundo, desfocar rostos, borracha e ampliar rodam no servidor, para membros com login feito.</p></li>
         <li><strong>Um único login: HOP ID</strong><p>Entre com o HOP ID e use a mesma conta em todos os apps HOP, ou envie como visitante, sem conta.</p></li>
         <li><strong>Álbuns, tags e downloads em ZIP</strong><p>Envie várias imagens de uma vez para um álbum, copie todos os links com um clique ou baixe um álbum inteiro como um único arquivo ZIP. Meus arquivos mostra as tags de cada arquivo, e um clique numa tag mostra só os arquivos que têm essa tag.</p></li>
         <li><strong>Links com expiração e privados</strong><p>Faça um link se apagar sozinho depois de 10 minutos, 24 horas ou 30 dias, ou proteja com senha. Visitantes recebem um link privado para apagar o que enviaram.</p></li>
         <li><strong>ShareX e API REST</strong><p>Configurações do ShareX prontas para usar, envio pela linha de comando com pixelhop push e tokens de API pessoais para scripts.</p></li>
-        <li><strong>Binário único em Go para auto-hospedagem</strong><p>Roda como um único programa em Go de uns 16 MB com SQLite embutido e guarda os arquivos no disco local ou em qualquer armazenamento compatível com S3.</p></li>
+        <li><strong>Binário único em Go para auto-hospedagem</strong><p>Roda como um único programa em Go de uns 26 MB com SQLite embutido e guarda os arquivos no disco local ou em qualquer armazenamento compatível com S3.</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">Perguntas frequentes</h2>
       <details>
         <summary>O PixelHop reduz a qualidade da minha imagem?</summary>
-        <p>Não. O PixelHop remove os dados EXIF e de GPS reescrevendo o contêiner do arquivo sem recodificar os pixels, então a imagem fica exatamente igual.</p>
+        <p>Quase nunca. O PixelHop remove os dados EXIF e de GPS sem recodificar os pixels, então a imagem fica exatamente igual. Só uma foto que a câmera marcou como girada é endireitada e salva de novo, em JPEG com qualidade 92. Vídeos e PDFs são reduzidos depois do envio.</p>
       </details>
       <details>
         <summary>Preciso de conta para enviar imagens?</summary>
@@ -112,11 +112,11 @@
       </details>
       <details>
         <summary>Posso hospedar o PixelHop no meu servidor?</summary>
-        <p>Sim. O PixelHop vira um único programa em Go que não precisa de mais nada instalado para rodar. O README do repositório explica a instalação.</p>
+        <p>Sim. O PixelHop vira um único programa em Go, e isso basta para hospedar imagens. Para reduzir vídeos e PDFs são necessários ffmpeg e Ghostscript, e as ferramentas de foto do servidor precisam de um pequeno serviço extra. O README explica a instalação.</p>
       </details>
       <details>
         <summary>Onde posso relatar falhas ou vulnerabilidades?</summary>
-        <p>Abra uma issue no GitHub ou escreva para security@hel.ink para divulgação responsável.</p>
+        <p>Para um bug, abra uma issue no GitHub. Relate um problema de segurança em particular, com Report a vulnerability na página Security do repositório.</p>
       </details>
     </section>
 

@@ -9,10 +9,12 @@
   // The catalog (/i18n/<lang>.js) is loaded before this file.
   var I18N = window.PIXEL_I18N || {};
   function T(key, vars) {
+    if (vars && +vars.n === 1 && I18N[key + '.one']) key += '.one'; // "1 image", not "1 images"
     var s = Object.prototype.hasOwnProperty.call(I18N, key) ? I18N[key] : key;
     return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m; }) : s;
   }
   window.phT = T;
+  var LANG = document.documentElement.lang || undefined; // dates in the language of the page
 
   // Questions and name prompts go through the HOP family's shared dialogs (hop-ui.js from
   // hel.ink, see base.html) and fall back to the browser's own when that script is not on the
@@ -48,6 +50,15 @@
   }
   window.phToast = toast;
 
+  // fetch, with a sentence people can read when there is no connection.
+  function net(url, opts) {
+    return fetch(url, opts).catch(function (e) {
+      if (e.name === 'AbortError') throw e;
+      throw new Error(T('Network error. Check your connection and try again.'));
+    });
+  }
+  window.phFetch = net;
+
   function copy(text) {
     var done = function () { toast(T('Copied')); };
     if (navigator.clipboard && window.isSecureContext) {
@@ -58,8 +69,10 @@
     var ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
     ta.remove();
+    return ok;
   }
   window.phCopy = copy;
 
@@ -142,9 +155,11 @@
     }
     var sx = e.target.closest('[data-sharex]');
     if (sx) {
+      var from = sx.dataset.sharexFrom && $(sx.dataset.sharexFrom), key = from ? from.value.trim() : sx.dataset.sharex;
+      if (from && !/^(hlk|ph)_\w{16,}$/.test(key)) { from.focus(); toast(T('Paste the whole key first; it starts with hlk_.')); return; } // the key stays in this browser
       var cfg = {
         Version: '15.0.0', Name: sx.dataset.sharexName, DestinationType: 'ImageUploader', RequestMethod: 'POST',
-        RequestURL: sx.dataset.sharexUrl, Headers: { Authorization: 'Bearer ' + sx.dataset.sharex },
+        RequestURL: sx.dataset.sharexUrl, Headers: { Authorization: 'Bearer ' + key },
         Body: 'MultipartFormData', FileFormName: 'file', URL: '{json:data.url}', ThumbnailURL: '{json:data.thumb_url}',
         ErrorMessage: '{json:error}'
       };
@@ -159,11 +174,60 @@
   }
   window.phSave = save;
 
-  // "Copy all links" in one format, for every image in the surrounding list.
+  // "Show more" under a long list (partials/more.html): the next part comes from the same page and goes under
+  // what is already there. Without this script the link opens the page with the longer list.
+  function loadMore(box, href) {
+    var lists = $$('[data-more-list]'), list = lists[lists.length - 1], blocks = list.classList.contains('masonry');
+    // Columns would move everything already on screen, so there each part is a block of its own. Elsewhere the
+    // whole list is asked for again and what is here already is skipped: it may have been reordered.
+    return fetch(href + (blocks ? '&from=' + box.dataset.from : ''), { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error(T('The server answered {status}. Try again in a moment.', { status: r.status }));
+      return r.text();
+    }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html'), part = $('[data-more-list]', doc), next = $('[data-more]', doc), first;
+      if (!part) throw new Error(T('Failed'));
+      if (blocks) { list.after(part); first = part.firstElementChild; }
+      else {
+        var have = {};
+        $$('[data-id]', list).forEach(function (x) { have[x.dataset.id] = true; });
+        Array.prototype.slice.call(part.children).forEach(function (x) {
+          if (have[x.dataset.id] || (list.phGone && list.phGone(x.dataset.id))) return;
+          list.appendChild(x); first = first || x;
+        });
+      }
+      if (next) box.replaceWith(next); else box.remove();
+      return first;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-more] a');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (a.getAttribute('aria-busy')) return;
+    a.setAttribute('aria-busy', 'true');
+    loadMore(a.parentNode, a.getAttribute('href')).then(function (first) {
+      var f = first && (first.matches('a,button') ? first : first.querySelector('a,button'));
+      if (f) f.focus({ preventScroll: true }); // the keyboard carries on at the first new file
+    }, function (err) { a.removeAttribute('aria-busy'); toast(err.message, true); });
+  });
+
+  // "Copy all links" in one format, for every image in the surrounding list, also the ones not shown yet.
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-copy-all]');
     if (!b) return;
-    var scope = b.closest('[data-copy-all-root]') || document;
+    var scope = b.closest('[data-copy-all-root]') || document, more = $('[data-more]', scope);
+    if (!more) return copyAll(b, scope, function (text, msg) { copy(text); toast(msg); });
+    b.disabled = true;
+    loadMore(more, more.dataset.all).then(function () { b.disabled = false; copyAll(b, scope, copyLate); },
+      function (err) { b.disabled = false; toast(err.message, true); });
+  });
+  // After waiting for the server a browser may no longer let the page use the clipboard; then a second press does.
+  function copyLate(text, msg) {
+    var again = function () { toast(T('more.copy_again'), true); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { toast(msg); }, again);
+    else if (fallback(text)) toast(msg); else again();
+  }
+  function copyAll(b, scope, put) {
     if (b.dataset.copyAll === 'report') {
       var root = b.closest('[data-copy-all-root]') || document.body, items = $$('[data-link]', scope);
       if (!items.length) return;
@@ -173,18 +237,15 @@
       var link = root.dataset.reportLink || ($('#album-link') && !$('#album-banner').classList.contains('hide') && $('#album-link').value);
       if (link && items.length > 1) head.push(T('All files: {link}', { link: link }));
       var list = items.map(function (x, i) { return (i + 1) + '. ' + (x.dataset.title || T('file')) + ': ' + x.dataset.page; });
-      copy((head.length ? head.join('\n') + '\n\n' : '') + list.join('\n'));
-      return toast(T('{n} links copied, ready to paste in chat', { n: items.length }));
+      return put((head.length ? head.join('\n') + '\n\n' : '') + list.join('\n'), T('{n} links copied, ready to paste in chat', { n: items.length }));
     }
     var fmt = b.dataset.copyAll, lines = $$('[data-link]', scope).map(function (x) {
       var d = x.dataset.direct, p = x.dataset.page, t = (x.dataset.title || 'image').replace(/[\[\]]/g, '');
       return { direct: d, page: p, markdown: '![' + t + '](' + d + ')', bbcode: '[url=' + p + '][img]' + d + '[/img][/url]',
         html: '<a href="' + p + '"><img src="' + d + '" alt="' + t.replace(/"/g, '&quot;') + '"></a>' }[fmt];
     });
-    if (!lines.length) return;
-    copy(lines.join('\n'));
-    toast(T('{n} links copied', { n: lines.length }));
-  });
+    if (lines.length) put(lines.join('\n'), T('{n} links copied', { n: lines.length }));
+  }
 
   // Confirmations and prompts without inline scripts (the CSP forbids them).
   // A form may carry data-confirm, data-confirm-danger and data-confirm-subject (what goes), and
@@ -217,10 +278,15 @@
 
   // ---------- device history (guests' uploads + delete links) ----------
   var HKEY = 'ph_history';
-  function loadHistory() { try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { return []; } }
+  // Only what was uploaded here without an account. What a member uploads is in My files, and must not stay behind on
+  // this device after signing out: such an entry (an older version kept them) has no delete link.
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HKEY) || '[]').filter(function (x) { return x && (x.del || x.spent); }); } catch (e) { return []; }
+  }
   function remember(img) {
+    if (!img.delete_url) return;
     var h = loadHistory().filter(function (x) { return x.id !== img.id; });
-    h.unshift({ id: img.id, page: img.view_url, thumb: img.thumb_url, del: img.delete_url || '', t: Date.now(), title: img.title || img.id });
+    h.unshift({ id: img.id, page: img.view_url, thumb: img.thumb_url, del: img.delete_url, t: Date.now(), title: img.title || img.id });
     try { localStorage.setItem(HKEY, JSON.stringify(h.slice(0, 200))); } catch (e) {}
   }
   function renderHistory() {
@@ -238,7 +304,7 @@
     var label = function (t) {
       var d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
       var diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
-      return diff === 0 ? T('Today') : diff === 1 ? T('Yesterday') : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+      return diff === 0 ? T('Today') : diff === 1 ? T('Yesterday') : d.toLocaleDateString(LANG, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
     };
     $('#history-more').hidden = h.length <= shown;
     h.slice(0, shown).forEach(function (x) {
@@ -248,7 +314,7 @@
         grid = document.createElement('div'); grid.className = 'gallery history-grid'; box.appendChild(grid);
       }
       var tile = document.createElement('div'); tile.className = 'tile';
-      var a = document.createElement('a'); a.href = x.page;
+      var a = document.createElement('a'); a.href = x.page; a.setAttribute('aria-label', x.title || x.id);
       var img = document.createElement('img'); img.src = x.thumb; img.alt = ''; img.loading = 'lazy';
       img.onerror = function () { tile.remove(); };
       a.appendChild(img); tile.appendChild(a);
@@ -277,7 +343,9 @@
       renderHistory();
     });
   });
+  try { if (localStorage.getItem(HKEY)) localStorage.setItem(HKEY, JSON.stringify(loadHistory())); } catch (e) {}
   renderHistory();
+  window.phRemember = remember; // the studio uploads too
 
   // ---------- claim guest uploads after signing in ----------
   // The delete link of every guest upload is kept in this browser (ph_history). Its last two parts are
@@ -295,7 +363,7 @@
     function show() {
       var list = pending();
       if (!list.length || snoozed()) { box.hidden = true; return; }
-      $('#claim-title').textContent = list.length === 1 ? T('claim.title_one') : T('claim.title', { n: list.length });
+      $('#claim-title').textContent = T('claim.title', { n: list.length });
       var peek = $('#claim-peek'); peek.innerHTML = '';
       list.slice(0, 3).forEach(function (x) { var i = document.createElement('img'); i.src = x.thumb; i.alt = ''; i.loading = 'lazy'; i.onerror = function () { i.remove(); }; peek.appendChild(i); });
       box.hidden = false;
@@ -317,7 +385,7 @@
         (d.claimed || []).concat(d.already || []).forEach(function (id) { gone[id] = 1; });
         (d.skipped || []).forEach(function (s) { if (s.reason === 'invalid') dead[s.id] = 1; else kept++; });
         // Forget the tokens that are spent or useless; keep the ones that may still work later.
-        var h = loadHistory().filter(function (x) { return !gone[x.id]; }).map(function (x) { if (dead[x.id]) x.del = ''; return x; });
+        var h = loadHistory().filter(function (x) { return !gone[x.id]; }).map(function (x) { if (dead[x.id]) { x.del = ''; x.spent = 1; } return x; });
         try { localStorage.setItem(HKEY, JSON.stringify(h)); } catch (e) {}
         var n = (d.claimed || []).length;
         say(n ? T(kept ? 'claim.done_some' : 'claim.done', { n: n, k: kept }) : T('claim.none'));
@@ -343,7 +411,6 @@
       if (e.target.closest('#opts,#url-form,#paste-box,#chips,#ticket-box,button,select,input,textarea,label,details')) return;
       fileInput.click();
     });
-    $('#drop-in').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'drop-in') { e.preventDefault(); fileInput.click(); } });
     $('#show-url').addEventListener('click', function (e) { e.stopPropagation(); $('#url-form').classList.toggle('hide'); $('#url').focus(); });
     fileInput.addEventListener('change', function () { send(Array.prototype.slice.call(fileInput.files)); fileInput.value = ''; });
     $('#url-form').addEventListener('submit', function (e) {
@@ -430,7 +497,7 @@
     fold('#opts-toggle', '#opts'); fold('#ticket-toggle', '#ticket-box');
     var ticketInput = $('#ticket');
     if (ticketInput) ticketInput.addEventListener('input', function () {
-      $('#ticket-toggle').lastChild.textContent = ticketInput.value.trim() ? 'Ticket: ' + ticketInput.value.trim().slice(0, 24) : 'Ticket & note';
+      $('#ticket-toggle').lastChild.textContent = ticketInput.value.trim() ? T('Ticket: {name}', { name: ticketInput.value.trim().slice(0, 24) }) : T('upload.ticket_note');
     });
 
     // Results appear beside the upload box (below it on phones).
@@ -488,10 +555,10 @@
       r.name.textContent = im.title || im.id;
       r.bar.parentNode.remove();
       var link = document.createElement('div'); link.className = 'link';
-      var inp = document.createElement('input'); inp.type = 'text'; inp.readOnly = true; inp.value = im.view_url;
+      var inp = document.createElement('input'); inp.type = 'text'; inp.readOnly = true; inp.value = im.view_url; inp.setAttribute('aria-label', T('home2.f_link'));
       inp.addEventListener('focus', function () { inp.select(); });
       link.appendChild(inp); r.meta.appendChild(link);
-      if (im.removed && im.removed.length) { var rm = document.createElement('div'); rm.className = 'small muted'; rm.textContent = T('Removed hidden data: {list}', { list: im.removed.join(', ') }); r.meta.appendChild(rm); }
+      if (im.removed && im.removed.length) { var rm = document.createElement('div'); rm.className = 'small muted'; rm.textContent = T('Removed hidden data: {list}', { list: im.removed.map(function (w) { return T(w); }).join(', ') }); r.meta.appendChild(rm); }
       if (im.duplicate) { var s = document.createElement('div'); s.className = 'small muted'; s.textContent = T('You uploaded this before, here is the same link.'); r.meta.appendChild(s); }
       r.act.innerHTML = '<button class="btn sm primary" type="button"></button><button class="btn sm" type="button"></button><a class="btn sm" href="' + im.view_url + '"></a>';
       r.act.children[0].textContent = T('Copy'); r.act.children[1].textContent = T('Direct'); r.act.children[2].textContent = T('Open');
@@ -521,7 +588,7 @@
         api('GET', '/api/v1/me').then(function (me) {
           var k = me.kinds || {}, set = function (sel, v) { var el = $(sel); if (el && v !== undefined) el.textContent = v; };
           set('[data-stat="files"]', me.files);
-          set('[data-stat="files_sub"]', T('dash.files_sub', { images: k.image, videos: k.video, pdfs: k.pdf }));
+          set('[data-stat="files_sub"]', [T('album.n_images', { n: k.image }), T('dash.n_videos', { n: k.video }), T('dash.n_pdfs', { n: k.pdf })].join(' · '));
           set('[data-stat="albums"]', me.albums);
           set('[data-stat="storage"]', fmtBytes(me.storage_used));
           set('[data-count="all"]', me.files); set('[data-count="image"]', k.image); set('[data-count="video"]', k.video); set('[data-count="pdf"]', k.pdf);
@@ -566,7 +633,7 @@
       var tile = document.createElement('div'); tile.className = 'tile fresh'; tile.dataset.id = im.id;
       tile.dataset.direct = im.url; tile.dataset.page = im.view_url;
       var a = document.createElement('a'); a.href = im.view_url;
-      var img = document.createElement('img'); img.src = im.thumb_url; img.alt = im.title || ''; img.loading = 'lazy';
+      var img = document.createElement('img'); img.src = im.thumb_url; img.alt = im.title || im.id; img.loading = 'lazy';
       a.appendChild(img); tile.appendChild(a);
       var tick = document.createElement('input'); tick.type = 'checkbox'; tick.className = 'tick'; tick.value = im.id; tick.setAttribute('aria-label', T('Select {title}', { title: im.title || im.id }));
       tile.appendChild(tick);
@@ -587,7 +654,7 @@
     function fail(r, msg) {
       r.el.classList.add('err');
       if (r.bar.parentNode) r.bar.parentNode.remove();
-      var e = document.createElement('div'); e.className = 'small'; e.style.color = 'var(--red)'; e.textContent = msg;
+      var e = document.createElement('div'); e.className = 'small up-err'; e.style.color = 'var(--red)'; e.textContent = msg;
       r.meta.appendChild(e);
       settle(r);
     }
@@ -634,7 +701,8 @@
 
       var media = files.filter(isMedia), images = files.filter(function (f) { return !isMedia(f); });
       var ticket = $('#ticket') ? $('#ticket').value.trim() : '', note = $('#note') ? $('#note').value.trim() : '';
-      var count = files.length + (url ? 1 : 0);
+      var urls = url ? url.split(/\s+/).filter(Boolean) : [];
+      var count = files.length + urls.length;
       // A ticket, or a mix with videos/PDFs, becomes one album made up front.
       var wantAlbum = signedIn && (ticket || (media.length && count > 1 && $('#album').checked));
       var batch = { left: count, ids: [] };
@@ -648,17 +716,17 @@
         : Promise.resolve('');
 
       albumReady.then(function (albumId) {
-        if (images.length || url) sendImages(images, url, albumId, ticket, note, batch);
+        if (images.length || urls.length) sendImages(images, urls, albumId, ticket, note, batch);
         // Big files go one at a time, in pieces, so a weak phone signal only repeats one piece.
         media.reduce(function (p, f, i) { return p.then(function () { return sendMedia(f, mediaRows[i], albumId); }); }, Promise.resolve())
           .then(renderHistory);
       });
     }
 
-    function sendImages(files, url, albumId, ticket, note, batch) {
+    function sendImages(files, urls, albumId, ticket, note, batch) {
       var fd = new FormData();
       files.forEach(function (f) { fd.append('file', f, f.name); });
-      if (url) fd.append('url', url);
+      if (urls.length) fd.append('url', urls.join(' '));
       fd.append('expire', $('#expire').value);
       fd.append('content_warning', $('#upload-warning').value);
       fd.append('warning_reason', $('#upload-warning-reason').value);
@@ -669,10 +737,10 @@
       if ($('#listed') && $('#listed').checked) fd.append('listed', '1');
 
       var rows = files.map(function (f) { return row(f.name, /heic|heif|avif/i.test(f.type + f.name) ? '' : URL.createObjectURL(f)); });
-      if (url) rows.push(row(url, ''));
+      urls.forEach(function (u) { rows.push(row(u, '')); });
       rows.forEach(function (r) { r.batch = batch; });
 
-      var job = upJob(files.reduce(function (s, f) { return s + (f.size || 0); }, url ? 300000 : 0), files.length + (url ? 1 : 0));
+      var job = upJob(files.reduce(function (s, f) { return s + (f.size || 0); }, urls.length * 300000), rows.length);
       var xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/v1/upload');
       xhr.setRequestHeader('Accept', 'application/json');
@@ -684,13 +752,12 @@
       };
       xhr.onload = function () {
         var res; try { res = JSON.parse(xhr.responseText); } catch (e) { res = { success: false, error: T('Unexpected answer from the server ({status})', { status: xhr.status }) }; }
-        if (!res.success) { rows.forEach(function (r) { fail(r, res.error || T('Upload failed')); }); return; }
-        var imgs = res.data.images || [res.data], errs = res.data.errors || [];
-        var used = 0;
+        var why = {}, used = 0; // two files can have the same name: the place in the upload says which one it is
+        ((res.success ? res.data.errors : res.errors) || []).forEach(function (x) { why[x.index] = x.error; });
+        if (!res.success) { rows.forEach(function (r, i) { fail(r, why[i] || res.error || T('Upload failed')); }); job.done = true; upTick(); return; }
+        var imgs = res.data.images || [res.data];
         rows.forEach(function (r, i) {
-          var err = errs.filter(function (x) { return x.file === (files[i] ? files[i].name : url); })[0];
-          if (err) { fail(r, err.error); return; }
-          if (imgs[used]) done(r, imgs[used++]);
+          if (why[i] || !imgs[used]) fail(r, why[i] || T('Upload failed')); else done(r, imgs[used++]);
         });
         if (res.data.album_url && !albumId && (imgs.length > 1 || ticket)) {
           $('#album-banner').classList.remove('hide');
@@ -744,13 +811,40 @@
           fd.append('warning_reason', $('#upload-warning-reason').value);
           fd.append('slug', $('#slug').checked ? '1' : '0');
           if (albumId) fd.append('album_id', albumId);
-          return fetch('/api/v1/uploads/' + start.id + '/finish', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (x) { return x.json(); });
+          if ($('#listed') && $('#listed').checked) fd.append('listed', '1');
+          // The server has the whole file now. When it cannot store it at this moment (or the line breaks), only
+          // this last step is done again, a few times by itself and then with a button.
+          function finish(n) {
+            return fetch('/api/v1/uploads/' + start.id + '/finish', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (x) {
+              return x.json().catch(function () { return {}; }).then(function (j) {
+                if (j.success) return j.data;
+                var err = new Error(j.error || T('The server answered {status}. Try again in a moment.', { status: x.status }));
+                err.again = x.status >= 500; throw err;
+              });
+            }, function () { var err = new Error(T('Network error')); err.again = true; throw err; }).catch(function (e) {
+              if (!e.again) throw e;
+              if (n >= 5) { e.finish = finish; throw e; }
+              r.name.textContent = f.name + ' · ' + e.message;
+              return new Promise(function (ok) { setTimeout(ok, 2000 * n); }).then(function () { return finish(n + 1); });
+            });
+          }
+          return finish(1);
         });
-      }).then(function (j) {
-        if (!j.success) throw new Error(j.error || T('Upload failed'));
-        done(r, j.data);
+      }).then(function (im) {
+        done(r, im);
         job.done = true; upTick();
-      }).catch(function (e) { fail(r, e.message || T('Upload failed')); job.done = true; upTick(); });
+      }).catch(function (e) {
+        r.name.textContent = f.name;
+        fail(r, e.message || T('Upload failed')); job.done = true; upTick();
+        if (!e.finish) return;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = T('upload.try_again');
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          e.finish(5).then(function (im) { r.el.classList.remove('err'); $('.up-err', r.meta).remove(); done(r, im); },
+            function (e2) { b.disabled = !e2.finish; toast(e2.message, true); });
+        });
+        r.act.appendChild(b);
+      });
     }
   }
 
@@ -772,7 +866,7 @@
       if (dlg.returnValue !== 'send') return;
       var f = $('#report-form'), fd = new FormData(f);
       if (!fd.get('reason')) return;
-      fetch('/report/' + f.dataset.id, { method: 'POST', body: fd, headers: { Accept: 'application/json' } })
+      net('/report/' + f.dataset.id, { method: 'POST', body: fd, headers: { Accept: 'application/json' } })
         .then(function (r) { return r.json(); })
         .then(function (j) { toast(j.success ? T('Thanks, the moderators will take a look.') : (j.error || T('Could not send the report')), !j.success); })
         .catch(function () { toast(T('Could not send the report'), true); });
@@ -781,19 +875,35 @@
   }
 
   function api(method, path, body) {
-    return fetch(path, { method: method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    return net(path, { method: method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) {
         // nginx or Cloudflare can answer with an HTML page (file too large, timeout): say what happened.
         return r.json().catch(function () { throw new Error(r.status === 413 ? T('That is too large for the server') : T('The server answered {status}. Try again in a moment.', { status: r.status })); });
       })
-      .then(function (j) { if (!j.success) throw new Error(j.error || T('Failed')); return j.data; });
+      .then(function (j) { if (!j.success) { var er = new Error(j.error || T('Failed')); er.changed = j.changed; throw er; } return j.data; });
+  }
+  // edited says whether a field differs from what the server put in the page. Only such fields are sent, so a page
+  // that was open for a while does not undo what was changed elsewhere in the meantime.
+  function edited(el) {
+    if (!el) return false;
+    if (el.tagName === 'SELECT') return !(el.options[el.selectedIndex] || { defaultSelected: true }).defaultSelected;
+    return el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue;
+  }
+  // saved makes v, which the server now has, the value to compare with.
+  function saved(el, v) {
+    if (el.tagName === 'SELECT') $$('option', el).forEach(function (o) { o.defaultSelected = o.value === v; });
+    else if (el.type === 'checkbox') el.defaultChecked = v;
+    else el.defaultValue = v;
   }
   var ren = $('#rename');
   if (ren) ren.addEventListener('click', function () {
     phPrompt({ title: T('New name for this image:'), value: $('#title').textContent.trim(), maxlength: 200, anchor: ren })
       .then(function (t) {
         if (t === null) return;
-        api('PATCH', '/api/v1/images/' + ren.dataset.id, { title: t }).then(function (d) { $('#title').textContent = d.title || d.id; toast(T('Renamed')); }, function (e) { toast(e.message, true); });
+        api('PATCH', '/api/v1/images/' + ren.dataset.id, { title: t }).then(function (d) {
+          $('#title').textContent = d.title || d.id; toast(T('Renamed'));
+          if ($('#e-title')) { $('#e-title').value = d.title; saved($('#e-title'), d.title); }
+        }, function (e) { toast(e.message, true); });
       });
   });
   // dialogs opened by buttons
@@ -807,13 +917,15 @@
     ef.addEventListener('change', sync); sync();
     $('#edit-image').addEventListener('close', function () {
       if ($('#edit-image').returnValue !== 'save') return;
-      var body = { title: $('#e-title').value, alt: $('#e-alt').value, tags: $('#e-tags').value.split(','), visibility: vis() };
+      var body = {}, cwEl = ef.querySelector('[name=content_warning]:checked'), wrEl = $('#e-warning-reason');
+      if (edited($('#e-title'))) body.title = $('#e-title').value;
+      if (edited($('#e-alt'))) body.alt = $('#e-alt').value;
+      if (edited($('#e-tags'))) body.tags = $('#e-tags').value.split(',');
+      if (edited(ef.querySelector('[name=vis]:checked')) || (vis() === 'password' && $('#e-pass').value)) body.visibility = vis();
       if (vis() === 'password' && $('#e-pass').value) body.password = $('#e-pass').value;
-      if ($('#e-listed')) body.listed = $('#e-listed').checked;
-      var cwEl = ef.querySelector('[name=content_warning]:checked');
-      if (cwEl) body.content_warning = cwEl.value;
-      var wrEl = $('#e-warning-reason');
-      if (wrEl) body.warning_reason = wrEl.value;
+      if (edited($('#e-listed'))) body.listed = $('#e-listed').checked;
+      if (edited(cwEl)) body.content_warning = cwEl.value;
+      if (edited(wrEl)) body.warning_reason = wrEl.value;
       api('PATCH', '/api/v1/images/' + ef.dataset.id, body).then(function () { location.reload(); }, function (e) { toast(e.message, true); });
     });
   }
@@ -836,6 +948,7 @@
     var on = lt.dataset.listed !== '1';
     api('PATCH', '/api/v1/images/' + lt.dataset.id, { listed: on }).then(function () {
       lt.dataset.listed = on ? '1' : ''; lt.querySelector('span').textContent = on ? T('On my profile') : T('Show on my profile');
+      if ($('#e-listed')) { $('#e-listed').checked = on; saved($('#e-listed'), on); }
       toast(on ? T('Now shown on your public profile') : T('Removed from your profile'));
     }, function (e) { toast(e.message, true); });
   });
@@ -900,7 +1013,7 @@
     if (mk) mk.addEventListener('click', function () {
       var ids = picked().map(function (c) { return c.value; });
       if (!ids.length) return toast(T('Select some images first'), true);
-      phPrompt({ title: T('Name for the new album ({n} images)', { n: ids.length }), value: '', maxlength: 120, anchor: mk })
+      phPrompt({ title: T('Name for the new album ({n} images):', { n: ids.length }), value: '', maxlength: 120, anchor: mk })
         .then(function (t) {
           if (t === null) return;
           api('POST', '/api/v1/albums', { title: t, ids: ids }).then(function (d) { location.href = '/a/' + d.id + '/edit'; }, function (e) { toast(e.message, true); });
@@ -1044,7 +1157,7 @@
             c.addEventListener('change', function () { if (c.checked) root.picked[im.id] = true; else delete root.picked[im.id]; root.dispatchEvent(new Event('picked')); });
             it.appendChild(c);
           }
-          var img = document.createElement('img'); img.src = im.thumb_url; img.alt = ''; img.loading = 'lazy'; img.style.background = im.color || '';
+          var img = document.createElement('img'); if (!im.hidden) img.src = im.thumb_url; img.alt = ''; img.loading = 'lazy'; img.style.background = im.color || '';
           var name = document.createElement('span'); name.textContent = im.title || im.filename || im.id;
           it.appendChild(img); it.appendChild(name); grid.appendChild(it);
         });
@@ -1075,11 +1188,13 @@
   // ---------- album editor ----------
   var ae = $('#album-edit');
   if (ae) {
-    var grid = $('#ae-order'), aid = ae.dataset.id, removed = [], cover = null, dragged = null;
+    var grid = $('#ae-order'), aid = ae.dataset.id, removed = [], cover = null, dragged = null, moved = false, was = JSON.parse(ae.dataset.was);
     var sv = function (body) { return api('PATCH', '/api/v1/albums/' + aid, body); };
+    grid.phGone = function (id) { return removed.indexOf(id) >= 0; }; // "Show more" must not bring these back
     grid.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]'); if (!b) return;
       var it = b.closest('.order-item');
+      if (b.dataset.act === 'left' || b.dataset.act === 'right') moved = true;
       if (b.dataset.act === 'left' && it.previousElementSibling) grid.insertBefore(it, it.previousElementSibling);
       if (b.dataset.act === 'right' && it.nextElementSibling) grid.insertBefore(it.nextElementSibling, it);
       if (b.dataset.act === 'cover') { $$('.order-item', grid).forEach(function (x) { x.classList.remove('is-cover'); }); it.classList.add('is-cover'); cover = it.dataset.id; }
@@ -1090,13 +1205,25 @@
     grid.addEventListener('dragover', function (e) {
       e.preventDefault(); var over = e.target.closest('.order-item'); if (!dragged || !over || over === dragged) return;
       var r = over.getBoundingClientRect(), after = (e.clientX - r.left) > r.width / 2;
-      grid.insertBefore(dragged, after ? over.nextSibling : over);
+      grid.insertBefore(dragged, after ? over.nextSibling : over); moved = true;
     });
     $('#ae-save').addEventListener('click', function () {
-      var body = { content_warning: $('#ae-warning').value, warning_reason: $('#ae-warning-reason').value, title: $('#ae-title').value, description: $('#ae-desc').value, admin_note: $('#ae-note').value, remove: removed,
-        order: $$('.order-item', grid).map(function (x) { return x.dataset.id; }) };
+      var body = { was: was }, fields = { title: $('#ae-title'), description: $('#ae-desc'), admin_note: $('#ae-note'), content_warning: $('#ae-warning'), warning_reason: $('#ae-warning-reason') };
+      Object.keys(fields).forEach(function (k) { if (edited(fields[k])) body[k] = fields[k].value; });
+      if (removed.length) body.remove = removed;
+      if (moved) body.order = $$('.order-item', grid).map(function (x) { return x.dataset.id; });
       if (cover) body.cover_id = cover;
-      sv(body).then(function () { toast(T('Album saved')); removed = []; }, function (e) { toast(e.message, true); });
+      var done = function (d) {
+        toast(T('Album saved')); removed = []; moved = false; cover = null; was = d.was;
+        Object.keys(fields).forEach(function (k) { if (k in body) saved(fields[k], body[k]); });
+      };
+      sv(body).catch(function (e) {
+        if (!e.changed) throw e;
+        return phConfirm(T('This album was changed somewhere else after you opened this page. Save your changes over it?'), { ok: T('common.save'), anchor: $('#ae-save') }).then(function (yes) {
+          if (!yes) return null;
+          body.force = true; return sv(body);
+        });
+      }).then(function (d) { if (d) done(d); }).catch(function (e) { toast(e.message, true); });
     });
     // Tabs (Details, Files, Add): the server shows the one in ?tab=, so they work as plain links; here they
     // switch without a reload, and an old link to #add opens the Add tab. Every field stays on the page,
@@ -1121,7 +1248,7 @@
     if (add) add.addEventListener('click', function () {
       var ids = Object.keys(picker.picked || {});
       if (!ids.length) return toast(T('Pick some images first'), true);
-      sv({ add: ids }).then(function () { location.href = '?tab=files'; }, function (e) { toast(e.message, true); }); // see where they landed
+      sv({ add: ids }).then(function () { location.href = '?tab=files&show=' + (+ae.dataset.total + ids.length); }, function (e) { toast(e.message, true); }); // see where they landed
     });
     $('#ae-delete').addEventListener('click', function () {
       var aeDel = $('#ae-delete');
@@ -1196,8 +1323,37 @@
   var warn = $('dialog[data-open]');
   if (warn && warn.showModal) { warn.showModal(); warn.addEventListener('cancel', function (e) { e.preventDefault(); }); }
 
+  // ---------- signed out meanwhile, here, in another tab or at HOP ID ----------
+  // The page of an account must not stay on the screen then, nor come back with Back. Only the server's "not signed in",
+  // or another account, counts: without an answer everything stays as it is.
+  (function () {
+    var me = document.body.dataset.member; if (!me) return;
+    var root = document.documentElement, asking = false;
+    // An open picture or an upload that runs would be lost with the page: there only the name and the account go.
+    function busy() { return !!($('#st-canvas:not(.hide)') || $('#b-list .up') || $('#uploads .up:not(.err):not([data-link])')); }
+    function out() {
+      if (!busy()) { root.style.visibility = 'hidden'; location.reload(); return; }
+      root.style.visibility = ''; delete document.body.dataset.member;
+      $$('#menu, a[href^="/u/"]').forEach(function (e) { e.remove(); });
+    }
+    function look(back) {
+      if (document.hidden || asking && !back) return;
+      asking = true;
+      var stop = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (stop) stop.abort(); }, 4000);
+      fetch('/api/v1/me', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: stop ? stop.signal : undefined }).then(function (r) {
+        if (r.status === 401) return true;
+        return r.ok ? r.json().then(function (j) { return !!(j.data && String(j.data.id) !== me); }) : back;
+      }).catch(function () { return back; }).then(function (gone) { clearTimeout(timer); asking = false; if (gone) out(); else root.style.visibility = ''; });
+    }
+    window.addEventListener('focus', function () { look(false); });
+    document.addEventListener('visibilitychange', function () { look(false); });
+    // Back can show the page as it was, out of the browser's memory: hidden until the server has answered.
+    window.addEventListener('pagehide', function () { root.style.visibility = 'hidden'; });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) look(true); else root.style.visibility = ''; });
+  })();
+
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(function () {});
 
   // relative times refresh themselves
-  $$('time[datetime]').forEach(function (t) { t.title = new Date(t.getAttribute('datetime')).toLocaleString(); });
+  $$('time[datetime]').forEach(function (t) { t.title = new Date(t.getAttribute('datetime')).toLocaleString(LANG); });
 })();

@@ -2,6 +2,7 @@ package netsafe
 
 import (
 	"context"
+	"io"
 	"net/netip"
 	"testing"
 )
@@ -22,7 +23,7 @@ func TestAllowed(t *testing.T) {
 
 func TestFetchRefusesBadURLs(t *testing.T) {
 	for _, u := range []string{"file:///etc/passwd", "gopher://x", "http://127.0.0.1/", "http://localhost:22/", "ftp://example.com/a.png"} {
-		if _, _, err := Fetch(context.Background(), u, 1<<20); err == nil {
+		if _, _, err := Fetch(context.Background(), u, 1<<20, io.Discard); err == nil {
 			t.Errorf("%s: expected an error", u)
 		}
 	}

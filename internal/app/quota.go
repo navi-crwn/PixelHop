@@ -7,29 +7,29 @@ import (
 	"github.com/navi-crwn/pixelhop/internal/db"
 )
 
-// quotaLocks hands out one lock per member. A member's uploads take turns
-// from "how much is used" to "the row is stored", so requests that arrive
-// together cannot all pass the same reading of the quota. Other members are
-// not held up. The server is one process on one database, so an in-memory
-// lock is enough.
-type quotaLocks struct {
-	mu sync.Mutex
-	m  map[int64]*quotaLock
+// turns lets the requests of one person (a member, an address) take turns, and nobody waits for somebody else.
+// quota: a member's uploads take turns from "how much is used" to "the row is stored", so requests that arrive
+// together cannot all pass the same reading of the quota. The server is one process on one database, so an
+// in-memory lock is enough.
+type turns[K comparable] struct {
+	mu     sync.Mutex
+	m      map[K]*turn
+	atOnce int // how many may have a turn at the same time; 0 is one
 }
 
-type quotaLock struct {
-	turn chan struct{} // holds one token while somebody has the lock
+type turn struct {
+	turn chan struct{} // holds one token for everybody who has a turn
 	refs int           // callers holding or waiting for it
 }
 
-func (q *quotaLocks) lock(ctx context.Context, id int64) bool {
+func (q *turns[K]) lock(ctx context.Context, id K) bool {
 	q.mu.Lock()
 	l := q.m[id]
 	if l == nil {
 		if q.m == nil {
-			q.m = map[int64]*quotaLock{}
+			q.m = map[K]*turn{}
 		}
-		l = &quotaLock{turn: make(chan struct{}, 1)}
+		l = &turn{turn: make(chan struct{}, max(q.atOnce, 1))}
 		q.m[id] = l
 	}
 	l.refs++
@@ -43,7 +43,7 @@ func (q *quotaLocks) lock(ctx context.Context, id int64) bool {
 	}
 }
 
-func (q *quotaLocks) unlock(id int64) {
+func (q *turns[K]) unlock(id K) {
 	q.mu.Lock()
 	l := q.m[id]
 	q.mu.Unlock()
@@ -51,7 +51,7 @@ func (q *quotaLocks) unlock(id int64) {
 	q.forget(id, l)
 }
 
-func (q *quotaLocks) forget(id int64, l *quotaLock) {
+func (q *turns[K]) forget(id K, l *turn) {
 	q.mu.Lock()
 	if l.refs--; l.refs == 0 {
 		delete(q.m, id)

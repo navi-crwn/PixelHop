@@ -9,9 +9,9 @@ import (
 )
 
 // Owners can switch off embedding of their images on other websites. A page
-// on this site (or the short-link host) may still show them, and so may a
-// browser that sends no Referer, such as someone opening the link directly or
-// a chat app fetching a preview.
+// on this site (or the short-link host) may still show them. A link that
+// somebody follows from another website opens too, and so does a request
+// without a Referer, such as a typed address or a chat app fetching a preview.
 type hotlinkCache struct {
 	mu sync.Mutex
 	m  map[int64]hotlinkEntry
@@ -44,8 +44,19 @@ func (c *hotlinkCache) set(id int64, block bool) {
 	c.m[id] = hotlinkEntry{block: block, until: time.Now().Add(time.Minute)}
 }
 
-// hotlinkRefused tells whether this request embeds the owner's file from a site they blocked.
-func (a *App) hotlinkRefused(w http.ResponseWriter, r *http.Request, ownerID int64) bool {
+// followedLink tells whether the browser opens the address as a page of its own, not as part of another
+// page. Browsers say so with Sec-Fetch-Dest, but only to https sites. Without it, a followed link asks for HTML
+// first and a picture in a page does not; a frame does too, so for an address made for frames that proves nothing.
+func followedLink(r *http.Request, frame bool) bool {
+	if dest := r.Header.Get("Sec-Fetch-Dest"); dest != "" {
+		return dest == "document"
+	}
+	return !frame && strings.HasPrefix(strings.TrimSpace(r.Header.Get("Accept")), "text/html")
+}
+
+// hotlinkRefused tells whether this request embeds the owner's file from a site they blocked. frame is for
+// an address that other sites show in a frame.
+func (a *App) hotlinkRefused(w http.ResponseWriter, r *http.Request, ownerID int64, frame bool) bool {
 	block, ok := a.hotlinks.get(ownerID)
 	if !ok {
 		block = a.db.BlockHotlinks(r.Context(), ownerID)
@@ -54,7 +65,10 @@ func (a *App) hotlinkRefused(w http.ResponseWriter, r *http.Request, ownerID int
 	if !block {
 		return false
 	}
-	w.Header().Add("Vary", "Referer") // a CDN must not hand one answer to every site
+	w.Header().Add("Vary", "Referer, Sec-Fetch-Dest, Accept") // a CDN must not hand one answer to every site
+	if followedLink(r, frame) {
+		return false
+	}
 	ref := r.Referer()
 	if ref == "" {
 		return false

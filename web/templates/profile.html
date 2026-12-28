@@ -5,7 +5,7 @@
     <span class="avatar xxl">{{with $d.Owner.Avatar}}<img src="{{.}}" alt="" referrerpolicy="no-referrer">{{else}}{{$d.Owner.Initial}}{{end}}</span>
     <div>
       <h1>{{$d.Owner.Name}}</h1>
-      <p class="muted" style="margin:0 0 8px">@{{$u.Username.String}} · {{$.L.T "profile.since" "site" .Site "date" (date $u.CreatedAt)}}</p>
+      <p class="muted" style="margin:0 0 8px">@{{$u.Username.String}} · {{$.L.T "profile.since" "site" .Site "date" ($.L.Date $u.CreatedAt)}}</p>
       {{with $u.Bio}}<p class="bio">{{.}}</p>{{end}}
       <div class="btn-row">
         {{with $d.Website}}<a class="btn sm" href="{{$u.Website}}" rel="nofollow ugc noopener" target="_blank"><svg><use href="#i-link"/></svg>{{.}}</a>{{end}}
@@ -15,11 +15,12 @@
     </div>
   </header>
 
-  {{if $d.Images}}
-  <p class="small muted">{{if eq $d.Total 1}}{{$.L.T "common.n_image_one" "n" $d.Total}}{{else}}{{$.L.T "album.n_images" "n" $d.Total}}{{end}}</p>
-  <div class="masonry">
-    {{range $d.Images}}<a href="/{{.ID}}" style="background:{{.Color}}" title="{{.Title}}"><img src="{{thumb .}}" alt="{{.Title}}" loading="lazy" width="{{.Width}}" height="{{.Height}}"></a>{{end}}
+  {{if $d.Total}}
+  <p class="small muted">{{$.L.T "album.n_images" "n" $d.Total}}</p>
+  <div class="masonry" data-more-list>
+    {{range $d.Images}}<a href="/{{.ID}}" style="background:{{.Color}}" title="{{.Title}}"><img src="{{thumb .}}" alt="{{.Label}}" loading="lazy" width="{{.Width}}" height="{{.Height}}"></a>{{end}}
   </div>
+  {{template "more" (withL .L $d.More)}}
   {{else}}
   <div class="empty">
     <svg width="40" height="40" style="margin:0 auto 10px;opacity:.6"><use href="#i-image"/></svg>

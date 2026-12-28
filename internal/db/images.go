@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -44,6 +45,7 @@ type Image struct {
 	HiddenReason   string
 	ContentWarning string // none | sensitive | adult
 	WarningReason  string
+	WarningLocked  bool   // a moderator set the warning: the owner cannot change it
 	Tags           string // ",beach,sunset," (see SetImageTags); TagList splits it
 }
 
@@ -68,13 +70,18 @@ func (im *Image) IsImage() bool { return im.Kind() == "image" }
 // Locked reports whether visitors need a password (or must be the owner).
 func (im *Image) Locked() bool { return im.Private || im.PassHash != "" }
 
+// Label is what a screen reader says for the picture: never empty, because it is often all a link holds.
+func (im *Image) Label() string {
+	return cmp.Or(im.Alt, im.Title, im.ID)
+}
+
 func (im *Image) IsAdult() bool     { return im.ContentWarning == "adult" }
 func (im *Image) IsSensitive() bool { return im.ContentWarning == "sensitive" }
 func (im *Image) HasWarning() bool  { return im.IsAdult() || im.IsSensitive() }
 
 const imageCols = `id,user_id,album_id,owner_token,title,orig_name,mime,ext,size,width,height,sha256,color,
 backend,key_full,key_thumb,views,last_viewed,ip,hidden,created_at,expires_at,listed,
-alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason,tags`
+alt,stripped,private,pass_hash,position,hidden_reason,content_warning,warning_reason,tags,warning_locked`
 
 func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 	var im Image
@@ -82,7 +89,7 @@ func scanImage(row interface{ Scan(...any) error }) (*Image, error) {
 		&im.Size, &im.Width, &im.Height, &im.SHA256, &im.Color, &im.Backend, &im.KeyFull, &im.KeyThumb,
 		&im.Views, &im.LastViewed, &im.IP, &im.Hidden, &im.CreatedAt, &im.ExpiresAt, &im.Listed,
 		&im.Alt, &im.Stripped, &im.Private, &im.PassHash, &im.Position, &im.HiddenReason,
-		&im.ContentWarning, &im.WarningReason, &im.Tags)
+		&im.ContentWarning, &im.WarningReason, &im.Tags, &im.WarningLocked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -96,11 +103,11 @@ func (d *DB) InsertImage(ctx context.Context, im *Image) error {
 	if im.ContentWarning == "" {
 		im.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err := d.ExecContext(ctx, `INSERT INTO images (`+imageCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		im.ID, im.UserID, im.AlbumID, im.OwnerToken, im.Title, im.OrigName, im.Mime, im.Ext, im.Size, im.Width, im.Height,
 		im.SHA256, im.Color, im.Backend, im.KeyFull, im.KeyThumb, im.Views, im.LastViewed, im.IP, im.Hidden,
 		im.CreatedAt, im.ExpiresAt, im.Listed, im.Alt, im.Stripped, im.Private, im.PassHash, im.Position, im.HiddenReason,
-		im.ContentWarning, im.WarningReason, im.Tags)
+		im.ContentWarning, im.WarningReason, im.Tags, im.WarningLocked)
 	return err
 }
 
@@ -108,14 +115,18 @@ func (d *DB) Image(ctx context.Context, id string) (*Image, error) {
 	return scanImage(d.QueryRowContext(ctx, `SELECT `+imageCols+` FROM images WHERE id=?`, id))
 }
 
-// ImageBySHA finds an earlier upload of the same bytes by the same owner, so
-// re-uploading a file returns the existing link instead of storing it twice.
-func (d *DB) ImageBySHA(ctx context.Context, sha string, userID sql.NullInt64) (*Image, error) {
-	if !userID.Valid {
+// SameUpload finds an earlier upload that is just what storing want would make, so re-uploading a file
+// returns the existing link instead of storing it twice: the same bytes and owner, and the same choices. With
+// other choices the old link would not do what was asked for: stay after the time picked, be private or have
+// a password, miss from the album. want is a new upload, so public and without a password.
+func (d *DB) SameUpload(ctx context.Context, want *Image) (*Image, error) {
+	if !want.UserID.Valid || want.ExpiresAt != 0 {
 		return nil, ErrNotFound // guests get a fresh link (and delete token) every time
 	}
 	return scanImage(d.QueryRowContext(ctx, `SELECT `+imageCols+` FROM images
-		WHERE sha256=? AND user_id=? AND hidden=0 AND expires_at=0 LIMIT 1`, sha, userID.Int64))
+		WHERE sha256=? AND user_id=? AND hidden=0 AND expires_at=0 AND private=0 AND pass_hash='' AND listed=?
+		AND COALESCE(album_id,'')=? AND content_warning=? AND warning_reason=? AND (?='' OR alt=?) ORDER BY created_at LIMIT 1`,
+		want.SHA256, want.UserID.Int64, want.Listed, want.AlbumID.String, want.ContentWarning, want.WarningReason, want.Alt, want.Alt))
 }
 
 // ImageForSharing finds a stored picture with the same bytes (SHA-256) in the same storage backend, whoever
@@ -165,9 +176,14 @@ type ImageQuery struct {
 	NoAlbum bool
 	// NotAlbum leaves out the files of this album (the album editor's "add files" picker).
 	NotAlbum string
+	All      bool // every row: no limit, no offset
 	Limit    int
 	Offset   int
 }
+
+// albumOrder is the order inside an album. Files uploaded together share position and second, so the row
+// number settles it: the order must be the same on every page and in the ZIP.
+const albumOrder = "position ASC, created_at ASC, rowid ASC"
 
 func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	var where []string
@@ -217,14 +233,18 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	if s := strings.TrimSpace(q.Search); s != "" {
 		// ESCAPE makes the \% and \_ below literal: without it a search for "my_file" matched "myXfile" too.
 		where = append(where, `(id LIKE ? ESCAPE '\' OR title LIKE ? ESCAPE '\' OR orig_name LIKE ? ESCAPE '\' OR tags LIKE ? ESCAPE '\')`)
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
-		args = append(args, like, like, like, like)
+		esc := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
+		like, tagLike := "%"+esc.Replace(s)+"%", "%"+esc.Replace(s)+"%"
+		if t := strings.TrimRight(s, "-"); t != "" {
+			tagLike = "%" + esc.Replace(t) + "%" // no tag ends in a dash, but one copied from an old list may
+		}
+		args = append(args, like, like, like, tagLike)
 	}
 	w := ""
 	if len(where) > 0 {
 		w = " WHERE " + strings.Join(where, " AND ")
 	}
-	order := map[string]string{"old": "created_at ASC", "views": "views DESC", "size": "size DESC", "album": "position ASC, created_at ASC"}[q.Sort]
+	order := map[string]string{"old": "created_at ASC", "views": "views DESC", "size": "size DESC", "album": albumOrder}[q.Sort]
 	// A column sort: a fixed list of columns, so nothing from the address reaches the SQL text.
 	if col, ok := sortColumns[q.Sort]; ok && (q.Dir == "asc" || q.Dir == "desc") {
 		order = col + " " + strings.ToUpper(q.Dir) + ", created_at DESC, id"
@@ -236,7 +256,9 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM images`+w, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.All {
+		q.Limit, q.Offset = -1, 0
+	} else if q.Limit <= 0 || q.Limit > 200 {
 		q.Limit = 60
 	}
 	rows, err := d.QueryContext(ctx, `SELECT `+imageCols+` FROM images`+w+` ORDER BY `+order+` LIMIT ? OFFSET ?`,
@@ -262,26 +284,41 @@ func (d *DB) DeleteImage(ctx context.Context, id string) error {
 }
 
 // SetImageHidden removes an image from view (moderation) or brings it back. A file brought back
-// while it is in the trash stays hidden as trash until its owner restores it.
+// while it is in the trash stays hidden as trash until its owner restores it, and one of a suspended account
+// until the suspension ends.
 func (d *DB) SetImageHidden(ctx context.Context, id string, hidden bool) error {
 	if hidden {
 		_, err := d.ExecContext(ctx, `UPDATE images SET hidden=1, hidden_reason='moderation' WHERE id=?`, id)
 		return err
 	}
-	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=(deleted_at>0),
-		hidden_reason=CASE WHEN deleted_at>0 THEN 'trash' ELSE '' END WHERE id=?`, id)
+	const suspended = `EXISTS(SELECT 1 FROM users WHERE users.id=images.user_id AND users.status='suspended')`
+	_, err := d.ExecContext(ctx, `UPDATE images SET hidden=(deleted_at>0 OR `+suspended+`),
+		hidden_reason=CASE WHEN `+suspended+` THEN 'suspended' WHEN deleted_at>0 THEN 'trash' ELSE '' END WHERE id=?`, id)
 	return err
 }
 
-// SetImageWarning updates the content warning classification and optional note.
+// ModeratedMark is the warning a moderator set on this member's file with the same bytes: uploading the file
+// again does not get rid of it.
+func (d *DB) ModeratedMark(ctx context.Context, sha string, userID sql.NullInt64) (warning, reason string, locked bool) {
+	if !userID.Valid {
+		return
+	}
+	err := d.QueryRowContext(ctx, `SELECT content_warning,warning_reason FROM images
+		WHERE sha256=? AND user_id=? AND warning_locked=1 ORDER BY content_warning LIMIT 1`, sha, userID.Int64).Scan(&warning, &reason)
+	return warning, reason, err == nil
+}
+
+// SetImageWarning is a moderator's decision: a mark stays until a moderator takes it off ("none"), after which
+// the owner chooses again. An owner's own choice is saved by UpdateImageMeta.
 func (d *DB) SetImageWarning(ctx context.Context, id, warning, reason string) error {
-	_, err := d.ExecContext(ctx, `UPDATE images SET content_warning=?, warning_reason=? WHERE id=?`, warning, reason, id)
+	_, err := d.ExecContext(ctx, `UPDATE images SET content_warning=?, warning_reason=?, warning_locked=? WHERE id=?`, warning, reason, warning != "none", id)
 	return err
 }
 
-// SetAlbumWarning updates the content warning classification and optional note for an album.
+// SetAlbumWarning is the same for an album. A file that leaves an album marked this way keeps the mark (see the
+// triggers in db.go).
 func (d *DB) SetAlbumWarning(ctx context.Context, id, warning, reason string) error {
-	_, err := d.ExecContext(ctx, `UPDATE albums SET content_warning=?, warning_reason=? WHERE id=?`, warning, reason, id)
+	_, err := d.ExecContext(ctx, `UPDATE albums SET content_warning=?, warning_reason=?, warning_locked=? WHERE id=?`, warning, reason, warning != "none", id)
 	return err
 }
 
@@ -320,7 +357,8 @@ func (d *DB) UpdateImageMeta(ctx context.Context, im *Image) error {
 	if im.ContentWarning == "" {
 		im.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `UPDATE images SET title=?, alt=?, listed=?, private=?, pass_hash=?, album_id=?, position=?, content_warning=?, warning_reason=? WHERE id=?`,
+	_, err := d.ExecContext(ctx, `UPDATE images SET title=?, alt=?, listed=?, private=?, pass_hash=?, album_id=?, position=?,
+		content_warning=CASE WHEN warning_locked THEN content_warning ELSE ? END, warning_reason=CASE WHEN warning_locked THEN warning_reason ELSE ? END WHERE id=?`,
 		im.Title, im.Alt, im.Listed, im.Private, im.PassHash, im.AlbumID, im.Position, im.ContentWarning, im.WarningReason, im.ID)
 	return err
 }
@@ -405,6 +443,7 @@ type Album struct {
 	Description    string
 	ContentWarning string // none | sensitive | adult
 	WarningReason  string
+	WarningLocked  bool // a moderator set the warning: the owner cannot change it
 	// AdminNote is what the uploader wrote "for the admin" with a ticket. The
 	// owner and the moderators see it; the shared page never shows it.
 	AdminNote string
@@ -432,8 +471,8 @@ func (d *DB) InsertAlbum(ctx context.Context, a *Album) error {
 
 func (d *DB) Album(ctx context.Context, id string) (*Album, error) {
 	var a Album
-	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,admin_note,EXISTS(SELECT 1 FROM album_keep WHERE album_id=albums.id) FROM albums WHERE id=?`, id).
-		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.AdminNote, &a.KeepEmpty)
+	err := d.QueryRowContext(ctx, `SELECT id,user_id,title,owner_token,created_at,cover_id,description,content_warning,warning_reason,warning_locked,admin_note,EXISTS(SELECT 1 FROM album_keep WHERE album_id=albums.id) FROM albums WHERE id=?`, id).
+		Scan(&a.ID, &a.UserID, &a.Title, &a.OwnerToken, &a.CreatedAt, &a.CoverID, &a.Description, &a.ContentWarning, &a.WarningReason, &a.WarningLocked, &a.AdminNote, &a.KeepEmpty)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -444,16 +483,19 @@ func (d *DB) UpdateAlbum(ctx context.Context, a *Album) error {
 	if a.ContentWarning == "" {
 		a.ContentWarning = "none"
 	}
-	_, err := d.ExecContext(ctx, `UPDATE albums SET title=?, cover_id=?, description=?, content_warning=?, warning_reason=?, admin_note=? WHERE id=?`,
+	_, err := d.ExecContext(ctx, `UPDATE albums SET title=?, cover_id=?, description=?,
+		content_warning=CASE WHEN warning_locked THEN content_warning ELSE ? END, warning_reason=CASE WHEN warning_locked THEN warning_reason ELSE ? END, admin_note=? WHERE id=?`,
 		a.Title, a.CoverID, a.Description, a.ContentWarning, a.WarningReason, a.AdminNote, a.ID)
 	return err
 }
 
-// Albums lists someone's albums, newest first, with how many images each has.
+// Albums lists someone's albums, newest first, with how many files each has (as My files counts them: not the
+// ones in the trash) and a cover that can be shown: the chosen one, or else the first file not hidden.
 func (d *DB) Albums(ctx context.Context, userID int64) ([]AlbumRow, error) {
-	rows, err := d.QueryContext(ctx, `SELECT a.id, a.title, a.cover_id, a.created_at, COUNT(i.id),
-		COALESCE((SELECT id FROM images WHERE album_id=a.id ORDER BY position, created_at LIMIT 1), '')
-		FROM albums a LEFT JOIN images i ON i.album_id=a.id WHERE a.user_id=? GROUP BY a.id ORDER BY a.created_at DESC`, userID)
+	rows, err := d.QueryContext(ctx, `SELECT a.id, a.title,
+		COALESCE((SELECT id FROM images WHERE id=a.cover_id AND album_id=a.id AND hidden=0), ''), a.created_at, COUNT(i.id),
+		COALESCE((SELECT id FROM images WHERE album_id=a.id AND hidden=0 ORDER BY position, created_at LIMIT 1), '')
+		FROM albums a LEFT JOIN images i ON i.album_id=a.id AND i.deleted_at=0 WHERE a.user_id=? GROUP BY a.id ORDER BY a.created_at DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -476,6 +518,71 @@ type AlbumRow struct {
 	ID, Title, CoverID, FirstID string
 	CreatedAt                   int64
 	Count                       int
+}
+
+// NextPosition is the place after the last file of an album.
+func (d *DB) NextPosition(ctx context.Context, albumID string) (n int, err error) {
+	err = d.QueryRowContext(ctx, `SELECT MAX(COUNT(*), COALESCE(MAX(position)+1, 0)) FROM images WHERE album_id=?`, albumID).Scan(&n)
+	return n, err
+}
+
+// AlbumOffset is how many files of its album come before im.
+func (d *DB) AlbumOffset(ctx context.Context, im *Image) (n int) {
+	d.QueryRowContext(ctx, `SELECT COUNT(*) FROM images i, (SELECT position, created_at, rowid AS r FROM images WHERE id=?) x
+		WHERE i.album_id=? AND i.deleted_at=0 AND (i.position, i.created_at, i.rowid) < (x.position, x.created_at, x.r)`, im.ID, im.AlbumID.String).Scan(&n)
+	return n
+}
+
+// OrderAlbum puts the files of an album in the given order. Files that are not in ids (the editor shows a
+// big album in parts) keep their order and come after them; ids of other albums are ignored.
+func (d *DB) OrderAlbum(ctx context.Context, albumID string, ids []string) error {
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Writing first takes the write lock now; a transaction that starts by reading fails when somebody
+	// else writes before its own first change.
+	if _, err := tx.ExecContext(ctx, `UPDATE albums SET title=title WHERE id=?`, albumID); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id, position FROM images WHERE album_id=? ORDER BY `+albumOrder, albumID)
+	if err != nil {
+		return err
+	}
+	at := map[string]int{} // where each file is now
+	var now []string
+	for rows.Next() {
+		var id string
+		var p int
+		if err := rows.Scan(&id, &p); err != nil {
+			rows.Close()
+			return err
+		}
+		at[id] = p
+		now = append(now, id)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	pos := 0
+	for _, id := range append(append([]string{}, ids...), now...) {
+		was, ok := at[id]
+		if !ok {
+			continue
+		}
+		delete(at, id)
+		if was != pos {
+			if _, err := tx.ExecContext(ctx, `UPDATE images SET position=? WHERE id=?`, pos, id); err != nil {
+				return err
+			}
+		}
+		pos++
+	}
+	return tx.Commit()
 }
 
 func (d *DB) DeleteAlbum(ctx context.Context, id string) error {
@@ -523,10 +630,18 @@ func (d *DB) MediaJobs(ctx context.Context) []string {
 	return ids
 }
 
-// ReplaceFile points an image at a new stored file (after optimising it).
-func (d *DB) ReplaceFile(ctx context.Context, id, key, mime, ext string, size int64, w, h int) error {
-	_, err := d.ExecContext(ctx, `UPDATE images SET key_full=?, mime=?, ext=?, size=?, width=?, height=? WHERE id=?`, key, mime, ext, size, w, h, id)
-	return err
+// ReplaceFile points an image at a new stored file (after optimising it). ErrNotFound means the image was
+// deleted, or no longer has the file oldKey, in the meantime: nothing points at the new file then.
+func (d *DB) ReplaceFile(ctx context.Context, id, oldKey, key, mime, ext string, size int64, w, h int) error {
+	res, err := d.ExecContext(ctx, `UPDATE images SET key_full=?, mime=?, ext=?, size=?, width=?, height=? WHERE id=? AND key_full=?`,
+		key, mime, ext, size, w, h, id, oldKey)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	return nil
 }
 
 // TrashImage moves a file to the trash: it is hidden everywhere at once and

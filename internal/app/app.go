@@ -10,7 +10,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -19,11 +22,13 @@ import (
 	"github.com/navi-crwn/pixelhop/internal/db"
 	"github.com/navi-crwn/pixelhop/internal/hop"
 	"github.com/navi-crwn/pixelhop/internal/i18n"
+	"github.com/navi-crwn/pixelhop/internal/imaging"
 	"github.com/navi-crwn/pixelhop/internal/storage"
 	"github.com/navi-crwn/pixelhop/web"
 )
 
-var Version = "3.7.0"
+// Version is set by the build (see the Makefile and the Dockerfile).
+var Version = "dev"
 
 type App struct {
 	hotlinks hotlinkCache
@@ -43,48 +48,70 @@ type App struct {
 
 	hopNonces hop.Nonces // signed admin API: each request works once
 	started   time.Time
-	uploadMu  sync.Mutex
+	// What one person's uploads may take at once, so that nobody holds up the others (storage_pressure.go).
+	sending    turns[string]   // requests with a file in progress
+	guests     turns[string]   // from "how many files today" to "this one is counted"
+	quota      turns[int64]    // from "how much is used" to "this file is stored"
+	files      *imaging.Budget // bytes of files held in memory
+	converting *imaging.Budget // photos the AI service is turning into JPEG
+	tooling    turns[string]   // one server tool at a time for each member
+	toolFiles  *imaging.Budget // bytes of pictures on their way to the server tools
 	// shareMu orders "find the picture to share, then add the row that points at it" (an upload) against
 	// "count who points at a file, delete it, delete the row" (a removal), so a file is never deleted under a
 	// row that has just been given its address.
 	shareMu sync.Mutex
 	// hopMediaSlots bounds the /hop/media bodies held in memory before their signature is checked.
 	hopMediaSlots hopSlots
-	quota         quotaLocks
 	space         func(string) (int64, int64)
 	famAnn        famAnnCache  // the hub's family announcement, kept five minutes
 	famReg        famRegCache  // the hub's app registry, for the family menus (family_registry.go)
 	annClient     *http.Client // replaced in tests
+	hubKeys       *hubKeys     // what the hub said about HOP ID keys (hopkeys.go)
 	hubUp         func() bool  // is HEL.ink reachable (cached); replaced in tests
 }
 
 func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 	a := &App{cfg: cfg, db: d, log: log, limits: newLimiter(), views: newSeen(time.Hour),
-		mediaQueue: make(chan string, 256), chunks: newChunkStore(), started: time.Now()}
+		mediaQueue: make(chan string, 256), chunks: openChunks(filepath.Join(cfg.DataDir, "uploads")), hubKeys: newHubKeys(), started: time.Now()}
 	a.space = diskSpace
+	a.sending.atOnce = sendingAtOnce
+	a.files = imaging.NewBudget(fileMemory)
+	a.converting = imaging.NewBudget(2)
+	a.toolFiles = imaging.NewBudget(toolMemory)
 	if cfg.SSOEnabled() {
 		a.hubUp = newHubProbe(cfg.HelinkURL).Up
 	}
 
-	local, err := storage.NewLocal(cfg.DataDir + "/images")
-	if err != nil {
+	var err error
+	if a.backends, a.store, err = openBackends(cfg); err != nil {
 		return nil, err
-	}
-	a.backends = map[string]storage.Backend{"local": local, "remote": storage.NewRemote()}
-	a.store = local
-	if cfg.Storage == "s3" {
-		s3 := storage.NewS3(cfg.S3)
-		a.backends["s3"] = s3
-		a.store = s3
 	}
 
 	a.backfillUsernames(context.Background())
+	if err := d.TidyTags(context.Background()); err != nil {
+		return nil, fmt.Errorf("tidy tags: %w", err)
+	}
 	if a.pages, err = loadPages(a); err != nil {
 		return nil, err
 	}
 	static, _ := fs.Sub(web.Static, "static")
 	a.static = http.StripPrefix("/static/", cacheForever(http.FileServerFS(static)))
 	return a, nil
+}
+
+// openBackends returns the places files can be in, and the one new files go to.
+func openBackends(cfg *config.Config) (map[string]storage.Backend, storage.Backend, error) {
+	local, err := storage.NewLocal(cfg.DataDir + "/images")
+	if err != nil {
+		return nil, nil, err
+	}
+	backends := map[string]storage.Backend{"local": local, "remote": storage.NewRemote()}
+	if cfg.Storage != "s3" {
+		return backends, local, nil
+	}
+	s3 := storage.NewS3(cfg.S3)
+	backends["s3"] = s3
+	return backends, s3, nil
 }
 
 func (a *App) Handler() http.Handler {
@@ -223,13 +250,14 @@ func (a *App) Handler() http.Handler {
 
 	var h http.Handler = mux
 	h = a.storageGate(h)
-	h = a.withUser(h)
+	h = a.withUser(mux, h)
 	h = a.withLinkHost(mux, h) // before withUser reads the session
 	h = a.checkBan(h)
 	h = csrf(h)
 	h = securityHeaders(h)
 	h = a.withIP(h)
 	h = a.recoverer(h)
+	h = compress(h)
 	h = a.accessLog(h)
 	return h
 }
@@ -238,6 +266,15 @@ func (a *App) ctx() context.Context { return context.Background() }
 
 // Run serves until ctx is cancelled, then drains in-flight requests.
 func (a *App) Run(ctx context.Context) error {
+	if os.Getenv("GOMEMLIMIT") == "" { // set, Go reads it by itself
+		debug.SetMemoryLimit(imaging.GoLimit(a.cfg.MaxPixels))
+	}
+	if !videoTools() {
+		a.log.Info("ffmpeg and ffprobe are not both installed: videos get no preview picture and are not made smaller")
+	}
+	if !have("gs") {
+		a.log.Info("Ghostscript is not installed: PDFs get no preview picture and are not made smaller")
+	}
 	srv := &http.Server{
 		Addr:              a.cfg.Addr,
 		Handler:           a.Handler(),
@@ -250,7 +287,14 @@ func (a *App) Run(ctx context.Context) error {
 	go a.janitor(ctx)
 	go a.flushViews(ctx)
 	go a.mediaWorker(ctx)
+	a.cleanTmp(true)
+	go a.sweepTmp(ctx)
 	go a.chunks.sweep(ctx)
+	go func() {
+		for range time.Tick(5 * time.Minute) {
+			a.hubKeys.sweep()
+		}
+	}()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 	a.log.Info("PixelHop is running", "addr", a.cfg.Addr, "url", a.cfg.BaseURL, "storage", a.store.Name(), "version", Version)
@@ -391,8 +435,10 @@ var browserKeys = sync.OnceValue(func() map[string]bool {
 		}
 		for _, m := range lit.FindAllSubmatch(src, -1) {
 			k := strings.NewReplacer(`\'`, `'`, `\\`, `\`).Replace(string(m[1]))
-			if i18n.Known(k) {
-				keys[k] = true
+			for _, k := range []string{k, k + ".one"} { // the text for n = 1, see i18n.T
+				if i18n.Known(k) {
+					keys[k] = true
+				}
 			}
 		}
 	}

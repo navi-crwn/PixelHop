@@ -290,9 +290,12 @@ func TestOwnerCanBlockHotlinking(t *testing.T) {
 	a, h := ssoApp(t)
 	u, key := member(t, a, "hot@example.com")
 	id := upload(t, h, key, 1)[0]
-	get := func(referer string) int {
+	get := func(referer string, headers ...string) int {
 		req := httptest.NewRequest("GET", "/i/"+id+".png", nil)
 		req.Host = "p.example.com"
+		for i := 0; i < len(headers); i += 2 {
+			req.Header.Set(headers[i], headers[i+1])
+		}
 		if referer != "" {
 			req.Header.Set("Referer", referer)
 		}
@@ -309,6 +312,22 @@ func TestOwnerCanBlockHotlinking(t *testing.T) {
 	a.hotlinks.set(u.ID, true)
 	if get("https://forum.example.org/thread/1") != http.StatusForbidden {
 		t.Fatal("another website must not show the image")
+	}
+	forum, html := "https://forum.example.org/thread/1", "text/html,application/xhtml+xml,*/*;q=0.8"
+	for _, c := range []struct {
+		what    string
+		want    int
+		headers []string
+	}{
+		{"a followed link", 200, []string{"Sec-Fetch-Dest", "document", "Accept", html}},
+		{"a followed link, site without https", 200, []string{"Accept", html}},
+		{"a picture in a page", 403, []string{"Sec-Fetch-Dest", "image", "Accept", "image/avif,image/webp,*/*;q=0.8"}},
+		{"a picture in a page, site without https", 403, []string{"Accept", "image/avif,image/webp,*/*;q=0.8"}},
+		{"a frame", 403, []string{"Sec-Fetch-Dest", "iframe", "Accept", html}},
+	} {
+		if got := get(forum, c.headers...); got != c.want {
+			t.Errorf("%s from another website: %d, want %d", c.what, got, c.want)
+		}
 	}
 	if get("") != 200 {
 		t.Fatal("a direct visit (no Referer) must still work")
@@ -458,6 +477,29 @@ func TestAlbumEmbed(t *testing.T) {
 	if fetch(h, "/a/nonexistent1/embed").Code != 404 {
 		t.Fatal("unknown album")
 	}
+
+	// The owner stops other sites from showing their images: the frame has only the link, and the album page
+	// offers no embed code.
+	u, err := a.db.UserByEmail(context.Background(), "embed@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.SetBlockHotlinks(context.Background(), u.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	a.hotlinks.set(u.ID, true)
+	req := httptest.NewRequest("GET", "/a/"+al.ID+"/embed", nil)
+	req.Host = "p.example.com"
+	req.Header.Set("Referer", "https://forum.example.org/")
+	req.Header.Set("Accept", "text/html,*/*;q=0.8")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if body := rec.Body.String(); rec.Code != 200 || strings.Contains(body, "<img") || !strings.Contains(body, "/a/"+al.ID) {
+		t.Fatalf("embed of an owner who refuses embedding: %d\n%s", rec.Code, body)
+	}
+	if rec := fetch(h, "/a/"+al.ID); strings.Contains(rec.Body.String(), "iframe") {
+		t.Fatal("album page offers an embed code that shows nothing")
+	}
 }
 
 func TestDeletedFilesWaitInTheTrash(t *testing.T) {
@@ -485,7 +527,7 @@ func TestDeletedFilesWaitInTheTrash(t *testing.T) {
 		t.Fatal("a restored file works again")
 	}
 	call(t, h, "DELETE", "/api/v1/images/"+id, key, nil)
-	if rec, _ := call(t, h, "DELETE", "/api/v1/images/"+id, key, nil); rec.Code != 200 { // a second delete removes for good
+	if rec, _ := call(t, h, "DELETE", "/api/v1/images/"+id+"?permanent=1", key, nil); rec.Code != 200 { // a plain second delete leaves it there
 		t.Fatalf("permanent delete: %d", rec.Code)
 	}
 	if _, err := a.db.Image(context.Background(), id); err == nil {

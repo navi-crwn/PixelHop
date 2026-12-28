@@ -322,13 +322,9 @@ func TestHopUserAndActions(t *testing.T) {
 	if rec, out := hopCall(t, h, "imperium", "POST", "/hop/users/42/actions", map[string]any{"action": "fly"}); rec.Code != 400 || out.Error != "unknown_action" {
 		t.Fatalf("unknown action: %d %s", rec.Code, rec.Body.String())
 	}
-	var exp struct {
-		URL     *string
-		Message string
-	}
-	decode(t, act("export", nil).Data, &exp)
-	if exp.URL != nil || exp.Message != "not implemented" {
-		t.Fatalf("export: %+v", exp)
+	// The manifest offers only what the app can do.
+	if rec, out := hopCall(t, h, "imperium", "POST", "/hop/users/42/actions", map[string]any{"action": "export"}); rec.Code != 400 || out.Error != "unknown_action" {
+		t.Fatalf("export: %d %s", rec.Code, rec.Body.String())
 	}
 
 	var purged struct {
@@ -385,18 +381,14 @@ func TestHopProfilePush(t *testing.T) {
 	if sum.Role != "user" || sum.Username != "nina" {
 		t.Fatalf("after demotion: %+v", sum)
 	}
-	// Owner role promotes; suspension via status hides images; activate restores.
+	// Owner role promotes; the status in a profile is not used (account.status decides that).
 	im := addImage(t, a, u, "nine-pic")
 	decode(t, push(map[string]any{"hop_id": "9", "roles": []string{"owner"}, "status": "suspended"}).Data, &sum)
-	if sum.Role != "admin" || sum.Status != "suspended" {
-		t.Fatalf("owner+suspend: %+v", sum)
+	if sum.Role != "admin" || sum.Status != "active" {
+		t.Fatalf("owner, with a status in the profile: %+v", sum)
 	}
-	if got, _ := a.db.Image(ctx, im.ID); !got.Hidden {
-		t.Fatal("suspension did not hide the image")
-	}
-	push(map[string]any{"hop_id": "9", "status": "active"})
 	if got, _ := a.db.Image(ctx, im.ID); got.Hidden {
-		t.Fatal("activation did not restore the image")
+		t.Fatal("a status inside a profile hid the image")
 	}
 	// No roles at all: the role is left alone.
 	decode(t, push(map[string]any{"hop_id": "9", "name": "Still Nina"}).Data, &sum)
@@ -572,7 +564,7 @@ func TestHopContent(t *testing.T) {
 		Actions []string
 	}
 	decode(t, hopGet(t, h, "/hop/content/image/"+p1.ID).Data, &det)
-	if det.ID != p1.ID || len(det.Reports) != 1 || det.Reports[0].Reason != "spam" || det.Views != 1 || len(det.Actions) != 8 {
+	if det.ID != p1.ID || len(det.Reports) != 1 || det.Reports[0].Reason != "spam" || det.Views != 1 || len(det.Actions) != 9 {
 		t.Fatalf("detail: %+v", det)
 	}
 	var adet struct {
@@ -876,10 +868,10 @@ func TestAdminStatusKeepsModerationHidden(t *testing.T) {
 	ok := addImage(t, a, u, "fine")
 	bad := addImage(t, a, u, "nasty")
 	a.db.SetImageHidden(ctx, bad.ID, true)
-	if err := a.setUserStatus(ctx, u, "suspended", "spam"); err != nil {
+	if err := a.setLocalStatus(ctx, u, "suspended", "spam"); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.setUserStatus(ctx, u, "active", ""); err != nil {
+	if err := a.setLocalStatus(ctx, u, "active", ""); err != nil {
 		t.Fatal(err)
 	}
 	if im, _ := a.db.Image(ctx, ok.ID); im.Hidden {

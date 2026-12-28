@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/navi-crwn/pixelhop/internal/db"
 	"github.com/navi-crwn/pixelhop/internal/imaging"
+	"github.com/navi-crwn/pixelhop/internal/video"
 )
 
 // Videos and PDFs (for example proof of a payment: a screen recording, a
@@ -32,7 +34,9 @@ import (
 // copy, no re-encoding); afterwards a background job shrinks it to 720p
 // H.264 so it plays everywhere and loads fast on phones. PDFs are
 // compressed with Ghostscript right away. ffmpeg/ffprobe and gs are
-// optional: without them files are kept as they are.
+// optional. Without ffmpeg a video loses its location all the same
+// (package video), but gets no poster and is not made smaller; without gs
+// a PDF is kept as it is.
 
 // mediaKind sniffs the first bytes of a file: "video", "pdf" or "".
 func mediaKind(head []byte) string {
@@ -54,6 +58,28 @@ func (a *App) tmpDir() string {
 }
 
 func have(tool string) bool { _, err := exec.LookPath(tool); return err == nil }
+
+func videoTools() bool { return have("ffmpeg") && have("ffprobe") }
+
+// cleanCopy copies a video to dst and takes the hidden data out of the copy, without ffmpeg.
+func cleanCopy(src, dst string) (video.Info, error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return video.Info{}, err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return video.Info{}, err
+	}
+	defer out.Close()
+	n, err := io.Copy(out, in)
+	if err != nil {
+		return video.Info{}, err
+	}
+	info, err := video.Clean(out, n)
+	return info, errors.Join(err, out.Close())
+}
 
 // run executes a media tool with a time limit and low priority.
 func run(ctx context.Context, limit time.Duration, name string, args ...string) error {
@@ -196,15 +222,23 @@ func placeholderThumb(kind string) []byte {
 }
 
 // storeMedia keeps a video or PDF (already on disk at src) and makes its page.
-func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User, ip, albumID string, expiresAt int64, useSlug bool, alt, warning, reason string) (*db.Image, string, bool, error) {
+func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User, ip, albumID string, expiresAt int64, useSlug, listed bool, alt, warning, reason string) (*db.Image, string, bool, error) {
 	sha, _, err := sha256File(src)
 	if err != nil {
 		return nil, "", false, err
 	}
+	if a.db.HashBlocked(ctx, sha) {
+		return nil, "", false, errBlockedFile
+	}
 	var uid sql.NullInt64
+	locked := false
 	if u != nil {
 		uid = sql.NullInt64{Int64: u.ID, Valid: true}
-		if old, err := a.db.ImageBySHA(ctx, sha, uid); err == nil && old.ContentWarning == warning && old.WarningReason == reason {
+		if w, why, yes := a.db.ModeratedMark(ctx, sha, uid); yes {
+			warning, reason, locked = w, why, true
+		}
+		if old, err := a.db.SameUpload(ctx, &db.Image{SHA256: sha, UserID: uid, ExpiresAt: expiresAt, Listed: listed, Alt: alt,
+			AlbumID: sql.NullString{String: albumID, Valid: albumID != ""}, ContentWarning: warning, WarningReason: reason}); err == nil {
 			return old, "", true, nil
 		}
 	}
@@ -213,6 +247,12 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		return nil, "", false, err
 	}
 	defer os.RemoveAll(work)
+	// The programs below read whole frames and pages: they count as pictures. Given back before the poster is read.
+	room, err := imaging.Reserve(ctx, mediaMemory)
+	if err != nil {
+		return nil, "", false, a.busy(ctx, err)
+	}
+	defer room()
 
 	file, mime, ext := src, "", ""
 	var w, h int
@@ -223,10 +263,20 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 	switch kind {
 	case "video":
 		mime, ext = "video/mp4", "mp4"
-		if !have("ffprobe") {
+		if !videoTools() {
 			if strings.HasPrefix(string(head(src, 4)), "\x1a\x45") {
 				mime, ext = "video/webm", "webm"
 			}
+			file = filepath.Join(work, "clean."+ext)
+			info, err := cleanCopy(src, file)
+			if errors.Is(err, video.ErrFormat) { // nobody knows whether it says where it was filmed
+				a.log.Warn("video", "file", name, "err", err)
+				return nil, "", false, userError{a.trc(ctx, "{name} isn't a video we can read.", "name", name)}
+			}
+			if err != nil {
+				return nil, "", false, err
+			}
+			w, h, stripped = info.Width, info.Height, info.Found
 			break
 		}
 		vi, err := probeVideo(ctx, src)
@@ -237,25 +287,25 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		if strings.Contains(vi.Format, "webm") || strings.Contains(vi.Format, "matroska") {
 			mime, ext = "video/webm", "webm"
 		}
-		// Drop location, dates and the like without re-encoding (seconds, not minutes).
-		clean := filepath.Join(work, "clean.mp4")
-		if err := run(ctx, 2*time.Minute, "ffmpeg", "-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
-			"-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", clean); err == nil {
-			file, mime, ext = clean, "video/mp4", "mp4"
-			stripped = videoMetadata(vi.Tags)
-		} else {
+		clean, isMP4, err := cleanVideo(ctx, src, work, mime == "video/webm")
+		if err != nil { // storing it as it is could publish where it was filmed
 			a.log.Warn("video remux", "file", name, "err", err)
+			return nil, "", false, userError{a.trc(ctx, "{name} isn't a video we can read.", "name", name)}
 		}
+		if file = clean; isMP4 {
+			mime, ext = "video/mp4", "mp4"
+		}
+		stripped = videoMetadata(vi.Tags)
 		at := "1"
 		if vi.Duration > 0 && vi.Duration < 3 {
 			at = "0"
 		}
 		poster := filepath.Join(work, "poster.jpg")
-		if err := run(ctx, time.Minute, "ffmpeg", "-v", "error", "-y", "-ss", at, "-i", file, "-frames:v", "1",
+		if err := run(ctx, time.Minute, "ffmpeg", "-v", "error", "-y", "-threads", "2", "-ss", at, "-i", file, "-frames:v", "1",
 			"-vf", "scale='min(960,iw)':-2", "-q:v", "4", poster); err == nil {
 			thumb, _ = os.ReadFile(poster)
 		}
-		queue = have("ffmpeg")
+		queue = true
 	case "pdf":
 		mime, ext = "application/pdf", "pdf"
 		if !have("gs") {
@@ -276,6 +326,7 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 		}
 	}
 
+	room()
 	color := "#1b1f2a"
 	thumbBytes := placeholderThumb(kind)
 	if len(thumb) > 0 {
@@ -295,8 +346,8 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 	im := &db.Image{
 		UserID: uid, Title: trim(strings.TrimSuffix(name, path.Ext(name)), 120), OrigName: trim(name, 200),
 		Mime: mime, Ext: ext, Size: size, Width: w, Height: h, SHA256: sha, Color: color,
-		Backend: a.store.Name(), IP: ip, ExpiresAt: expiresAt, Stripped: strings.Join(stripped, ","), Alt: alt,
-		ContentWarning: warning, WarningReason: reason,
+		Backend: a.store.Name(), IP: ip, ExpiresAt: expiresAt, Listed: listed, Stripped: strings.Join(stripped, ","), Alt: alt,
+		ContentWarning: warning, WarningReason: reason, WarningLocked: locked,
 	}
 	if albumID != "" {
 		im.AlbumID = sql.NullString{String: albumID, Valid: true}
@@ -347,6 +398,28 @@ func (a *App) storeMedia(ctx context.Context, src, name, kind string, u *db.User
 	return im, token, false, nil
 }
 
+// cleanVideo drops location, dates and the like without re-encoding (seconds, not minutes). MP4 plays
+// everywhere but does not take every codec (WebM's VP8, a camera's PCM sound): those stay in the kind of file
+// they came in.
+func cleanVideo(ctx context.Context, src, work string, webm bool) (file string, isMP4 bool, err error) {
+	formats := []string{"mp4", "mov"}
+	if webm {
+		formats = []string{"mp4", "webm", "matroska"}
+	}
+	for _, f := range formats {
+		file = filepath.Join(work, "clean."+f)
+		args := []string{"-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
+			"-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-f", f}
+		if f == "mp4" || f == "mov" {
+			args = append(args, "-movflags", "+faststart")
+		}
+		if err = run(ctx, 2*time.Minute, "ffmpeg", append(args, file)...); err == nil && fileSize(file) > 0 {
+			return file, f == "mp4", nil
+		}
+	}
+	return "", false, fmt.Errorf("no clean copy: %w", err)
+}
+
 func head(file string, n int) []byte {
 	f, err := os.Open(file)
 	if err != nil {
@@ -360,33 +433,62 @@ func head(file string, n int) []byte {
 
 // mediaWorker shrinks uploaded videos one at a time, in the background.
 func (a *App) mediaWorker(ctx context.Context) {
-	if !have("ffmpeg") {
+	if !videoTools() {
 		return
 	}
-	go func() { // jobs left over from before a restart
-		for _, id := range a.db.MediaJobs(ctx) {
+	// The database is the list of what is left to do; the queue only says "now". What a restart cut off, what
+	// did not fit in the queue and what failed is taken from the database, at start and then now and again.
+	again := time.NewTicker(mediaRetry)
+	defer again.Stop()
+	failed := map[string]int{}
+	left := a.db.MediaJobs(ctx)
+	for {
+		var id string
+		if len(left) > 0 {
+			id, left = left[0], left[1:]
+		} else {
 			select {
-			case a.mediaQueue <- id:
 			case <-ctx.Done():
 				return
+			case <-again.C:
+				left = a.db.MediaJobs(ctx)
+				continue
+			case id = <-a.mediaQueue:
 			}
 		}
-	}()
-	for {
-		select {
-		case <-ctx.Done():
+		if ctx.Err() != nil {
 			return
-		case id := <-a.mediaQueue:
-			if err := a.optimizeVideo(ctx, id); err != nil {
-				a.log.Warn("video optimise", "id", id, "err", err)
-			}
-			a.db.DoneMediaJob(context.Background(), id)
 		}
+		if !a.db.MediaJobPending(ctx, id) { // done already: it was in the queue and in the list
+			continue
+		}
+		if err := a.optimizeVideo(ctx, id); err != nil {
+			if ctx.Err() != nil {
+				return // the server is stopping: the job stays for the next start
+			}
+			a.log.Warn("video optimise", "id", id, "err", err)
+			if failed[id]++; failed[id] < mediaTries {
+				continue // storage may be back by the next round
+			}
+		}
+		delete(failed, id)
+		a.db.DoneMediaJob(context.WithoutCancel(ctx), id)
 	}
 }
 
+// How often the worker looks for videos still waiting, and how many times it tries one that fails.
+var mediaRetry = 10 * time.Minute
+
+const mediaTries = 3
+
+// optimisedKey is where the smaller copy of a video is stored.
+func optimisedKey(key string) string { return strings.TrimSuffix(key, path.Ext(key)) + "_v.mp4" }
+
 func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	im, err := a.db.Image(ctx, id)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		return err
+	}
 	if err != nil || im.Kind() != "video" {
 		return nil
 	}
@@ -400,7 +502,9 @@ func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	}
 	defer os.RemoveAll(work)
 	in := filepath.Join(work, "in."+im.Ext)
-	obj, err := b.Get(ctx, im.KeyFull, "")
+	gctx, cancel := context.WithTimeout(ctx, 15*time.Minute) // a storage server that stalls must not hold up the rest
+	defer cancel()
+	obj, err := b.Get(gctx, im.KeyFull, "")
 	if err != nil {
 		return err
 	}
@@ -420,7 +524,7 @@ func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	out := filepath.Join(work, "out.mp4")
 	// Longest side at most 1280 px, at most 30 fps, H.264 + AAC: plays on any phone.
 	scale := "scale='if(gte(iw,ih),min(1280,iw),-2)':'if(gte(iw,ih),-2,min(1280,ih))'"
-	args := []string{"-n", "10", "ffmpeg", "-v", "error", "-y", "-i", in, "-map", "0:v:0", "-map", "0:a:0?",
+	args := []string{"-n", "10", "ffmpeg", "-v", "error", "-y", "-threads", "2", "-i", in, "-map", "0:v:0", "-map", "0:a:0?",
 		"-map_metadata", "-1", "-vf", scale, "-fpsmax", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
 		"-pix_fmt", "yuv420p", "-threads", "2", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", out}
 	if err := run(ctx, 45*time.Minute, "nice", args...); err != nil {
@@ -435,22 +539,34 @@ func (a *App) optimizeVideo(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	key := strings.TrimSuffix(im.KeyFull, path.Ext(im.KeyFull)) + "_v.mp4"
+	key := optimisedKey(im.KeyFull)
 	of, err := os.Open(out)
 	if err != nil {
 		return err
 	}
 	err = b.Put(ctx, key, of, newSize, "video/mp4")
 	of.Close()
+	// From here on it is finished also when the server is stopping, and as one step for a deletion: the video
+	// may have been deleted while it was made smaller, and then the new file must go as well.
+	keep := context.WithoutCancel(ctx)
+	a.shareMu.Lock()
+	defer a.shareMu.Unlock()
+	if err == nil {
+		err = a.db.ReplaceFile(keep, im.ID, im.KeyFull, key, "video/mp4", "mp4", newSize, nv.W, nv.H)
+	}
 	if err != nil {
+		if derr := b.Delete(keep, key); derr != nil {
+			a.log.Error("video optimise: smaller copy left in storage", "id", id, "key", key, "err", derr)
+		}
+		if errors.Is(err, db.ErrNotFound) {
+			return nil // deleted in the meantime
+		}
 		return err
 	}
-	if err := a.db.ReplaceFile(ctx, im.ID, key, "video/mp4", "mp4", newSize, nv.W, nv.H); err != nil {
-		b.Delete(ctx, key)
-		return err
-	}
-	if n, err := a.db.CountKeyRefs(ctx, im.KeyFull); err == nil && n == 0 {
-		b.Delete(ctx, im.KeyFull)
+	if n, err := a.db.CountKeyRefs(keep, im.KeyFull); err == nil && n == 0 {
+		if err := b.Delete(keep, im.KeyFull); err != nil {
+			a.log.Error("video optimise: old file left in storage", "id", id, "key", im.KeyFull, "err", err)
+		}
 	}
 	a.log.Info("video optimised", "id", im.ID, "from", im.Size, "to", newSize)
 	return nil

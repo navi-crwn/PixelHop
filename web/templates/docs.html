@@ -1,64 +1,78 @@
 {{define "content"}}
 <div class="wrap">
   <div class="doc">
-    <nav aria-label="On this page">
-      <a href="#start">Getting started</a>
+    <nav aria-label="{{.L.T "docs.nav"}}">
+      <a href="#start">{{.L.T "docs.start_h"}}</a>
       <a href="#sharex">ShareX</a>
-      <a href="#upload">Upload</a>
-      <a href="#big">Videos, PDFs &amp; big files</a>
-      <a href="#phone">Phones &amp; iPhone Shortcut</a>
-      <a href="#list">List images</a>
-      <a href="#image">Get, rename, delete</a>
-      <a href="#privacy">Privacy &amp; stats</a>
-      <a href="#transform">Resize on the fly</a>
-      <a href="#albums">Albums</a>
-      <a href="#webhooks">Webhooks</a>
-      <a href="#embed">Embeds &amp; galleries</a>
-      <a href="#cli">Command line</a>
-      <a href="#me">Account</a>
+      <a href="#upload">{{.L.T "docs.upload_h"}}</a>
+      <a href="#big">{{.L.T "docs.big_h"}}</a>
+      <a href="#phone">{{.L.T "docs.phone_h"}}</a>
+      <a href="#list">{{.L.T "docs.list_h"}}</a>
+      <a href="#image">{{.L.T "docs.image_h"}}</a>
+      <a href="#privacy">{{.L.T "docs.privacy_h"}}</a>
+      <a href="#transform">{{.L.T "docs.transform_h"}}</a>
+      <a href="#albums">{{.L.T "docs.albums_h"}}</a>
+      <a href="#webhooks">{{.L.T "settings.webhooks"}}</a>
+      <a href="#embed">{{.L.T "docs.embed_h"}}</a>
+      <a href="#cli">{{.L.T "docs.cli_h"}}</a>
+      <a href="#me">{{.L.T "docs.me_h"}}</a>
       <a href="#spec">OpenAPI</a>
-      <a href="#errors">Errors &amp; limits</a>
+      <a href="#errors">{{.L.T "docs.errors_h"}}</a>
     </nav>
     <div class="prose">
-      <h1>API &amp; ShareX</h1>
-      <p class="muted">Upload from screenshot tools, scripts, bots and apps. Everything is plain HTTP with JSON answers.</p>
+      <h1>{{.L.T "API & ShareX"}}</h1>
+      <p class="muted">{{.L.T "docs.lead"}}</p>
 
       <section id="start">
-        <h2>Getting started</h2>
+        <h2>{{.L.T "docs.start_h"}}</h2>
         <ol>
-          <li><a href="/register">Create an account</a> (or <a href="/login">sign in</a>).</li>
-          <li>Open <a href="/settings#api">Settings → API keys</a> and create a key. It starts with <code>ph_</code>.</li>
-          <li>Send it with every request: <code>Authorization: Bearer ph_…</code></li>
-          <li>Give a key <b>Upload only</b> access if it lives in a script or a shared computer: it can upload, and nothing else (no listing, renaming or deleting).</li>
+          <li>{{.L.H "docs.start_1"}}</li>
+          <li>{{if .Data.HopID}}{{.L.H "docs.start_2_hop"}}{{else}}{{.L.H "docs.start_2_own"}}{{end}}</li>
+          <li>{{.L.H "docs.start_3"}}</li>
+          <li>{{.L.T "docs.start_4"}}</li>
         </ol>
-        <p>Guests can call <code>/api/v1/upload</code> without a key{{if not .GuestUploads}} when the owner allows it (turned off on this server){{end}}; the answer then includes a private <code>delete_url</code>.</p>
+        <table>
+          <tr><th>{{if .Data.HopID}}{{.L.T "docs.th_scope"}}{{else}}{{.L.T "docs.th_access"}}{{end}}</th><th>{{.L.T "docs.th_can"}}</th></tr>
+{{if .Data.HopID}}          <tr><td><code>pixel:upload</code></td><td>{{.L.T "docs.can_upload"}}</td></tr>
+          <tr><td><code>pixel:read</code></td><td>{{.L.T "docs.can_read"}}</td></tr>
+          <tr><td><code>pixel:write</code></td><td>{{.L.H "docs.can_write"}}</td></tr>
+{{else}}          <tr><td>{{.L.T "settings.scope_upload"}}</td><td>{{.L.T "docs.can_upload"}}</td></tr>
+          <tr><td>{{.L.T "settings.scope_full"}}</td><td>{{.L.T "docs.can_full"}}</td></tr>
+{{end}}        </table>
+        <p>{{.L.T "docs.keys_max" "n" .Data.MaxKeys}}{{if .Data.HopID}} {{.L.H "docs.keys_old"}}{{end}}</p>
+        <p>{{if .GuestUploads}}{{.L.H "docs.guests"}}{{else}}{{.L.T "home.signin_desc"}}{{end}}</p>
       </section>
 
       <section id="sharex">
         <h2>ShareX</h2>
-        <p>Create a key in Settings and press <b>Download ShareX config</b>. Double-click the <code>.sxcu</code> file and ShareX sets everything up: every screenshot is uploaded and the link lands on your clipboard.</p>
-        <p class="small muted">Configs made for PixelHop 2 (posting to <code>/api/upload.php</code>) keep working.</p>
+        <p>{{if .Data.HopID}}{{.L.H "docs.sharex_hop"}}{{else}}{{.L.H "docs.sharex_own"}}{{end}} {{.L.H "docs.sharex_then"}}</p>
+        <p class="small muted">{{.L.H "docs.sharex_old"}}</p>
       </section>
 
       <section id="upload">
-        <h2>Upload</h2>
+        <h2>{{.L.T "docs.upload_h"}}</h2>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/upload</div>
-        <p>Send <code>multipart/form-data</code> with one or more files in <code>file</code>, or image links in <code>url</code> (one per line).</p>
+        <p>{{.L.H "docs.upload_1"}}</p>
         <table>
-          <tr><th>Field</th><th>Meaning</th></tr>
-          <tr><td><code>file</code></td><td>The image. Repeat the field for several (up to {{.MaxBatch}}, {{.MaxMB}} MB each).</td></tr>
-          <tr><td><code>url</code></td><td>Instead of a file: links to images on the web.</td></tr>
-          <tr><td><code>expire</code></td><td>Delete automatically: <code>10m</code> <code>1h</code> <code>1d</code> <code>7d</code> <code>30d</code> <code>90d</code>. Leave out to keep forever.</td></tr>
-          <tr><td><code>slug</code></td><td><code>0</code> to use only random characters in the link instead of the file name.</td></tr>
-          <tr><td><code>album</code></td><td><code>0</code> to not group several files into an album.</td></tr>
-          <tr><td><code>title</code></td><td>Album title, when several files are sent.</td></tr>
-          <tr><td><code>listed</code></td><td><code>1</code> to show the images on your public profile (signed in only). Off by default: images are only reachable by their link.</td></tr>
+          <tr><th>{{.L.T "docs.th_field"}}</th><th>{{.L.T "docs.th_meaning"}}</th></tr>
+          <tr><td><code>file</code></td><td>{{.L.T "docs.f_file" "max_mb" .MaxMB "media_mb" .MemberMediaMB "n" .MaxBatch}}</td></tr>
+          <tr><td><code>url</code></td><td>{{.L.T "docs.f_url" "max_mb" .MaxMB}}</td></tr>
+          <tr><td><code>expire</code></td><td>{{.L.H "docs.f_expire"}}</td></tr>
+          <tr><td><code>slug</code></td><td>{{.L.H "docs.f_slug"}}</td></tr>
+          <tr><td><code>album</code></td><td>{{.L.H "docs.f_album"}}</td></tr>
+          <tr><td><code>album_id</code></td><td>{{.L.T "docs.f_album_id"}}</td></tr>
+          <tr><td><code>title</code></td><td>{{.L.T "docs.f_title"}}</td></tr>
+          <tr><td><code>note</code></td><td>{{.L.T "docs.f_note"}}</td></tr>
+          <tr><td><code>alt</code></td><td>{{.L.T "docs.f_alt"}}</td></tr>
+          <tr><td><code>listed</code></td><td>{{.L.H "docs.f_listed"}}</td></tr>
+          <tr><td><code>content_warning</code></td><td>{{.L.H "docs.f_warning"}}</td></tr>
+          <tr><td><code>warning_reason</code></td><td>{{.L.T "docs.f_reason"}}</td></tr>
         </table>
-<pre><code>curl -H "Authorization: Bearer ph_yourkey" \
+<pre tabindex="0"><code>curl -H "Authorization: Bearer YOUR_KEY" \
      -F "file=@holiday.jpg" \
      {{.Base}}/api/v1/upload</code></pre>
-        <p>Answer:</p>
-<pre><code>{
+        <p>{{.L.T "docs.answer"}}</p>
+<pre tabindex="0"><code>{
   "success": true,
   "data": {
     "id": "holiday-x7Kp2Q",
@@ -67,135 +81,152 @@
     "thumb_url": "{{.Link}}/t/holiday-x7Kp2Q.jpg",
     "width": 4032, "height": 3024, "size": 2483112,
     "embed": { "markdown": "…", "html": "…", "bbcode": "…" },
-    "images": [ … every uploaded image … ]
+    "images": [ … ]
   }
 }</code></pre>
-        <p>With several files, <code>data.images</code> lists each one, <code>data.album_url</code> links the album, and <code>data.errors</code> names any file that didn't make it.</p>
+        <p>{{.L.H "docs.dup"}}</p>
+        <p>{{.L.H "docs.several"}}</p>
       </section>
 
       <section id="big">
-        <h2>Videos, PDFs &amp; big files</h2>
-        <p>Videos (MP4, MOV, WebM, 3GP) and PDFs upload like images and get a page, a poster and a link. Videos lose their location and other metadata at once, then are made smaller in the background (720p H.264, plays on every phone); the link works the whole time. PDFs are compressed right away. The limit is {{.MaxMediaMB}} MB per file.</p>
-        <p>Files up to {{.MaxMB}} MB can go to <code>/api/v1/upload</code> as usual. Bigger ones are sent in pieces, so a weak connection only repeats one piece:</p>
+        <h2>{{.L.T "docs.big_h"}}</h2>
+        <p>{{.L.T "docs.big_1" "media_mb" .MemberMediaMB}}</p>
+        <p>{{.L.H "docs.big_2"}}</p>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/uploads</div>
-        <p>Body <code>{"name": "recording.mp4", "size": 123456789}</code>. Answers <code>{"id": "…", "chunk_size": 8388608}</code>.</p>
+        <p>{{.L.H "docs.big_start"}}</p>
         <div class="endpoint"><span class="method patch">PUT</span>/api/v1/uploads/{id}?offset=N</div>
-        <p>The raw bytes from <code>N</code>, at most <code>chunk_size</code>. If the offset is wrong you get <code>409</code> with <code>"received"</code>: continue from there.</p>
+        <p>{{.L.H "docs.big_put"}}</p>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/uploads/{id}/finish</div>
-        <p>Optional form fields <code>expire</code>, <code>album_id</code>, <code>slug</code>. Answers with the file, like an upload.</p>
+        <p>{{.L.H "docs.big_finish"}}</p>
       </section>
 
       <section id="phone">
-        <h2>Phones &amp; iPhone Shortcut</h2>
-        <p><b>Android:</b> open this site in Chrome, choose <b>Add to Home screen</b>. {{.Site}} then shows up when you press <b>Share</b> on a photo, video or PDF in WhatsApp, LINE, Gallery or Files.</p>
-        <p><b>iPhone:</b> Safari can't add websites to the share sheet, so use a Shortcut (once, about two minutes):</p>
+        <h2>{{.L.T "docs.phone_h"}}</h2>
+        <p>{{.L.H "docs.phone_android" "site" .Site}}</p>
+        <p>{{.L.H "docs.phone_ios"}}</p>
         <ol>
-          <li>Create an API key in <a href="/settings#api">Settings → API keys</a>.</li>
-          <li>Open <b>Shortcuts</b>, tap <b>+</b>, name it <i>Upload to {{.Site}}</i>. In its settings turn on <b>Show in Share Sheet</b> and accept Images, Media, PDFs and Files.</li>
-          <li>Add <b>Repeat with Each</b> item in <i>Shortcut Input</i>. Inside it add <b>Get Contents of URL</b>: URL <code>{{.Base}}/api/v1/upload</code>, Method <b>POST</b>, Header <code>Authorization</code> = <code>Bearer ph_yourkey</code>, Request Body <b>Form</b> with a <b>File</b> field named <code>file</code> = <i>Repeat Item</i>.</li>
-          <li>Still inside, add <b>Get Dictionary Value</b> <code>data</code>, then <b>Get Dictionary Value</b> <code>view_url</code>.</li>
-          <li>After <b>End Repeat</b>, add <b>Combine Text</b> (<i>Repeat Results</i>, New Lines), <b>Copy to Clipboard</b> and <b>Show Notification</b> “Links copied”.</li>
+          <li>{{.L.H "docs.phone_1"}}</li>
+          <li>{{.L.H "docs.phone_2" "site" .Site}}</li>
+          <li>{{.L.H "docs.phone_3" "url" (print .Base "/api/v1/upload")}}</li>
+          <li>{{.L.H "docs.phone_4"}}</li>
+          <li>{{.L.H "docs.phone_5"}}</li>
         </ol>
-        <p>Now <b>Share → Upload to {{.Site}}</b> on any photo, video or PDF copies the links. One file can be up to 100 MB this way; for bigger videos use this website.</p>
+        <p>{{.L.H "docs.phone_end" "site" .Site "media_mb" .MemberMediaMB}}</p>
       </section>
 
       <section id="list">
-        <h2>List your images</h2>
+        <h2>{{.L.T "docs.list_h"}}</h2>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/images?page=1&amp;limit=50&amp;q=&amp;sort=new</div>
-        <p><code>sort</code> is <code>new</code>, <code>old</code>, <code>views</code> or <code>size</code>. The answer has <code>images</code>, <code>total</code>, <code>page</code> and <code>limit</code>.</p>
+        <p>{{.L.H "docs.list_1"}}</p>
+        <p>{{.L.H "docs.list_2"}}</p>
       </section>
 
       <section id="image">
-        <h2>Get, rename or delete one image</h2>
+        <h2>{{.L.T "docs.image_h"}}</h2>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/images/{id}</div>
         <div class="endpoint"><span class="method patch">PATCH</span>/api/v1/images/{id}</div>
-        <p>Body, any of: <code>{"title": "New name", "alt": "Describe it for screen readers", "tags": ["beach", "2026"], "listed": true}</code>. <code>tags</code> (up to 12) are for finding your own files: the dashboard searches them and filters by them. <code>listed</code> shows it on your public profile (<code>/u/you</code>).</p>
+<pre tabindex="0"><code>{"title": "New name", "alt": "A beach at dusk", "tags": ["beach", "2026"],
+ "listed": true, "content_warning": "sensitive", "warning_reason": "Blood"}</code></pre>
+        <p>{{.L.H "docs.image_patch"}}</p>
         <div class="endpoint"><span class="method del">DELETE</span>/api/v1/images/{id}</div>
-<pre><code>curl -X DELETE -H "Authorization: Bearer ph_yourkey" {{.Base}}/api/v1/images/holiday-x7Kp2Q</code></pre>
-        <p>Deleting moves the file to the <b>trash</b>: its links stop working at once and you can bring it back for 7 days. Delete it again (or add <code>?permanent=1</code>) to remove it for good. Webhooks <code>image.deleted</code> fire when it is removed for good.</p>
+<pre tabindex="0"><code>curl -X DELETE -H "Authorization: Bearer YOUR_KEY" {{.Base}}/api/v1/images/holiday-x7Kp2Q</code></pre>
+        <p>{{.L.H "docs.image_del" "days" .Data.TrashDays}}</p>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/images/{id}/restore</div>
-        <p>Brings a file back from the trash.</p>
+        <p>{{.L.H "docs.image_restore"}}</p>
       </section>
 
       <section id="privacy">
-        <h2>Privacy &amp; stats</h2>
-        <p>Every image is <b>unlisted</b> by default: only people with the link see it. Change that with the same <code>PATCH</code>:</p>
-<pre><code>{"visibility": "private"}                               // only you (and admins)
-{"visibility": "password", "password": "open-sesame"}  // a password page; the file itself is locked too
-{"visibility": "unlisted"}                              // back to normal</code></pre>
-        <p>Locked images never appear on profiles, oEmbed or the sitemap, and hotlinks to them stop working.</p>
+        <h2>{{.L.T "docs.privacy_h"}}</h2>
+        <p>{{.L.H "docs.privacy_1"}}</p>
+<pre tabindex="0"><code>{"visibility": "private"}
+{"visibility": "password", "password": "open-sesame"}
+{"visibility": "unlisted"}</code></pre>
+        <p>{{.L.H "docs.privacy_2"}}</p>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/images/{id}/stats</div>
-        <p>Views per day for the last 30 days and the sites that sent visitors (<code>referrers</code>, by host name only).</p>
+        <p>{{.L.H "docs.stats"}}</p>
       </section>
 
       <section id="transform">
-        <h2>Resize on the fly</h2>
-        <p>Add a query to any direct link and the server makes (and keeps) that size:</p>
-<pre><code>{{.Link}}/i/holiday-x7Kp2Q.jpg?w=800
+        <h2>{{.L.T "docs.transform_h"}}</h2>
+        <p>{{.L.T "docs.transform_1"}}</p>
+<pre tabindex="0"><code>{{.Link}}/i/holiday-x7Kp2Q.jpg?w=800
 {{.Link}}/i/holiday-x7Kp2Q.jpg?w=400&amp;h=400&amp;fit=cover
 {{.Link}}/i/holiday-x7Kp2Q.jpg?w=1200&amp;format=webp&amp;q=75</code></pre>
-        <p><code>w</code>, <code>h</code> up to 4096 (never larger than the original), <code>fit</code> = <code>inside</code> (default) or <code>cover</code>, <code>format</code> = <code>jpeg</code>, <code>png</code>, <code>webp</code> or <code>avif</code>, <code>q</code> 30–95. Each image keeps at most 24 sizes; unusual ones are rounded.</p>
+        <p>{{.L.H "docs.transform_2"}}</p>
+        <p>{{.L.H "docs.transform_3" "n" .Data.MaxSizes}}{{if not .RembgServer}} {{.L.H "docs.transform_4"}}{{end}}</p>
       </section>
 
       <section id="albums">
-        <h2>Albums</h2>
+        <h2>{{.L.T "docs.albums_h"}}</h2>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/albums</div>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/albums</div>
-        <p>Body: <code>{"title": "Trip", "ids": ["holiday-x7Kp2Q", "…"]}</code>. Uploading several files at once also makes an album (send <code>album=0</code> to skip it).</p>
+        <p>{{.L.H "docs.albums_post"}}</p>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/albums/{id}</div>
         <div class="endpoint"><span class="method patch">PATCH</span>/api/v1/albums/{id}</div>
-        <p>Any of <code>title</code>, <code>description</code>, <code>cover_id</code>, <code>order</code> (all ids in the new order), <code>add</code> and <code>remove</code> (lists of ids).</p>
+        <p>{{.L.H "docs.albums_patch"}}</p>
         <div class="endpoint"><span class="method del">DELETE</span>/api/v1/albums/{id}</div>
-        <p>Deletes the album only; its images stay online.</p>
+        <p>{{.L.T "docs.albums_del"}}</p>
       </section>
 
       <section id="webhooks">
-        <h2>Webhooks</h2>
-        <p>Add an https address in <a href="/settings#webhooks">Settings</a>. We <code>POST</code> JSON when you upload (<code>image.uploaded</code>) or delete (<code>image.deleted</code>) an image:</p>
-<pre><code>{"event": "image.uploaded", "created_at": 1760600000, "data": { …the image, as in the API… }}</code></pre>
-        <p>Check the <code>X-PixelHop-Signature</code> header: it is <code>sha256=</code> plus the hex HMAC-SHA256 of the raw body with your webhook secret. Failed deliveries are retried twice.</p>
-<pre><code>expected = "sha256=" + hmac_sha256_hex(secret, raw_body)</code></pre>
+        <h2>{{.L.T "settings.webhooks"}}</h2>
+        <p>{{.L.H "docs.wh_1"}}</p>
+<pre tabindex="0"><code>{"event": "image.uploaded", "created_at": 1760600000, "data": { … }}</code></pre>
+        <p>{{.L.H "docs.wh_2" "n" .Data.MaxWebhooks}}</p>
+<pre tabindex="0"><code>expected = "sha256=" + hmac_sha256_hex(secret, raw_body)</code></pre>
       </section>
 
       <section id="embed">
-        <h2>Embeds &amp; galleries</h2>
+        <h2>{{.L.T "docs.embed_h"}}</h2>
         <div class="endpoint"><span class="method get">GET</span>/a/{id}/embed</div>
-        <p>A plain grid of an album's thumbnails for an <code>&lt;iframe&gt;</code> on your own site. The album page has a button that copies the code. Private and password-protected files are left out.</p>
-        <pre>&lt;iframe src="{{.Link}}/a/ALBUM_ID/embed" width="100%" height="480" style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</pre>
+        <p>{{.L.H "docs.embed_1" "n" .Data.EmbedMax}}</p>
+        <pre tabindex="0">&lt;iframe src="{{.Link}}/a/ALBUM_ID/embed" width="100%" height="480" style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</pre>
         <div class="endpoint"><span class="method get">GET</span>/oembed?url={{.Base}}/{id}</div>
-        <p>oEmbed for WordPress, Discourse, Notion and friends. Image pages also advertise it in their HTML.</p>
+        <p>{{.L.T "docs.embed_2"}}</p>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/users/{username}/images</div>
-        <p>Public, no key: the images someone chose to show on their profile (<code>limit</code> up to 60). Handy for showing a gallery on your own site or link-in-bio page.</p>
+        <p>{{.L.H "docs.embed_3"}}</p>
       </section>
 
       <section id="cli">
-        <h2>Command line</h2>
-        <p>The <code>pixelhop</code> binary from the <a href="https://github.com/navi-crwn/pixelhop/releases">releases page</a> is also an uploader:</p>
-<pre><code>pixelhop login --server {{.Base}} --key ph_yourkey
+        <h2>{{.L.T "docs.cli_h"}}</h2>
+        <p>{{.L.H "docs.cli_1"}}</p>
+<pre tabindex="0"><code>pixelhop login --server {{.Base}} --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
-grim - | pixelhop push -        # from a pipe</code></pre>
-        <p><code>--format</code> is <code>page</code>, <code>direct</code>, <code>markdown</code>, <code>html</code>, <code>bbcode</code> or <code>json</code>; <code>--profile</code> shows the images on your profile; <code>--no-album</code> skips the album.</p>
+grim - | pixelhop push -</code></pre>
+        <p>{{.L.H "docs.cli_2"}}</p>
       </section>
 
       <section id="me">
-        <h2>Your account</h2>
+        <h2>{{.L.T "docs.me_h"}}</h2>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/me</div>
-        <p>Email, image count, <code>storage_used</code> and <code>storage_quota</code> in bytes. <code>ai_day</code> holds what is left of today's share for each server AI tool that has a limit: <code>limit</code>, <code>used</code>, <code>remaining</code>, and <code>resets_at</code> once the tool has been used. The share is a rolling 24 hours that starts with your first use of that tool.</p>
+        <p>{{.L.H "docs.me_1"}}</p>
+        <div class="endpoint"><span class="method get">GET</span>/api/v1/me/media?type=image&amp;limit=40</div>
+        <p>{{.L.H "docs.me_media"}}</p>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/tools/{tool}</div>
-        <p>Server AI tools (<code>remove-background</code>, <code>faces</code>, <code>erase</code>, <code>upscale</code>) for signed-in accounts: send the image as <code>file</code>. A successful answer carries <code>X-Day-Limit</code> and <code>X-Day-Remaining</code> headers; when the share is used up the answer is <code>429</code> with <code>limit</code>, <code>remaining</code> and <code>resets_at</code>.</p>
+        <p>{{.L.H "docs.me_tools"}}</p>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/stats</div>
-        <p>Public: total images and views on this server. No key needed.</p>
+        <p>{{.L.T "docs.me_stats"}}</p>
       </section>
 
       <section id="spec">
-        <h2>OpenAPI description</h2>
-        <p>A machine-readable description of this API (OpenAPI 3): <a href="/static/openapi.json">/static/openapi.json</a>. Load it in Swagger UI, Postman or a client generator. For monitors: <code>/healthz</code> answers <code>ok</code> and <code>/metrics</code> serves Prometheus metrics.</p>
+        <h2>OpenAPI</h2>
+        <p>{{.L.H "docs.spec"}}</p>
       </section>
 
       <section id="errors">
-        <h2>Errors &amp; limits</h2>
-        <p>Failed calls answer <code>{"success": false, "error": "what went wrong"}</code> with a matching status: <code>400</code> bad input, <code>401</code> missing or wrong key, <code>404</code> not found, <code>429</code> too fast.</p>
-        <p>Uploads are rate-limited per IP address; signed-in accounts get four times the guest limit. Accounts have a storage quota you can check at <code>/api/v1/me</code>.</p>
+        <h2>{{.L.T "docs.errors_h"}}</h2>
+        <p>{{.L.H "docs.errors_1"}}{{if .Data.HopID}} {{.L.H "docs.errors_503"}}{{end}}</p>
+        <div class="endpoint"><span class="method get">GET</span>/api/v1/upload-status</div>
+        <p>{{.L.H "docs.errors_status"}}</p>
+        <p>{{.L.T "docs.limits_1"}}</p>
+{{$none := .L.T "docs.no_limit"}}{{with .Data.Limits}}        <table>
+          <tr><th></th><th>{{$.L.T "docs.th_minute"}}</th><th>{{$.L.T "docs.th_hour"}}</th></tr>
+          <tr><td>{{$.L.T "docs.tr_all"}}</td><td>{{or .PerMinute $none}}</td><td>{{or .PerHour $none}}</td></tr>
+          <tr><td>{{$.L.H "docs.tr_writes"}}</td><td>{{or .WritesPerMinute $none}}</td><td>{{or .WritesPerHour $none}}</td></tr>
+          <tr><td>{{$.L.T "docs.tr_pieces"}}</td><td>{{$.Data.ChunksPerMinute}}</td><td>{{$.Data.ChunksPerHour}}</td></tr>
+        </table>
+{{end}}        <p>{{.L.H "docs.limits_2" "n" .Data.RefusedPerMinute}}</p>
+        <p>{{.L.H "docs.limits_3"}}</p>
       </section>
     </div>
   </div>

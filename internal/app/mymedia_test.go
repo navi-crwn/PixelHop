@@ -222,7 +222,7 @@ func TestMyMediaSignedByAnotherHopApp(t *testing.T) {
 		t.Fatalf("biohop on /hop: %d %s", rec.Code, rec.Body.String())
 	}
 	// A suspended member's files are not handed out.
-	if err := a.setUserStatus(context.Background(), me, "suspended", ""); err != nil {
+	if err := a.setLocalStatus(context.Background(), me, "suspended", ""); err != nil {
 		t.Fatal(err)
 	}
 	if rec, out := signedMedia(h, "biohop", testSecret, "101", path); rec.Code != 403 || out.Error != "account_suspended" {

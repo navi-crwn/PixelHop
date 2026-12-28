@@ -88,14 +88,19 @@ func TestAlbumZip(t *testing.T) {
 }
 
 func TestZipEntryNames(t *testing.T) {
-	used := map[string]int{}
+	long := strings.Repeat("東京の海", 40) // 160 letters, 480 bytes
+	used := map[string]bool{}
 	got := []string{
 		zipEntryName(&db.Image{ID: "a1", Title: "../../etc/passwd", Ext: "png"}, used),
 		zipEntryName(&db.Image{ID: "a2", Title: "Beach", Ext: "jpg"}, used),
 		zipEntryName(&db.Image{ID: "a3", Title: "beach", Ext: "jpg"}, used),
 		zipEntryName(&db.Image{ID: "a4", OrigName: `C:\pics\cat.webp`, Ext: "webp"}, used),
+		zipEntryName(&db.Image{ID: "a5", Title: "beach (2)", Ext: "jpg"}, used),
+		zipEntryName(&db.Image{ID: "a6", Title: long, Ext: "jpg"}, used),
+		zipEntryName(&db.Image{ID: "a7", Title: long, Ext: "jpg"}, used),
 	}
-	want := []string{"_.._etc_passwd.png", "Beach.jpg", "beach (2).jpg", "cat.webp"}
+	cut := string([]rune(long)[:66])
+	want := []string{"_.._etc_passwd.png", "Beach.jpg", "beach (2).jpg", "cat.webp", "beach (2) (2).jpg", cut + ".jpg", cut + " (2).jpg"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("entry %d: %q, want %q", i, got[i], want[i])

@@ -48,6 +48,36 @@ func (d *DB) SetImageTags(ctx context.Context, id string, tags []string) error {
 	return err
 }
 
+// TidyTags rewrites the tags of files saved before 3.15.0, when a long tag could keep a dash at its end
+// ("my-long-tag-name-here---"), to the form CleanTags gives today. Filters, search, chips and counts all
+// compare the stored text, so one spelling in the table keeps them in step. It runs at every start and
+// finds nothing after the first.
+func (d *DB) TidyTags(ctx context.Context) error {
+	rows, err := d.QueryContext(ctx, `SELECT id,tags FROM images WHERE tags LIKE '%-,%'`)
+	if err != nil {
+		return err
+	}
+	old := map[string]string{}
+	for rows.Next() {
+		var id, v string
+		if err := rows.Scan(&id, &v); err != nil {
+			rows.Close()
+			return err
+		}
+		old[id] = v
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for id, v := range old {
+		if err := d.SetImageTags(ctx, id, splitTags(v)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (d *DB) ImageTags(ctx context.Context, id string) []string {
 	var v string
 	d.QueryRowContext(ctx, `SELECT tags FROM images WHERE id=?`, id).Scan(&v)

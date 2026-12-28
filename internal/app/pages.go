@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/navi-crwn/pixelhop/internal/i18n"
 )
 
 // Dedicated pages on PixelHop's own domain (U-07): about, features, FAQ,
@@ -37,7 +39,8 @@ var processStart = time.Now()
 func (a *App) status(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
-	d := statusData{Version: Version, Since: processStart.UTC().Format("2 Jan 2006 15:04 MST"), DBOK: a.db.PingContext(ctx) == nil}
+	lang, _, _ := requestLang(r)
+	d := statusData{Version: Version, Since: i18n.Locale{Lang: i18n.Get(lang)}.Date(processStart.Unix()) + processStart.UTC().Format(", 15:04 UTC"), DBOK: a.db.PingContext(ctx) == nil}
 	w.Header().Set("Cache-Control", "no-store")
 	if !d.DBOK {
 		w.Header().Set("Retry-After", strconv.Itoa(60))

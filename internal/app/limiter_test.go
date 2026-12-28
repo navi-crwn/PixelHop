@@ -135,6 +135,7 @@ func TestAIToolDailyLimitLastsADay(t *testing.T) {
 	}))
 	defer ai.Close()
 	a.cfg.RembgURL = ai.URL
+	a.cfg.APIWritesPerMinute, a.cfg.APIPerMinute = 0, 0 // this test is about the tools' own daily limit
 	u, key := member(t, a, "daily@example.com")
 	n := 0
 	post := func(lang string, img []byte) (int, string) {

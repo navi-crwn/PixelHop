@@ -42,7 +42,7 @@ func TestMeCarriesTheDashboardNumbers(t *testing.T) {
 	}
 	// The texts the script writes are in the browser catalog.
 	js := fetch(h, "/i18n/id.js").Body.String()
-	for _, key := range []string{"dash.files_sub", "dash.n_files", "album.n_images", "dash.n_videos", "dash.n_pdfs"} {
+	for _, key := range []string{"dash.n_files", "album.n_images", "dash.n_videos", "dash.n_pdfs"} {
 		if !strings.Contains(js, `"`+key+`"`) {
 			t.Errorf("browser catalog lacks %s", key)
 		}

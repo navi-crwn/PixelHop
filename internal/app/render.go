@@ -67,10 +67,10 @@ var startedAt = fmt.Sprint(time.Now().Unix())
 
 func loadPages(a *App) (*pages, error) {
 	funcs := template.FuncMap{
-		"bytes": humanBytes,
-		"dims":  humanDims,
-		"date":  func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006") },
-		"iso":   func(t int64) string { return time.Unix(t, 0).UTC().Format(time.RFC3339) },
+		"bytes":         humanBytes,
+		"dims":          humanDims,
+		"webhookStatus": webhookStatus,
+		"iso":           func(t int64) string { return time.Unix(t, 0).UTC().Format(time.RFC3339) },
 		// Pages load images by path, so they work under any host name;
 		// the absolute links people copy come from linksFor.
 		"direct": func(im *db.Image) string { return strings.TrimPrefix(a.directURL(im), a.cfg.LinkURL) },
@@ -218,7 +218,7 @@ func (a *App) renderPage(w http.ResponseWriter, r *http.Request, name string, p 
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "base", p); err != nil {
 		a.log.Error("render", "page", name, "err", err)
-		http.Error(w, "Something went wrong on our side.", http.StatusInternalServerError)
+		http.Error(w, a.tr(r, "Something went wrong on our side."), http.StatusInternalServerError)
 		return
 	}
 	h := w.Header()
@@ -257,7 +257,7 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	a.renderPage(w, r, "home", page{
 		Title: a.db.Setting(ctx, "seo_title", "Free image hosting with a built-in photo studio"),
 		Desc: a.db.Setting(ctx, "seo_description", "Drop an image, get a link. Strips GPS data, makes albums, works with ShareX. "+
-			"Edit, compress, convert, OCR and remove backgrounds right in your browser."),
+			"Edit, compress, convert and read text right in your browser."),
 		OGImage: a.cfg.BaseURL + "/static/img/social.jpg",
 		Data:    map[string]any{"Images": n, "Views": views},
 	})
@@ -265,7 +265,7 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) tools(w http.ResponseWriter, r *http.Request) {
 	a.renderPage(w, r, "tools", page{Title: "Photo studio", OCRLangs: joinLangs(a.ocrLanguages()),
-		Desc: "Compress, resize, crop, convert, read text (OCR), remove backgrounds, blur faces and pick colors, privately in your browser."})
+		Desc: "Compress, resize, crop, convert, read text (OCR), blur and pick colors in your browser. Members can also remove backgrounds and blur faces."})
 }
 
 func (a *App) batch(w http.ResponseWriter, r *http.Request) {
@@ -279,7 +279,10 @@ func (a *App) help(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) docs(w http.ResponseWriter, r *http.Request) {
-	a.renderPage(w, r, "docs", page{Title: "API & ShareX", Desc: a.tr(r, "Upload from scripts, apps and ShareX with the {site} API.", "site", a.cfg.SiteName)})
+	a.renderPage(w, r, "docs", page{Title: "API & ShareX", Desc: a.tr(r, "Upload from scripts, apps and ShareX with the {site} API.", "site", a.cfg.SiteName),
+		Data: map[string]any{"HopID": a.cfg.SSOEnabled(), "MaxKeys": a.cfg.APIMaxKeys, "Limits": a.apiLimits(), "MaxWebhooks": maxWebhooks, "TrashDays": trashDays,
+			"ChunksPerMinute": chunksPerMinute, "ChunksPerHour": chunksPerHour, "RefusedPerMinute": refusedPerMinute,
+			"MaxSizes": maxVariants, "EmbedMax": embedMax}})
 }
 
 func (a *App) legal(w http.ResponseWriter, r *http.Request) {
@@ -294,7 +297,7 @@ func (a *App) notFound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/") {
-		apiError(w, http.StatusNotFound, "not found")
+		apiError(w, http.StatusNotFound, a.tr(r, "not found"))
 		return
 	}
 	a.renderPage(w, r, "error", page{Title: "Not found", NoIndex: true, Status: http.StatusNotFound, Data: map[string]any{
@@ -310,7 +313,7 @@ func (a *App) fail(w http.ResponseWriter, r *http.Request, code int, msg string)
 }
 
 func (a *App) serverError(w http.ResponseWriter, r *http.Request, err error) {
-	a.log.Error("server error", "path", r.URL.Path, "err", err)
+	a.log.Error("server error", "path", logPath(r.URL.Path), "err", err)
 	a.fail(w, r, http.StatusInternalServerError, a.tr(r, "Something went wrong on our side. Please try again in a moment."))
 }
 

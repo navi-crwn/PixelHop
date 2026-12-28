@@ -2,7 +2,7 @@
 
 # PixelHop
 
-Hosting gambar open source dalam satu program Go. PixelHop menghapus lokasi GPS dan detail kamera dari foto sebelum ada yang melihatnya. Studio fotonya berjalan di browser, jadi foto tetap ada di perangkatmu sampai kamu mengunggahnya.
+Hosting gambar open source dalam satu program Go. PixelHop menghapus lokasi GPS dan detail kamera dari foto sebelum ada yang melihatnya. Sebagian besar alat studio fotonya berjalan di browser, jadi foto tetap ada di perangkatmu sampai kamu mengunggahnya.
 
 Tersedia di [pixel.hel.ink](https://pixel.hel.ink). Tautan pendek memakai [p.hel.ink](https://p.hel.ink).
 
@@ -31,7 +31,7 @@ Tersedia di [pixel.hel.ink](https://pixel.hel.ink). Tautan pendek memakai [p.hel
 - Menerima gambar, video, dan PDF lewat seret dan lepas, tempel, pilih file, atau tautan, lalu memberi setiap file tautan pendek yang mudah dibaca, misalnya `beach-sunset-x7Kp2Q`.
 - Menghapus metadata tersembunyi dari foto dan video (apa tepatnya untuk tiap jenis file ada di [Apa yang dihapus](#what-gets-removed)).
 - Menggabungkan beberapa file menjadi album dengan satu tautan.
-- Punya studio foto yang mengompres, mengubah ukuran, memotong, mengonversi, memburamkan, membaca teks, dan menghapus latar belakang di browser.
+- Punya studio foto yang mengompres, mengubah ukuran, memotong, mengonversi, memburamkan, dan membaca teks di browser. Penghapusan latar belakang dan tiga alat lain berjalan di servermu.
 - Berjalan sebagai satu file statis dengan SQLite bawaan. Tidak perlu PHP, Python, MySQL, atau cron. Gambar disimpan di disk atau di bucket apa pun yang kompatibel dengan S3.
 
 Cocok untuk orang yang membagikan tangkapan layar dan foto di obrolan, forum, atau GitHub, yang ingin tujuan [ShareX](https://getsharex.com) yang dikendalikan sendiri, atau yang peduli pada apa yang dibocorkan sebuah foto.
@@ -62,7 +62,7 @@ Dari hasil clone, jalankan `./install.sh`. Nanti, `./update.sh` menarik versi ba
 
 Kamu juga bisa memasang secara manual.
 
-**Biner** (Linux, macOS, dan Windows, amd64 dan arm64, di halaman [Releases](../../releases)):
+**Biner** (Linux dan macOS untuk amd64 dan arm64, Windows untuk amd64, di halaman [Releases](../../releases)):
 
 ```bash
 curl -L -o pixelhop https://github.com/navi-crwn/pixelhop/releases/latest/download/pixelhop-linux-amd64
@@ -78,7 +78,7 @@ docker run -d --name pixelhop -p 8080:8080 \
   -v pixelhop:/data ghcr.io/navi-crwn/pixelhop:latest
 ```
 
-Image ini berjalan sebagai pengguna non-root 65532, jadi volume data harus bisa ditulis oleh pengguna itu. Repositori juga punya [`docker-compose.yml`](docker-compose.yml) yang membaca file `.env` (salin `.env.example`) dan menyimpan data di `./data`.
+Image ini berjalan sebagai pengguna non-root 65532. Volume bernama seperti di atas langsung bisa dipakai, sedangkan folder milikmu sendiri harus bisa ditulis oleh pengguna itu. Repositori juga punya [`docker-compose.yml`](docker-compose.yml) yang membaca file `.env` (salin `.env.example`) dan menyimpan data di `./data`. Jalankan `mkdir -p data && sudo chown 65532:65532 data` sebelum pertama kali dinyalakan.
 
 **Dari kode sumber** (Go 1.27 atau lebih baru):
 
@@ -89,7 +89,7 @@ make build && ./pixelhop
 
 Buka `http://localhost:8080` dan buat akun. Akun pertama menjadi admin. Kamu juga bisa membuatnya lewat baris perintah: `pixelhop user add kamu@example.com --admin`.
 
-Video dan PDF hanya diproses jika `ffmpeg`, `ffprobe`, dan Ghostscript (`gs`) terpasang di server. Tanpa semuanya itu, file disimpan apa adanya. Image Docker tidak berisi satu pun dari alat itu, jadi pasang di host atau buat image sendiri jika kamu menyimpan video atau PDF. Foto HEIC dan AVIF, keluaran WebP dan AVIF dari URL ubah ukuran, dan alat studio di sisi server membutuhkan [`tools/ai-server.py`](tools/ai-server.py) yang opsional.
+Video dan PDF diproses dengan `ffmpeg`, `ffprobe`, dan Ghostscript (`gs`) jika terpasang di server. Tanpa `ffmpeg` dan `ffprobe`, lokasi dan data tersembunyi lain di video tetap dihapus, tetapi video tidak punya gambar pratinjau dan tidak dikecilkan. Tanpa `gs`, PDF disimpan apa adanya. Image Docker tidak berisi satu pun dari alat itu, jadi pasang di host atau buat image sendiri jika kamu menyimpan video atau PDF. Foto HEIC dan AVIF, keluaran WebP dan AVIF dari URL ubah ukuran, dan alat studio di sisi server membutuhkan [`tools/ai-server.py`](tools/ai-server.py) yang opsional.
 
 <a id="what-gets-removed"></a>
 
@@ -97,15 +97,17 @@ Video dan PDF hanya diproses jika `ffmpeg`, `ffprobe`, dan Ghostscript (`gs`) te
 
 PixelHop bekerja pada struktur file dan menyalin data gambar terkompresi apa adanya, sehingga kualitasnya tidak berubah.
 
+Gambar yang disimpan oleh versi 3.15 atau lebih lama mungkin masih membawa gambar kedua yang ditaruh ponsel di belakang gambar pertama, lengkap dengan lokasinya sendiri, dan video masih menyimpan lokasinya jika server tidak punya `ffmpeg`. Jalankan `pixelhop clean-media` satu kali untuk menghapusnya (dengan Docker: `docker exec pixelhop /pixelhop clean-media`). `--dry-run` hanya menghitung. Server boleh tetap berjalan dan semua tautan tetap sama.
+
 | File | Yang terjadi |
 |---|---|
-| JPEG | EXIF (GPS, merek dan model kamera, nomor seri, tanggal pengambilan), XMP, IPTC, dan komentar dihapus. Profil warna dan segmen lain tetap ada. Foto yang EXIF-nya menyatakan terputar akan ditegakkan dan disimpan ulang sebagai JPEG dengan kualitas 92, tanpa profil warna. Ini satu-satunya kasus ketika piksel dikodekan ulang. |
-| PNG | Potongan teks, potongan EXIF, dan waktu modifikasi dihapus. Profil warna tetap ada. |
-| WebP | EXIF dan XMP dihapus dari file yang diperluas. File WebP sederhana tidak membawa metadata. |
+| JPEG | EXIF (GPS, merek dan model kamera, nomor seri, tanggal pengambilan), XMP, IPTC, dan komentar dihapus, begitu juga semua yang tidak diperlukan untuk menampilkan gambar: catatan pembuat kamera, serta gambar atau klip kedua yang ditaruh ponsel di belakang gambar pertama. Profil warna tetap ada. Foto yang EXIF-nya menyatakan terputar akan ditegakkan dan disimpan ulang sebagai JPEG dengan kualitas 92. Ini satu-satunya kasus ketika piksel dikodekan ulang. |
+| PNG | Hanya yang diperlukan untuk menampilkan gambar yang disimpan, termasuk animasi dan profil warna. Teks, EXIF, waktu modifikasi, bagian yang tidak dikenal, dan apa pun di belakang gambar dihapus. |
+| WebP | Hanya yang diperlukan untuk menampilkan gambar yang disimpan, termasuk animasi dan profil warna. EXIF, XMP, bagian yang tidak dikenal, dan apa pun di belakang gambar dihapus. |
 | GIF | Disimpan apa adanya. Tidak ada yang dihapus. |
 | BMP | Dikonversi ke PNG. |
 | HEIC, AVIF | Jika layanan AI disiapkan, dikonversi menjadi JPEG atau PNG tegak tanpa metadata. Jika tidak, unggahan ditolak. |
-| Video (MP4, MOV, 3GP, WebM, MKV) | Jika `ffmpeg` terpasang, lokasi, tanggal, kamera, dan tag encoder dihapus tanpa pengodean ulang. Hanya trek video pertama dan trek audio pertama yang dipertahankan. Setelah itu tugas latar belakang mengecilkan video ke H.264 dan AAC, paling besar 1280 piksel pada sisi panjang dan 30 frame per detik. Tanpa `ffmpeg`, file disimpan apa adanya. |
+| Video (MP4, MOV, 3GP, WebM, MKV) | Lokasi, tanggal, kamera, dan tag encoder dihapus tanpa pengodean ulang, begitu juga trek yang bukan gambar atau suara. Jika `ffmpeg` terpasang, hanya trek video pertama dan trek audio pertama yang dipertahankan, lalu tugas latar belakang mengecilkan video ke H.264 dan AAC, paling besar 1280 piksel pada sisi panjang dan 30 frame per detik. |
 | PDF | Jika Ghostscript terpasang, file ditulis ulang agar lebih kecil, dan salinan yang lebih kecil dipakai bila menghemat minimal 10%. Properti dokumen seperti judul dan penulis tidak dihapus. Tanpa Ghostscript, file disimpan apa adanya. |
 
 Setelah unggahan, halaman menyebutkan jenis data apa yang dihapus. Pemeriksaannya berdasarkan jenis (lokasi GPS, detail kamera, tanggal pengambilan, perangkat lunak penyunting, XMP, IPTC, komentar, teks tersemat). Nilainya tidak pernah dibaca.
@@ -114,9 +116,10 @@ Setelah unggahan, halaman menyebutkan jenis data apa yang dihapus. Pemeriksaanny
 
 Berbagi:
 - Setiap file mendapat tautan langsung, tautan halaman, Markdown, HTML, BBCode, dan kode QR, serta tag Open Graph agar pratinjau tampil benar di Discord, X, dan WhatsApp.
-- Album dari beberapa file, dengan judul, deskripsi, sampul, dan urutan yang bisa diubah kemudian. Album bisa disematkan di situs lain dengan iframe (`/a/{id}/embed`).
-- Seluruh album bisa diunduh sebagai satu file ZIP. Pemilik mendapat semua file, sedangkan pengunjung hanya mendapat file yang bisa dibuka siapa pun yang punya tautannya. Tempat sampah punya tombol Pulihkan semua, dan File saya menampilkan tag setiap file sebagai chip yang bisa diklik untuk menyaring.
+- Album dari beberapa file, dengan judul, deskripsi, sampul, dan urutan yang bisa diubah kemudian. Album bisa disematkan di situs lain dengan iframe (`/a/{id}/embed`), yang menampilkan 60 thumbnail pertamanya.
+- Seluruh album bisa diunduh sebagai satu file ZIP. File yang tidak bisa dibaca dicatat di MISSING.txt di dalam ZIP. Pemilik mendapat semua file, sedangkan pengunjung hanya mendapat file yang bisa dibuka siapa pun yang punya tautannya. Tempat sampah punya tombol Pulihkan semua, dan File saya menampilkan tag setiap file sebagai chip yang bisa diklik untuk menyaring.
 - Salin semua tautan sebuah album atau unggahan massal dalam satu format dengan satu klik.
+- Setelah masuk, kamu bisa menambahkan nomor tiket dan catatan untuk moderator pada unggahan. Pengunjung tidak pernah melihatnya.
 - Kedaluwarsa setelah 10 menit, 1 jam, 1 hari, 7 hari, 30 hari, atau 90 hari.
 - Setiap file bisa tidak terdaftar (bawaan), hanya untukmu, atau dilindungi kata sandi. File bisa diberi peringatan konten (sensitif atau dewasa); pengunjung mengonfirmasi dulu sebelum melihatnya. Pemilik bisa melarang gambarnya disematkan di situs lain.
 - Tag, pencarian, dan filter tag di dasbor. File yang dihapus menunggu di tempat sampah selama 7 hari.
@@ -125,18 +128,18 @@ Berbagi:
 - Profil publik di `/u/username`, oEmbed, dan sitemap.
 
 Akun:
-- Tamu bisa mengunggah (bawaan sampai 20 MB per file, 25 file per hari per alamat, dan 10 gambar per album) dan mendapat tautan hapus pribadi untuk setiap file, yang juga diingat browser.
-- Anggota mendapat galeri dengan pencarian, pengurutan, penggantian nama, dan aksi massal, kuota penyimpanan (bawaan 128 MB), kartu panduan awal, dan ekspor ZIP semua file yang diunggah.
+- Tamu bisa mengunggah (bawaan sampai 20 MB per file, 25 file per hari per alamat, dan 10 gambar per album) dan mendapat tautan hapus pribadi untuk setiap file, yang juga diingat browser. File tamu bawaannya dihapus setelah 30 hari. Tamu yang masuk di browser yang sama bisa memindahkan file itu ke akunnya.
+- Anggota mendapat galeri dengan pencarian, pengurutan, penggantian nama, dan aksi massal, kuota penyimpanan (bawaan 128 MB), kartu panduan awal, dan ekspor ZIP semua file yang diunggah, kecuali yang ada di tempat sampah.
 - Pengaturan menampilkan tempat kamu masuk, bisa mengeluarkanmu dari semua tempat lain, dan mengelola kunci API, webhook, profil, dan penghapusan akun.
-- Masuk dengan email dan kata sandi, Google, atau akun HEL.ink (hub HOP ID), semuanya opsional. Tanpa `HELINK_URL`, PixelHop tidak pernah menghubungi HEL.ink. Cloudflare Turnstile bisa melindungi formulir masuk dan daftar.
+- Masuk dengan email dan kata sandi atau dengan Google. Jika `HELINK_URL` diisi, HOP ID (hub HEL.ink) menjadi satu-satunya cara masuk. Tanpa itu PixelHop tidak pernah menghubungi hub, dan Cloudflare Turnstile bisa melindungi formulir masuk dan daftar.
 
 Studio:
-- Di browser: kompres, ubah ukuran, potong, konversi (JPG, PNG, WebP, dan AVIF jika browser bisa mengodekannya), atur dan putar, buramkan dan pikselkan, tanda air, palet warna, kode QR, teks dari gambar (OCR, 30 bahasa, sampai lima sekaligus), dan hapus latar belakang. Tidak ada yang diunggah sampai kamu menekan Unggah hasil.
+- Di browser: kompres, ubah ukuran, potong, konversi (JPG, PNG, WebP, dan AVIF jika browser bisa mengodekannya), atur dan putar, buramkan dan pikselkan, tanda air, palet warna, dan teks dari gambar (OCR, bahasa Inggris; sampai 30 bahasa jika kamu memasangnya, lima sekaligus). Studio juga membuka file SVG dan gambar yang sudah kamu unggah. Tidak ada yang diunggah sampai kamu menekan Unggah hasil.
 - Batch: ubah ukuran, konversi, beri tanda air, atau jalankan langkah AI pada sekumpulan gambar, lalu unduh satu ZIP atau unggah sebagai album.
 - Di server, untuk pengguna yang masuk, jika kamu menjalankan `tools/ai-server.py`: hapus latar belakang, buramkan wajah otomatis, penghapus ajaib, dan pembesaran 2x. Satu gambar per kali, dengan batas harian, dan tidak ada yang disimpan.
 
 Untuk pengembang:
-- REST API dengan kunci bearer. Kunci bisa dibatasi hanya untuk mengunggah.
+- REST API dengan kunci bearer. Kunci bisa dibatasi hanya untuk mengunggah. Anggota yang punya HOP ID membuat kuncinya di sana (diawali `hlk_`), dan satu kunci bisa dipakai di beberapa aplikasi HOP. Akun tanpa HOP ID membuat kunci `ph_` di Pengaturan.
 - File konfigurasi ShareX yang dibuat di Pengaturan, dan konfigurasi ShareX dari PixelHop 2 tetap berfungsi.
 - Webhook untuk `image.uploaded` dan `image.deleted`, ditandatangani dengan HMAC-SHA256 pada header `X-PixelHop-Signature`.
 - Pengunggah baris perintah di dalam program yang sama: `pixelhop push *.png --format markdown`.
@@ -152,11 +155,11 @@ Menjalankannya:
 Keamanan:
 - Kata sandi memakai Argon2id. Kunci API dan token sesi disimpan sebagai hash.
 - Formulir dilindungi dari kiriman lintas situs, dan Content Security Policy yang ketat dikirim.
-- "Unggah dari tautan" memeriksa alamat hasil resolusi untuk setiap koneksi, sehingga tidak bisa diarahkan ke jaringan privat. Gambar yang sangat besar ditolak berdasarkan headernya, sebelum didekode. Unggahan dibatasi lajunya, dan IP klien hanya diambil dari proxy yang kamu daftarkan.
+- "Unggah dari tautan" memeriksa alamat hasil resolusi untuk setiap koneksi, sehingga tidak bisa diarahkan ke jaringan privat. Gambar yang sangat besar ditolak berdasarkan headernya, sebelum didekode. Unggahan dibatasi lajunya, dan IP klien hanya diambil dari proxy yang kamu daftarkan. Pengunjung IPv6 dihitung per /64, yaitu blok milik satu sambungan.
 - File yang diturunkan moderator tidak bisa diunggah lagi, karena SHA-256-nya diingat.
 - Cara unggahan diproses dan bagaimana server tetap stabil di bawah beban: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Sejarah di balik versi 3: [AUDIT.md](AUDIT.md). Untuk melaporkan kerentanan, baca [SECURITY.md](SECURITY.md).
 
-Moderasi: halaman admin bawaan dihapus di 3.7.0. Setiap halaman punya tombol Laporkan. Antrean laporan, menyembunyikan dan menghapus konten, blokir IP, aksi akun, pengaturan saat berjalan, dan bilah pengumuman ditangani pusat kendali HOP, yang berbicara dengan PixelHop lewat API `/hop/*` bertanda tangan (HOP App Protocol). Pusat kendali dipakai bersama masuk lewat HEL.ink, ditandatangani dengan `HELINK_SSO_SECRET`, dan pemanggil yang diizinkan tercantum di `HOP_ADMIN_CLIENTS` (bawaan `imperium,helink`). Setiap perubahan yang dibuat dengan cara itu dicatat di tabel `hop_audit`. Pusat kendali itu sendiri bersifat privat milik proyek HOP. Instalasi mandiri punya tombol Laporkan, perintah `pixelhop user` (`add`, `passwd`, `admin`, `merge`), dan hak tambahan peran admin lewat API, tetapi tidak punya layar untuk antrean laporan.
+Moderasi: halaman admin bawaan dihapus di 3.7.0. Setiap halaman file punya tombol Laporkan. Antrean laporan, menyembunyikan dan menghapus konten, blokir IP, aksi akun, pengaturan saat berjalan, dan bilah pengumuman ditangani pusat kendali HOP, yang berbicara dengan PixelHop lewat API `/hop/*` bertanda tangan (HOP App Protocol). Pusat kendali dipakai bersama masuk lewat HEL.ink, ditandatangani dengan `HELINK_SSO_SECRET`, dan pemanggil yang diizinkan tercantum di `HOP_ADMIN_CLIENTS` (bawaan `imperium,helink`). Setiap perubahan yang dibuat dengan cara itu dicatat di tabel `hop_audit`. Pusat kendali itu adalah [Imperium](https://github.com/navi-crwn/Imperium). Instalasi mandiri punya tombol Laporkan, perintah `pixelhop user` (`add`, `passwd`, `admin`, `merge`), dan hak tambahan peran admin lewat API, tetapi tidak punya layar untuk antrean laporan.
 
 ## Pengaturan
 
@@ -178,21 +181,26 @@ Pengaturan berupa variabel lingkungan, semuanya opsional. [`.env.example`](.env.
 | `PIXELHOP_DEFAULT_QUOTA_MB` | `128` | Penyimpanan untuk setiap akun baru; akun yang sudah ada tetap dengan kuotanya |
 | `PIXELHOP_REGISTRATION` | `true` | Izinkan akun baru |
 | `PIXELHOP_READ_ONLY` | `false` | Hentikan unggahan untuk pemeliharaan |
-| `PIXELHOP_TRUSTED_PROXIES` | - | `cloudflare`, atau IP atau CIDR reverse proxy-mu |
+| `PIXELHOP_TRUSTED_PROXIES` | - | IP atau CIDR reverse proxy-mu, atau `cloudflare` jika Cloudflare tersambung langsung ke PixelHop |
 | `PIXELHOP_STORAGE`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `local` | `local` atau `s3`; penyimpanan S3 membutuhkan empat lainnya |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | - | Masuk dengan Google |
 | `HELINK_URL`, `HELINK_SSO_SECRET` | - | Masuk dengan akun HEL.ink. Rahasianya minimal 32 karakter dan sama dengan `PIXELHOP_SSO_SECRET` di `.env` HEL.ink |
 | `PIXELHOP_CONTROL_URL` | - | Alamat pusat kendali HOP; admin yang membuka `/admin` diarahkan ke sana |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile pada formulir masuk dan daftar. Saat akun HEL.ink aktif, formulir ini menolak setiap percobaan tanpa kunci tersebut |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile pada formulir masuk dan daftar milik PixelHop sendiri. Tidak dipakai jika `HELINK_URL` diisi, karena formulir itu tidak ditampilkan |
 | `PIXELHOP_REMBG_URL` | - | Alamat `tools/ai-server.py`, misalnya `http://127.0.0.1:7001` |
+| `PIXELHOP_REMBG_PER_DAY` | `30` | Penghapusan latar belakang per anggota per hari. Pemburaman wajah (100), penghapus (30), dan pembesaran (10) punya batas tetap |
+| `PIXELHOP_STORE_CLIENTS`, `HOP_STORE_SECRET_<APP>` | - | Aplikasi yang boleh menyimpan file ke pustaka anggota (“Save to PixelHop” di FileHop), masing-masing dengan rahasia sendiri minimal 32 karakter |
+| `HOP_API_MAX_KEYS` | `10` | Kunci API per akun yang dibuat di situs ini. Akun yang sudah punya lebih tetap menyimpannya |
+| `HOP_API_PER_MINUTE`, `HOP_API_PER_HOUR` | `60`, `600` | Permintaan API per akun, semua kuncinya digabung (0 = tanpa batas) |
+| `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | Dari jumlah itu, unggahan dan perubahan |
 
 Rahasia HEL.ink juga bisa bernama `HOP_SSO_SECRET_PIXELHOP` atau `HOP_SSO_SECRET`. Saat merotasi, rahasia lama tetap diterima lewat `HELINK_SSO_SECRET_PREV` (atau `HOP_SSO_SECRET_PREV`).
 
 ### Reverse proxy, layanan, dan cadangan
 
-- [`deploy/nginx.conf`](deploy/nginx.conf) adalah contoh reverse proxy. Setel `PIXELHOP_TRUSTED_PROXIES=127.0.0.1` agar PixelHop memercayai `X-Forwarded-For` dari nginx, dan tambahkan `cloudflare` jika Cloudflare ada di depan.
+- [`deploy/nginx.conf`](deploy/nginx.conf) adalah contoh reverse proxy. Setel `PIXELHOP_TRUSTED_PROXIES=127.0.0.1` agar PixelHop memercayai `X-Forwarded-For` dari nginx. Jika ada Cloudflare di depan nginx, tidak perlu apa-apa lagi: PixelHop melihat bahwa Cloudflare yang tersambung dan mengambil alamat pengunjung dari `CF-Connecting-IP`. Header itu diabaikan jika datang dari pihak lain.
 - [`deploy/pixelhop.service`](deploy/pixelhop.service) adalah unit systemd yang diperkeras. [`deploy/pixelhop-ai.service`](deploy/pixelhop-ai.service) menjalankan layanan AI opsional, yang membutuhkan `rembg`, `opencv-python-headless`, dan `onnxruntime` (lihat bagian atas [`tools/ai-server.py`](tools/ai-server.py)).
-- Untuk mencadangkan, salin folder data, atau jalankan `sqlite3 data/pixelhop.db ".backup copy.db"` saat PixelHop berjalan. `./update.sh` membuat salinan seperti itu di `backups/` sebelum setiap pembaruan.
+- Untuk mencadangkan, salin folder data, atau jalankan `sqlite3 data/pixelhop.db ".backup copy.db"` saat PixelHop berjalan. `./update.sh` membuat salinan seperti itu di `backups/` sebelum setiap pembaruan. Jika salinan tidak bisa dibuat, pembaruan berhenti; `--no-backup` melanjutkan tanpa salinan.
 
 ## Cara memakainya
 
@@ -202,12 +210,12 @@ Rahasia HEL.ink juga bisa bernama `HOP_SSO_SECRET_PIXELHOP` atau `HOP_SSO_SECRET
 
 Tekan `?` di halaman mana pun untuk melihat pintasan keyboard.
 
-**ShareX.** Buka Pengaturan, Kunci API, buat kunci, lalu tekan Unduh konfigurasi ShareX dengan kunci ini dan buka filenya.
+**ShareX.** Buka Pengaturan, Kunci API, lalu buat kunci. Jika kamu punya HOP ID, tombolnya membuka HOP ID: tempel kunci dari sana di bagian Konfigurasi ShareX dengan kuncimu, lalu tekan Unduh. Tanpa HOP ID, tekan Unduh konfigurasi ShareX dengan kunci ini. Setelah itu buka filenya.
 
 **Baris perintah.** Program `pixelhop` yang sama mengunggah ke server PixelHop mana pun. `pixelhop login` menyimpan alamat dan kunci di `~/.config/pixelhop/client.json`; `PIXELHOP_SERVER` dan `PIXELHOP_KEY` menimpanya.
 
 ```bash
-pixelhop login --server https://pixel.hel.ink --key ph_yourkey
+pixelhop login --server https://pixel.hel.ink --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ```
 
@@ -218,15 +226,15 @@ pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ## API
 
 ```bash
-curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
+curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
 ```
 
 | Endpoint | Fungsi |
 |---|---|
-| `POST /api/v1/upload` | Unggah file (`file`, bisa berulang) atau tautan (`url`). Opsi: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` menjaga nama file tetap di luar tautan), `title`, `alt`, `album_id`, `album` (`force` atau `0`), `listed`, `content_warning` (`sensitive` atau `adult`), `warning_reason` |
-| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Mengunggah file besar dalam potongan 8 MB |
-| `GET /api/v1/images` | Gambarmu (`page`, `limit`, `q`, `sort`) |
-| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Membaca, mengubah, atau menghapus satu gambar. `PATCH` menerima `title`, `alt`, `listed`, `visibility` (`unlisted`, `private`, atau `password` beserta `password`), `tags`, `content_warning`, dan `warning_reason`. `DELETE` memindahkan file milikmu ke tempat sampah; tambahkan `?permanent=1` untuk menghapusnya permanen |
+| `POST /api/v1/upload` | Unggah file (`file`, bisa berulang) atau tautan (`url`). Opsi: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` menjaga nama file tetap di luar tautan), `title`, `note`, `alt`, `album_id`, `album` (`force` atau `0`), `listed`, `content_warning` (`sensitive` atau `adult`), `warning_reason` |
+| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Mengunggah file besar dalam potongan 8 MB. Unggahan yang belum selesai disimpan 6 jam, juga setelah server dinyalakan ulang |
+| `GET /api/v1/images` | Gambarmu (`page`, `limit`, `q`, `sort`, `kind`, `not_album`) |
+| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Membaca, mengubah, atau menghapus satu gambar. `PATCH` menerima `title`, `alt`, `listed`, `visibility` (`unlisted`, `private`, atau `password` beserta `password`), `tags`, `content_warning`, dan `warning_reason`. `DELETE` memindahkan file milikmu ke tempat sampah (diulang: tidak ada yang berubah); tambahkan `?permanent=1` untuk menghapusnya permanen |
 | `POST /api/v1/images/{id}/restore` | Mengembalikan file dari tempat sampah |
 | `GET /api/v1/images/{id}/stats` | Tayangan per hari dan situs perujuk |
 | `GET`, `POST /api/v1/albums` / `GET`, `PATCH`, `DELETE /api/v1/albums/{id}` | Mendaftar, membuat, membaca, mengedit, dan menghapus album |
@@ -239,7 +247,7 @@ curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.
 | `GET /i/{id}.jpg?w=&h=&fit=&format=&q=` | Salinan berukuran lain, dibuat sekali lalu disimpan di cache. `format=webp` dan `avif` membutuhkan layanan AI |
 | `GET /oembed?url=...` | oEmbed untuk halaman gambar |
 
-Setiap jawaban berbentuk `{"success": true, "data": ...}` atau `{"success": false, "error": "..."}`. Referensi lengkap ada di [`/docs`](https://pixel.hel.ink/docs) pada server PixelHop mana pun.
+Setiap jawaban berbentuk `{"success": true, "data": ...}` atau `{"success": false, "error": "..."}`. Secara bawaan, satu akun boleh mengirim 60 permintaan per menit dan 600 per jam, termasuk paling banyak 30 dan 300 unggahan atau perubahan, semua kuncinya digabung. Header `RateLimit-*` menunjukkan sisanya, dan jawaban 429 memberi tahu kapan bisa mencoba lagi. Pemakaian situs lewat browser tidak dihitung. Referensi lengkap ada di [`/docs`](https://pixel.hel.ink/docs) pada server PixelHop mana pun.
 
 <a id="upgrading"></a>
 
@@ -267,6 +275,7 @@ internal/db/      skema SQLite, migrasi, dan kueri
 internal/imaging/ pengenalan jenis, penghapusan metadata, thumbnail
 internal/storage/ disk lokal, S3 (penanda tangan SigV4 sendiri), URL lama
 internal/netsafe/ pengambilan aman dari SSRF untuk "Unggah dari tautan"
+internal/video/   penghapusan metadata video jika ffmpeg tidak ada
 web/              templat, skrip, dan sembilan file bahasa, tertanam di dalam biner
 docs/             situs GitHub Pages dan gambar README
 scripts/          skrip bantu (gambar README, data changelog, pemeriksaan keluarga HOP)
@@ -274,7 +283,7 @@ tools/            layanan AI opsional
 deploy/           contoh nginx dan systemd
 ```
 
-`make test` menjalankan `go vet` dan pengujian, dan `make build` membuat `./pixelhop`. `scripts/readme-images.mjs` merender ulang tangkapan layar README dari instans yang berjalan (lihat komentar di awal file). `python3 scripts/build-changelog.py --repo PixelHop` membangun ulang `web/changelog.json`, data di balik halaman `/changelog`, dari `CHANGELOG.md` (bahasa yang mudah dipahami, satu entri per versi); perintah ini tidak butuh jaringan maupun `gh`, dan `make check-changelog` gagal bila berkasnya tidak mudah dipahami atau tidak terbaru.
+`make test` menjalankan `go vet` dan pengujian, dan `make build` membuat `./pixelhop`. Setelah itu `node --test tests/browser.mjs` memeriksa halaman di Chrome (perlu `playwright-core`; lihat bagian atas file). `scripts/readme-images.mjs` merender ulang tangkapan layar README dari instans yang berjalan (lihat komentar di awal file). `python3 scripts/build-changelog.py --repo PixelHop` membangun ulang `web/changelog.json`, data di balik halaman `/changelog`, dari `CHANGELOG.md` (bahasa yang mudah dipahami, satu entri per versi); perintah ini tidak butuh jaringan maupun `gh`, dan `make check-changelog` gagal bila berkasnya tidak mudah dipahami atau tidak terbaru.
 
 ## FAQ
 
@@ -290,7 +299,7 @@ Bisa. Setel `PIXELHOP_GUEST_UPLOADS=false` atau `PIXELHOP_REGISTRATION=false`. D
 
 <details><summary>Seberapa besar kebutuhannya?</summary>
 
-Server kecil sudah cukup. Proses `pixelhop` yang baru dimulai memakai sekitar 16 MB memori dalam pengujian di macOS, dan biner rilisnya berukuran 16 sampai 17 MB. Gambar besar didekode beberapa saja sekaligus, sehingga lonjakan unggahan tidak bisa menghabiskan seluruh memori.
+Server kecil sudah cukup. Proses `pixelhop` yang baru dimulai memakai sekitar 60 MB memori di Linux, dan programnya sendiri berukuran sekitar 26 MB. Sebelum membuka gambar, PixelHop menghitung dari kepala file berapa memori yang dibutuhkan. Semua yang terbuka bersamaan berbagi sekitar 770 MB; yang tidak muat menunggu paling lama 45 detik, lalu diminta mencoba lagi. Jadi siapkan 1 GB untuk server yang ramai, dan tambah 6,4 MB untuk setiap megapiksel di atas 80 kalau kamu menaikkan `PIXELHOP_MAX_MEGAPIXELS`.
 </details>
 
 ## Hosting sendiri
@@ -306,7 +315,7 @@ Semua yang dibutuhkan PixelHop ada di repositori publik: tanpa repositori privat
 
 - **Urutan pemasangan**: `./install.sh` menanyakan apakah PixelHop bergabung ke hub HOP yang sudah berjalan (`--hub existing`) atau memasang [hub](https://github.com/navi-crwn/HEL.ink) bersama PixelHop (`--hub new`). Memasang PixelHop saja tanpa hub tidak ditawarkan lagi.
 - **Pengaturan minimum**: `PIXELHOP_BASE_URL`; dengan hub: `HELINK_URL`, `HELINK_SSO_SECRET`; dengan Imperium: `PIXELHOP_CONTROL_URL`.
-- **Sendiri atau dalam keluarga**: PixelHop berjalan sendiri dengan akunnya sendiri. Dengan hub, orang juga bisa masuk dengan HOP ID dan keluar dari semua aplikasi sekaligus.
+- **Sendiri atau dalam keluarga**: PixelHop berjalan sendiri dengan akunnya sendiri. Dengan hub, HOP ID menjadi satu-satunya cara masuk, dan orang bisa keluar dari semua aplikasi sekaligus.
 - **Tanpa Imperium**: `/admin` hanya menampilkan pemberitahuan. Gunakan `pixelhop user add` dan API bertanda tangan `/hop/*` (akun pertama menjadi admin).
 <!-- self-hosting:end -->
 

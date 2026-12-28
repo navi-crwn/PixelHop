@@ -21,7 +21,7 @@
   var undo = [];           // undo stack of canvases
   var original = null;     // first loaded canvas, for "start over"
   var srcName = 'image', srcType = 'image/png', srcSize = 0;
-  var out = { type: null, quality: 0.82 }; // export settings (null type = same as source)
+  var out = { type: null, quality: 0.82, auto: false }; // export settings (null type = same as source; auto: Compress chose it, not the person)
   var tool = null, overlay = null;
 
   // ---------- loading ----------
@@ -39,12 +39,12 @@
     window.phBitmap(blob, { imageOrientation: 'from-image' }, name).then(function (bmp) {
       cur = canvasFrom(bmp); original = clone(cur); undo = [];
       srcName = (name || 'image').replace(/\.[a-z0-9]+$/i, ''); srcType = window.phIsSvg(blob, name) ? 'image/png' : blob.type; srcSize = blob.size;
-      out.type = null;
-      show(); busy(false);
+      out.type = null; out.auto = false;
+      busy(false); show();
       $('#st-export').classList.remove('hide');
       $('#st-uploaded').classList.add('hide');
       if (!tool) pick(location.hash.slice(1) || 'compress'); else pick(tool.id);
-    }).catch(function () { busy(false); toast('This image could not be opened', true); });
+    }).catch(function () { busy(job ? job.text : false); toast('This image could not be opened', true); });
   }
 
   $('#st-open').addEventListener('click', function () { $('#st-file').click(); });
@@ -63,12 +63,13 @@
   });
   var src = new URLSearchParams(location.search).get('src');
   if (src && /^[A-Za-z0-9_-]+$/.test(src)) {
-    fetch('/i/' + src + '.img?download').then(function (r) { if (!r.ok) throw 0; return r.blob(); })
+    window.phFetch('/i/' + src + '.img?download').then(function (r) { if (!r.ok) throw 0; return r.blob(); })
       .then(function (b) { load(b, src); }).catch(function () { toast('Could not open that image', true); });
   }
 
   // ---------- display ----------
   function show() {
+    dropJob();
     empty.classList.add('hide'); view.classList.remove('hide');
     view.width = cur.width; view.height = cur.height;
     view.getContext('2d').drawImage(cur, 0, 0);
@@ -87,6 +88,32 @@
     var on = !!cur && !!tool && !tool.noResult && (undo.length > 0 || !!tool.atExport);
     $('#st-actions').classList.toggle('hide', !on);
   }
+  // One server tool runs at a time, for the picture that was sent. When another picture is opened or this one is changed
+  // meanwhile, the answer would put the old one back: it is not waited for any more.
+  var job = null;
+  function lockTools() { $$('.on-server', toolBox).forEach(function (b) { b.disabled = !!job; }); }
+  function endJob() { job = null; lockTools(); busy(false); }
+  function dropJob() {
+    if (!job || job.pic === cur) return;
+    job.stop.abort(); endJob();
+    toast('The picture changed while the server was working on it, so that result was left out.');
+  }
+  // runTool sends a picture; read makes something of the answer, use gets it.
+  function runTool(name, text, o) {
+    if (job) return;
+    var me = job = { pic: cur, text: text, stop: new AbortController() };
+    lockTools(); busy(text);
+    Promise.resolve(o.extra ? o.extra() : null)
+      .then(function (extra) { return serverTool(name, o.send || cur, extra, me.stop.signal); })
+      .then(o.read || function (r) { return r.blob().then(function (b) { return createImageBitmap(b); }).then(canvasFrom); })
+      .then(function (got) {
+        if (job !== me) return;
+        endJob();
+        if (o.use) { o.use(got); return; }
+        out.type = 'image/png'; out.auto = false; commit(got); pick(tool.id);
+      }, function (e) { if (job !== me) return; endJob(); toast((e && e.message) || T('The server could not do that'), true); });
+  }
+  function serverBtn(text, onClick) { var b = btn(text, onClick, 'primary on-server'); b.disabled = !!job; return b; }
   function commit(next) {
     undo.push(cur); if (undo.length > 12) undo.shift();
     cur = next; show();
@@ -119,7 +146,7 @@
         c = document.createElement('canvas'); c.width = cur.width; c.height = cur.height;
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cur, 0, 0);
       }
-      c.toBlob(function (b) { b ? res(b) : rej(new Error('encode')); }, t, t === 'image/png' ? undefined : out.quality);
+      c.toBlob(function (b) { b ? res(b) : rej(new Error(T('This picture is too big to be saved here. Make it smaller first.'))); }, t, t === 'image/png' ? undefined : out.quality);
     });
   }
   var infoTimer;
@@ -133,30 +160,26 @@
         var cls = diff > 0 ? 'down' : '';
         el.innerHTML = '<span>' + cur.width + ' × ' + cur.height + ' · ' + EXT[outType()].toUpperCase() + '</span><span><b>' + size(b.size) + '</b>' +
           (srcSize ? ' <span class="' + cls + '">(' + (diff > 0 ? '−' + diff : '+' + (-diff)) + '%)</span>' : '') + '</span>';
-      });
+      }, function () { el.innerHTML = '<span>' + cur.width + ' × ' + cur.height + '</span>'; });
     }, 250);
   }
   function size(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(2) + ' MB'; }
 
   $('#st-download').addEventListener('click', function () {
-    exportBlob().then(function (b) { window.phSave(b, srcName + '-pixelhop.' + EXT[outType()]); });
+    exportBlob().then(function (b) { window.phSave(b, srcName + '-pixelhop.' + EXT[outType()]); }, function (e) { toast(e.message, true); });
   });
   $('#st-upload').addEventListener('click', function () {
     var btn = this; btn.disabled = true;
     exportBlob().then(function (b) {
-      if (outType() === 'image/avif') throw new Error('AVIF can be downloaded but not hosted yet: pick JPG, PNG or WebP to upload.');
+      if (outType() === 'image/avif') throw new Error(T('AVIF can be downloaded but not hosted yet: pick JPG, PNG or WebP to upload.'));
       var fd = new FormData(); fd.append('file', b, srcName + '.' + EXT[outType()]);
-      return fetch('/api/v1/upload', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); });
+      return window.phFetch('/api/v1/upload', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); });
     }).then(function (j) {
       if (!j.success) throw new Error(j.error);
       $('#st-uploaded').classList.remove('hide');
       $('#st-link').value = j.data.view_url;
       window.phCopy(j.data.view_url);
-      try {
-        var h = JSON.parse(localStorage.getItem('ph_history') || '[]');
-        h.unshift({ id: j.data.id, page: j.data.view_url, thumb: j.data.thumb_url, del: j.data.delete_url || '', t: Date.now(), title: j.data.title });
-        localStorage.setItem('ph_history', JSON.stringify(h.slice(0, 200)));
-      } catch (e) {}
+      if (window.phRemember) window.phRemember(j.data);
     }).catch(function (e) { toast(e.message || T('Upload failed'), true); })
       .then(function () { btn.disabled = false; });
   });
@@ -165,6 +188,7 @@
   var tools = {};
   function pick(id) {
     if (!tools[id]) id = 'compress';
+    if (out.auto && id !== 'compress') { out.type = null; out.auto = false; } // a PNG that is only cropped stays a PNG
     if (overlay && overlay.off) overlay.off();
     overlay = null;
     view.style.filter = '';
@@ -194,13 +218,29 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return e;
   }
+  var names = 0;
   function field(label, input, hint) {
-    return el('div', { class: 'field' }, [el('label', {}, [T(label), hint ? el('span', { class: 'hint', text: ' ' + T(hint) }) : null]), input]);
+    var id = 'st-f' + (++names), one = input.matches('input,textarea') ? input : input.classList.contains('range-row') ? input.firstChild : null;
+    var l = el('label', { id: id + '-l' }, [T(label), hint ? el('span', { class: 'hint', text: ' ' + T(hint) }) : null]);
+    if (one) { one.id = id; l.htmlFor = id; } else { input.setAttribute('role', 'group'); input.setAttribute('aria-labelledby', l.id); }
+    return el('div', { class: 'field' }, [l, input]);
+  }
+  // area is four number fields for a part of the picture, for people who can't drag a box. get gives it in pixels.
+  function area(p, get, set) {
+    var f = ['From the left', 'From the top', 'Width', 'Height'].map(function (name, i) {
+      var n = el('input', { type: 'number', min: i < 2 ? 0 : 1, step: 1, inputmode: 'numeric' });
+      n.addEventListener('change', function () { var a = get(); a[i] = Math.round(+n.value) || 0; set(a, i); show(); });
+      return n;
+    });
+    function show() { get().forEach(function (v, i) { if (document.activeElement !== f[i] || +f[i].value !== v) f[i].value = v; f[i].max = i % 2 ? cur.height : cur.width; }); }
+    p.appendChild(el('div', { class: 'grid-2', style: 'gap:10px' }, f.map(function (n, i) { return field(['From the left', 'From the top', 'Width', 'Height'][i], n); })));
+    return show;
   }
   function range(min, max, val, step, onInput, fmt) {
     var r = el('input', { type: 'range', min: min, max: max, value: val, step: step || 1 });
-    var o = el('output', { text: fmt ? fmt(val) : val });
-    r.addEventListener('input', function () { o.textContent = fmt ? fmt(+r.value) : r.value; onInput(+r.value); });
+    var o = el('output', { text: fmt ? fmt(val) : val, 'aria-hidden': 'true' }); // the slider says it itself
+    if (fmt) r.setAttribute('aria-valuetext', fmt(val));
+    r.addEventListener('input', function () { o.textContent = fmt ? fmt(+r.value) : r.value; if (fmt) r.setAttribute('aria-valuetext', fmt(+r.value)); onInput(+r.value); });
     return el('div', { class: 'range-row' }, [r, o]);
   }
   function seg(options, current, onPick) {
@@ -239,9 +279,9 @@
     title: 'Compress', desc: 'Make the file smaller. Lower quality means a smaller file; around 75–85 looks the same to most eyes.',
     atExport: true,
     ui: function (p) {
-      if (!out.type && srcType === 'image/png') out.type = canEncode('image/webp') ? 'image/webp' : 'image/jpeg';
-      p.appendChild(field('Format', seg(formats(true), out.type, function (t) { out.type = t; info(); })));
-      p.appendChild(field('Quality', range(10, 100, Math.round(out.quality * 100), 1, function (v) { out.quality = v / 100; info(); }), 'for JPG, WebP and AVIF'));
+      if (!out.type && srcType === 'image/png') { out.type = canEncode('image/webp') ? 'image/webp' : 'image/jpeg'; out.auto = true; }
+      p.appendChild(field('Format', seg(formats(true), out.type, function (t) { out.type = t; out.auto = false; info(); })));
+      p.appendChild(field('Quality', range(10, 100, Math.round(out.quality * 100), 1, function (v) { out.quality = v / 100; out.auto = false; info(); }), 'for JPG, WebP and AVIF'));
       var maxW = el('input', { type: 'number', min: 16, placeholder: String(cur.width) });
       p.appendChild(field('Longest side', maxW, 'optional, in pixels'));
       p.appendChild(btn('Apply size', function () {
@@ -262,7 +302,7 @@
       var h = el('input', { type: 'number', min: 1, max: 16384, value: cur.height });
       w.addEventListener('input', function () { if (lock) h.value = Math.max(1, Math.round(w.value / ratio)); });
       h.addEventListener('input', function () { if (lock) w.value = Math.max(1, Math.round(h.value * ratio)); });
-      var lk = el('label', { class: 'check', style: 'margin-bottom:14px' }, [el('input', { type: 'checkbox', checked: '' }), ' Keep proportions']);
+      var lk = el('label', { class: 'check', style: 'margin-bottom:14px' }, [el('input', { type: 'checkbox', checked: '' }), ' ' + T('Keep proportions')]);
       lk.firstChild.addEventListener('change', function () { lock = this.checked; });
       p.appendChild(el('div', { class: 'grid-2', style: 'gap:10px' }, [field('Width', w), field('Height', h)]));
       p.appendChild(lk);
@@ -294,6 +334,7 @@
         cropEl.style.width = r.w * vr.width + 'px';
         cropEl.style.height = r.h * vr.height + 'px';
         dims.textContent = Math.round(r.w * cur.width) + ' × ' + Math.round(r.h * cur.height) + ' px';
+        numbers();
       }
       function fit(a) {
         aspect = a;
@@ -305,6 +346,16 @@
       var dims = el('p', { class: 'small muted' });
       p.appendChild(field('Shape', seg([[0, 'Free'], [1, '1:1'], [4 / 3, '4:3'], [3 / 2, '3:2'], [16 / 9, '16:9'], [9 / 16, '9:16'], [4 / 5, '4:5']], 0, fit)));
       p.appendChild(dims);
+      var numbers = area(p, function () { return [r.x * cur.width, r.y * cur.height, r.w * cur.width, r.h * cur.height].map(Math.round); }, function (a, i) {
+        var W = cur.width, H = cur.height, in_ = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+        if (aspect && i === 2) a[3] = Math.round(a[2] / aspect);
+        if (aspect && i === 3) a[2] = Math.round(a[3] * aspect);
+        if (aspect && i > 1) { var k = Math.min(1, W / a[2], H / a[3]); a[2] = Math.round(a[2] * k); a[3] = Math.round(a[3] * k); }
+        a[2] = in_(a[2], 1, W); a[3] = in_(a[3], 1, H); a[0] = in_(a[0], 0, i === 0 ? W - 1 : W - a[2]); a[1] = in_(a[1], 0, i === 1 ? H - 1 : H - a[3]);
+        if (i === 0) { if (aspect) a[0] = Math.min(a[0], W - a[2]); else a[2] = Math.min(a[2], W - a[0]); }
+        if (i === 1) { if (aspect) a[1] = Math.min(a[1], H - a[3]); else a[3] = Math.min(a[3], H - a[1]); }
+        r = { x: a[0] / W, y: a[1] / H, w: a[2] / W, h: a[3] / H }; place();
+      });
       p.appendChild(btn('Crop', function () {
         var x = Math.round(r.x * cur.width), y = Math.round(r.y * cur.height), w = Math.round(r.w * cur.width), h = Math.round(r.h * cur.height);
         var o = document.createElement('canvas'); o.width = Math.max(1, w); o.height = Math.max(1, h);
@@ -476,10 +527,21 @@
         var x = Math.round(Math.min(s.x, q.x) * cur.width), y = Math.round(Math.min(s.y, q.y) * cur.height);
         var w = Math.round(Math.abs(q.x - s.x) * cur.width), h = Math.round(Math.abs(q.y - s.y) * cur.height);
         if (w < 3 || h < 3) return;
+        hide(x, y, w, h);
+      }
+      function hide(x, y, w, h) {
         var o = clone(cur);
         obscure(o, cur, x, y, w, h, mode, strength);
         commit(o);
       }
+      // the same without a mouse
+      var a = [0, 0, Math.round(cur.width / 4), Math.round(cur.height / 4)], more = el('details', {}, [el('summary', { class: 'small', text: 'Give the part in numbers' })]);
+      area(more, function () { return a.slice(); }, function (n) {
+        a = [Math.max(0, Math.min(cur.width - 1, n[0])), Math.max(0, Math.min(cur.height - 1, n[1]))];
+        a.push(Math.max(1, Math.min(cur.width - a[0], n[2])), Math.max(1, Math.min(cur.height - a[1], n[3])));
+      })();
+      more.appendChild(btn('Hide this part', function () { hide(a[0], a[1], a[2], a[3]); }));
+      p.appendChild(more);
       view.style.cursor = 'crosshair';
       view.addEventListener('pointerdown', down); view.addEventListener('pointermove', move); view.addEventListener('pointerup', up);
       overlay = { off: function () {
@@ -612,7 +674,7 @@
   function script(url) {
     return new Promise(function (res, rej) {
       if (document.querySelector('script[src="' + url + '"]')) return res();
-      var s = document.createElement('script'); s.src = url; s.onload = res; s.onerror = function () { rej(new Error('Could not load ' + url)); };
+      var s = document.createElement('script'); s.src = url; s.onload = res; s.onerror = function () { s.remove(); rej(new Error(T('Network error. Check your connection and try again.'))); };
       document.head.appendChild(s);
     });
   }
@@ -658,7 +720,7 @@
       OCR_LANGS.forEach(function (l) {
         var on = ocrLangs.indexOf(l[0]) >= 0;
         if (!showAll && !on && OCR_COMMON.indexOf(l[0]) < 0) return;
-        var b = el('button', { type: 'button', class: 'lang-chip', 'aria-pressed': String(on), title: l[2] || l[1], text: l[1] });
+        var b = el('button', { type: 'button', class: 'lang-chip', 'aria-pressed': String(on), text: l[1] });
         b.addEventListener('click', function () {
           var i = ocrLangs.indexOf(l[0]);
           if (i >= 0) { if (ocrLangs.length === 1) return toast('Pick at least one language', true); ocrLangs.splice(i, 1); }
@@ -669,7 +731,7 @@
       });
       more.hidden = OCR_LANGS.length <= 1 || OCR_LANGS.every(function (l) { return OCR_COMMON.indexOf(l[0]) >= 0 || ocrLangs.indexOf(l[0]) >= 0; });
       more.textContent = showAll ? T('Fewer languages') : T('More languages ({n})', { n: OCR_LANGS.length });
-      summary.textContent = T('Reading:') + ' ' + ocrLangs.map(function (c) { var l = OCR_LANGS.filter(function (x) { return x[0] === c; })[0]; return l[2] || l[1]; }).join(' + ') +
+      summary.textContent = T('Reading:') + ' ' + ocrLangs.map(function (c) { var l = OCR_LANGS.filter(function (x) { return x[0] === c; })[0]; return l[1]; }).join(' + ') +
         (ocrLangs.length > 2 ? ' · ' + T('more languages read a little slower') : '');
     }
     var more = btn('', function () { showAll = !showAll; draw(); }, 'sm ghost');
@@ -684,12 +746,12 @@
     noResult: true,
     ui: function (p) {
       p.appendChild(field('Languages in the image', ocrLangPicker(), T('pick up to {n}', { n: OCR_MAX })));
-      var outBox = el('textarea', { class: 'ocr-out', placeholder: 'The text will appear here.' });
+      var outBox = el('textarea', { class: 'ocr-out', placeholder: 'The text will appear here.', 'aria-label': T('Image to text') });
       p.appendChild(btn('Read text', function () {
         busy('Loading the reader…');
         script(TESSERACT).then(function () {
           return window.Tesseract.recognize(cur, ocrLangs.join('+'), Object.assign({}, TESSERACT_OPTS, { logger: function (m) {
-            if (m.status) busy(m.status.replace(/^\w/, function (c) { return c.toUpperCase(); }) + (m.progress ? ' ' + Math.round(m.progress * 100) + '%' : ''));
+            if (m.status === 'recognizing text') busy(T('Reading the text… {pct}%', { pct: Math.round((m.progress || 0) * 100) }));
           } }));
         }).then(function (r) {
           // Tesseract spaces out Chinese and Japanese characters; join them again.
@@ -736,29 +798,12 @@
 
   // Background removal runs on the server only: with no AI service on this site, or for a guest, the panel says
   // so (needServer) and offers no button that could not work.
-  function rembgOnServer() {
-    busy('Removing the background on the server…');
-    return new Promise(function (res) { cur.toBlob(res, 'image/png'); }).then(function (blob) {
-      var fd = new FormData(); fd.append('file', blob, srcName + '.png');
-      return fetch('/api/v1/tools/remove-background', { method: 'POST', body: fd, headers: { Accept: 'image/png, application/json' } });
-    }).then(function (r) {
-      noteDay('remove-background', r);
-      if (r.ok) return r.blob();
-      return r.json().then(function (j) { noteRefused('remove-background', j); throw new Error(j.error || 'Server removal failed'); }, function () { throw new Error('Server removal failed (' + r.status + ')'); });
-    });
-  }
-
   tools.rembg = {
     title: 'Remove background', desc: 'Cut out the subject and make the background transparent.',
     ui: function (p) {
       if (!needServer(p)) return;
       p.appendChild(el('p', { class: 'small muted', style: 'margin:-6px 0 14px', text: 'About a second. Your image is sent to this server, processed and discarded; it is not stored.' }));
-      p.appendChild(btn('Remove background', function () {
-        rembgOnServer()
-          .then(function (b) { return createImageBitmap(b); })
-          .then(function (bmp) { out.type = 'image/png'; commit(canvasFrom(bmp)); busy(false); pick('rembg'); })
-          .catch(function (e) { busy(false); toast((e && e.message) || T('Background removal failed'), true); });
-      }, 'primary'));
+      p.appendChild(serverBtn('Remove background', function () { runTool('remove-background', 'Removing the background on the server…', {}); }));
       p.appendChild(aiLine('remove-background'));
       p.appendChild(el('p', { class: 'small muted', style: 'margin-top:12px', text: 'Saved as PNG to keep the transparency. Works best on people, products and animals.' }));
     }
@@ -775,21 +820,18 @@
     return true;
   }
   function canvasBlob(c, type) { return new Promise(function (res) { c.toBlob(res, type || 'image/png', 0.95); }); }
-  // serverTool posts the current image (and optional extra files) and returns the Response.
-  function serverTool(name, extra) {
-    return canvasBlob(cur, cur.width * cur.height > 4e6 ? 'image/jpeg' : 'image/png').then(function (blob) {
+  // serverTool posts a picture (and optional extra files) and returns the Response.
+  function serverTool(name, pic, extra, signal) {
+    return canvasBlob(pic, name !== 'remove-background' && pic.width * pic.height > 4e6 ? 'image/jpeg' : 'image/png').then(function (blob) {
+      if (!blob) throw new Error(T('This picture is too big to be saved here. Make it smaller first.'));
       var fd = new FormData(); fd.append('file', blob, srcName + (blob.type === 'image/jpeg' ? '.jpg' : '.png'));
       for (var k in (extra || {})) fd.append(k, extra[k], k + '.png');
-      return fetch('/api/v1/tools/' + name, { method: 'POST', body: fd, headers: { Accept: 'image/png, application/json' } });
+      return window.phFetch('/api/v1/tools/' + name, { method: 'POST', body: fd, signal: signal, headers: { Accept: 'image/png, application/json' } });
     }).then(function (r) {
       noteDay(name, r);
       if (r.ok) return r;
-      return r.json().then(function (j) { noteRefused(name, j); throw new Error(j.error || 'The server could not do that'); }, function () { throw new Error('The server could not do that (' + r.status + ')'); });
+      return r.json().then(function (j) { noteRefused(name, j); throw new Error(j.error || T('The server could not do that')); }, function () { throw new Error(T('The server answered {status}. Try again in a moment.', { status: r.status })); });
     });
-  }
-  function applyResult(r, tool) {
-    return r.blob().then(function (b) { return createImageBitmap(b); })
-      .then(function (bmp) { out.type = 'image/png'; commit(canvasFrom(bmp)); busy(false); pick(tool); });
   }
 
   // ---------- face blur ----------
@@ -801,12 +843,10 @@
       p.appendChild(field('Style', seg([['blur', 'Blur'], ['pixelate', 'Pixelate'], ['box', 'Black box']], mode, function (m) { mode = m; })));
       p.appendChild(field('Strength', range(6, 40, strength, 1, function (x) { strength = x; })));
       var found = el('p', { class: 'small muted' });
-      p.appendChild(btn('Find & blur faces', function () {
-        busy('Looking for faces…');
-        serverTool('faces').then(function (r) { return r.json(); }).then(function (j) {
-          busy(false);
+      p.appendChild(serverBtn('Find & blur faces', function () {
+        runTool('faces', 'Looking for faces…', { read: function (r) { return r.json(); }, use: function (j) {
           var list = j.faces || [];
-          if (!list.length) { found.textContent = 'No faces found. Use “Blur & pixelate” to cover them by hand.'; return; }
+          if (!list.length) { found.textContent = T('No faces found. Use “Blur & pixelate” to cover them by hand.'); return; }
           var o = clone(cur), kx = cur.width / j.width, ky = cur.height / j.height;
           list.forEach(function (f) {
             // grow each box a little so hair and chin are covered too
@@ -816,8 +856,8 @@
           });
           commit(o);
           found.textContent = list.length === 1 ? T('1 face hidden.') : T('{n} faces hidden.', { n: list.length });
-        }).catch(function (e) { busy(false); toast(e.message, true); });
-      }, 'primary'));
+        } });
+      }));
       p.appendChild(aiLine('faces'));
       p.appendChild(el('div', { style: 'margin-top:12px' }, [found]));
     }
@@ -860,13 +900,11 @@
 
       p.appendChild(field('Brush size', range(10, 120, size, 1, function (x) { size = x; }, function (x) { return x + ' px'; })));
       p.appendChild(el('div', { class: 'btn-row' }, [
-        btn('Erase', function () {
+        serverBtn('Erase', function () {
           if (!any) { toast('Paint over what to erase first', true); return; }
-          busy('Erasing on the server… this can take a while, longer when the server is busy.');
-          canvasBlob(mask).then(function (m) { return serverTool('erase', { mask: m }); })
-            .then(function (r) { return applyResult(r, 'erase'); })
-            .catch(function (e) { busy(false); toast(e.message, true); });
-        }, 'primary'),
+          runTool('erase', 'Erasing on the server… this can take a while, longer when the server is busy.',
+            { extra: function () { return canvasBlob(mask).then(function (m) { return { mask: m }; }); } });
+        }),
         btn('Clear', function () { mx.clearRect(0, 0, mask.width, mask.height); any = false; redraw(); })
       ]));
       p.appendChild(aiLine('erase'));
@@ -882,15 +920,10 @@
       var mp = cur.width * cur.height / 1e6;
       p.appendChild(el('p', { class: 'small', text: T('Now {from} → {to}', { from: cur.width + ' × ' + cur.height, to: cur.width * 2 + ' × ' + cur.height * 2 }) }));
       if (mp > 1) p.appendChild(el('p', { class: 'small muted', text: 'Larger than 1 megapixel: it will be shrunk to 1 MP first, then doubled.' }));
-      p.appendChild(btn('Upscale 2×', function () {
-        if (mp > 1) {
-          var k = Math.sqrt(1 / mp);
-          commit(scaled(cur, Math.floor(cur.width * k), Math.floor(cur.height * k)));
-        }
-        busy('Upscaling… up to a minute for big images');
-        serverTool('upscale').then(function (r) { return applyResult(r, 'upscale'); })
-          .catch(function (e) { busy(false); toast(e.message, true); });
-      }, 'primary'));
+      p.appendChild(serverBtn('Upscale 2×', function () {
+        var k = Math.sqrt(1 / mp);
+        runTool('upscale', 'Upscaling… up to a minute for big images', { send: mp > 1 ? scaled(cur, Math.floor(cur.width * k), Math.floor(cur.height * k)) : cur });
+      }));
       p.appendChild(aiLine('upscale'));
       p.appendChild(el('p', { class: 'small muted', style: 'margin-top:12px', text: 'Best for small photos, screenshots and artwork.' }));
     }

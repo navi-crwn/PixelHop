@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; Alojamiento de imágenes y taller fotográfico</p>
         <h1>Suelta una imagen, limpia metadatos, comparte al instante</h1>
-        <p class="lede">PixelHop sube tus imágenes, las ordena en álbumes y tiene un estudio de fotos que funciona en tu navegador. Los enlaces cortos están en p.hel.ink y tu panel en pixel.hel.ink. Es un solo programa en Go que puedes ejecutar en tu propio servidor, de código abierto con licencia MIT.</p>
+        <p class="lede">PixelHop sube tus imágenes, las ordena en álbumes y tiene un estudio de fotos que funciona casi todo en tu navegador. Los enlaces cortos están en p.hel.ink y tu panel en pixel.hel.ink. Es un solo programa en Go que puedes ejecutar en tu propio servidor, de código abierto con licencia MIT.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">Probar PixelHop</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">Ver el código</a>
@@ -79,14 +79,14 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">Lo que hace PixelHop</h2>
       <ul class="features">
-        <li><strong>Subidas rápidas y enlaces limpios</strong><p>Arrastra fotos o capturas para obtener enlaces cortos en p.hel.ink/{slug}, enlaces directos, Markdown y códigos incrustables.</p></li>
-        <li><strong>Metadatos eliminados por defecto</strong><p>La posición GPS, los números de serie del dispositivo y otras etiquetas EXIF se eliminan reescribiendo el contenedor del archivo, así que la imagen nunca se vuelve a comprimir.</p></li>
-        <li><strong>Taller fotográfico privado en el navegador</strong><p>Comprime, cambia el tamaño, recorta, convierte a WebP o AVIF, difumina datos privados y lee texto con OCR en tu navegador, antes de subir nada. Con la sesión iniciada también puedes abrir una imagen que ya subiste.</p></li>
+        <li><strong>Subidas rápidas y enlaces limpios</strong><p>Arrastra fotos o capturas para obtener enlaces cortos en p.hel.ink/{slug}, enlaces directos, Markdown y códigos incrustables. También sirve para vídeos y PDF.</p></li>
+        <li><strong>Metadatos eliminados por defecto</strong><p>La posición GPS, los números de serie del dispositivo y otras etiquetas EXIF se eliminan reescribiendo el contenedor del archivo, así que la imagen no se vuelve a comprimir. Solo se guarda de nuevo una foto que haya que enderezar.</p></li>
+        <li><strong>Taller fotográfico privado en el navegador</strong><p>Comprime, cambia el tamaño, recorta, convierte a WebP o AVIF, difumina datos privados y lee texto con OCR en tu navegador, antes de subir nada. Con la sesión iniciada también puedes abrir una imagen que ya subiste. Quitar el fondo, desenfocar caras, el borrador y ampliar funcionan en el servidor, para miembros con la sesión iniciada.</p></li>
         <li><strong>Un solo inicio de sesión: HOP ID</strong><p>Inicia sesión con HOP ID y usa la misma cuenta en todas las apps de HOP, o sube como invitado sin cuenta.</p></li>
         <li><strong>Álbumes, etiquetas y descargas en ZIP</strong><p>Sube varias imágenes a la vez a un álbum, copia todos los enlaces con un clic o descarga un álbum entero como un solo archivo ZIP. Mis archivos muestra las etiquetas de cada archivo, y al hacer clic en una etiqueta ves solo los archivos que la tienen.</p></li>
         <li><strong>Enlaces con caducidad y privados</strong><p>Haz que un enlace se borre solo a los 10 minutos, 24 horas o 30 días, o protégelo con una contraseña. Los invitados reciben un enlace privado para borrar lo que subieron.</p></li>
         <li><strong>ShareX y API REST</strong><p>Ajustes de ShareX listos para usar, subidas desde la línea de comandos con pixelhop push y tokens de API personales para scripts.</p></li>
-        <li><strong>Binario único en Go autoalojable</strong><p>Funciona como un solo programa en Go de unos 16 MB con SQLite incluido, y guarda los archivos en el disco local o en cualquier almacenamiento compatible con S3.</p></li>
+        <li><strong>Binario único en Go autoalojable</strong><p>Funciona como un solo programa en Go de unos 26 MB con SQLite incluido, y guarda los archivos en el disco local o en cualquier almacenamiento compatible con S3.</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">Preguntas frecuentes</h2>
       <details>
         <summary>¿PixelHop reduce la calidad de mis imágenes?</summary>
-        <p>No. PixelHop elimina los datos EXIF y GPS reescribiendo el contenedor del archivo sin volver a codificar los píxeles, así que la imagen se ve exactamente igual.</p>
+        <p>Casi nunca. PixelHop elimina los datos EXIF y GPS sin volver a codificar los píxeles, así que la imagen se ve exactamente igual. Solo una foto que la cámara marcó como girada se endereza y se guarda de nuevo, en JPEG con calidad 92. Los vídeos y los PDF se reducen después de subirlos.</p>
       </details>
       <details>
         <summary>¿Necesito registrarme para subir imágenes?</summary>
@@ -112,11 +112,11 @@
       </details>
       <details>
         <summary>¿Puedo alojar PixelHop en mi servidor?</summary>
-        <p>Sí. PixelHop se compila en un solo programa en Go que no necesita nada más instalado para funcionar. El README del repositorio explica la instalación.</p>
+        <p>Sí. PixelHop se compila en un solo programa en Go, y con eso basta para alojar imágenes. Para reducir vídeos y PDF hacen falta ffmpeg y Ghostscript, y las herramientas de fotos del servidor necesitan un pequeño servicio adicional. El README explica la instalación.</p>
       </details>
       <details>
         <summary>¿Dónde informo de errores o problemas de seguridad?</summary>
-        <p>Abre una incidencia en GitHub o escribe a security@hel.ink para divulgación responsable de vulnerabilidades.</p>
+        <p>Para un error, abre una incidencia en GitHub. Informa de un problema de seguridad en privado, con Report a vulnerability en la página Security del repositorio.</p>
       </details>
     </section>
 

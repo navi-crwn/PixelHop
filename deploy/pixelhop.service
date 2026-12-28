@@ -6,6 +6,8 @@
 Description=PixelHop image hosting
 After=network-online.target
 Wants=network-online.target
+# Never give up restarting, however often it stopped.
+StartLimitIntervalSec=0
 
 [Service]
 User=pixelhop
@@ -13,13 +15,19 @@ EnvironmentFile=/etc/pixelhop.env
 Environment=PIXELHOP_DATA=/var/lib/pixelhop
 ExecStart=/usr/local/bin/pixelhop serve
 Restart=on-failure
+RestartSec=2
 # Hardening: PixelHop only needs its data folder and the network.
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadWritePaths=/var/lib/pixelhop
+# PixelHop shares out its memory by itself: about 770 MB for pictures and files at most, and Go cleans up before 850 MB.
+# When you raise PIXELHOP_MAX_MEGAPIXELS above 80, raise both numbers by 6.4 MB for every megapixel.
+Environment=GOMEMLIMIT=850MiB
 MemoryMax=1G
+# ffmpeg or Ghostscript running out of memory must not take PixelHop down with it.
+OOMPolicy=continue
 
 [Install]
 WantedBy=multi-user.target

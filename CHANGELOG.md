@@ -4,6 +4,123 @@ What changed in PixelHop, newest release first. Each entry says what changed, wh
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-29 - Big pictures, private details, and steadier uploads
+
+One API key from HOP ID now works in PixelHop too, limits count for the whole account, and a file you delete or lock is gone from browser and CDN copies at once.
+
+### Added
+
+- **API, keys from HOP ID.** A key you make at HOP ID (it starts with hlk_) now works here. Its scope decides what it can do: pixel:upload only uploads, pixel:read lists and reads your files, pixel:write uploads, edits and deletes. The first use sets up your PixelHop account if you never opened PixelHop. When HOP ID can't be reached, a key used in the last 10 minutes keeps working, and others get "try again in a minute" instead of "wrong key".
+- **API, limits per account.** All keys of an account together may send 60 requests a minute and 600 an hour, of which 30 and 300 may be uploads or changes. Every answer says what is left in the RateLimit headers, and a refused call says how long to wait. Using the site in your browser is not counted.
+- **API, hidden files.** The list of your files now says which ones the moderators removed, and which content warnings a moderator set.
+- **Album page, album editor, trash and public profile.** A list with more files than fit now ends with "Show more" and says how many you are looking at, such as "Showing 200 of 450 files". Before, an album page and its editor stopped at 200 files, the trash at 200 and a public profile at 120, and nothing on the page let you reach the rest. "Copy all links" on an album also takes every file. All nine languages.
+- **Uploading a video or PDF.** If the server cannot store a file at that moment, the upload tries again a few times and then shows a "Try again" button. The file itself is not sent a second time. Before, you had to start the whole upload over.
+- **Updating your own server.** update.sh has a new option --no-backup, which goes on when no copy of the database can be made.
+
+### Changed
+
+- **Settings, API keys (HOP ID accounts).** New keys are made at HOP ID: the button opens the right page with upload access ticked. Paste the key back in Settings to download a ShareX config with it; the key stays in your browser. Keys you made here before keep working and can still be deleted here.
+- **Settings, API keys (accounts without a HOP ID).** You can now have up to 10 keys (before: 20). If you have more, they all keep working, but you can add one only when you are below 10.
+- **API page.** The whole page is now in all nine languages; before, its text was English only. It lists what each kind of key can do, the limits of this server and the headers that report them, and says what deleting or restoring the same file twice does. It also names the upload fields and calls that were missing, such as content warnings, a note, adding to an album, your files for other pages and the check whether uploads are open. The OpenAPI file has them too. In the tables, a word in the first column is no longer cut in two on a phone.
+- **Command line, pixelhop login.** It accepts keys from HOP ID, and keys that can only upload. Before, an upload-only key was refused although pushing files with it worked.
+- **Uploading the same file again.** You get the old link only when the new upload asks for the same things. With another expiry, album, content warning or profile setting, or when the old one is private or has a password, the file gets a new link. Before, "Delete after 1 hour" on a file you already had gave you the old link, which never expired.
+- **API, deleting a file twice.** Deleting a file that is already in the trash now changes nothing and answers 200, so a script that repeats a call does not lose it. Before, the second call removed the file for good. Add permanent=1 to do that.
+- **All pages, loading.** Styles, scripts and the pages for visitors without an account are now sent compressed, about a quarter of the size, also on a server of your own without a CDN.
+- **Settings, "Export my data".** account.json now also has the tags, content warning and expiry of each file, and the description, note, cover and content warning of each album.
+- **All pages in Indonesian.** Every page, message and help text now says "kamu". Before, some said "Anda" and some "kamu", at times on the same page. The legal page stays formal.
+
+### Fixed
+
+- **Uploading while somebody else has a slow connection.** Uploads no longer wait for each other. Before, one person sending a file slowly held up the uploads of the whole site.
+- **Uploading several files.** When one of two files with the same name is refused, the other one now shows its link. The progress bar goes away when files are refused, and each refused file says why.
+- **Batch.** A picture the server refuses is now marked with the reason. Before, it said "Uploaded" although the album did not have it. Batch also tells you when it leaves pictures out because there are more than 200, and shows the album link when the connection breaks half way.
+- **Studio, tools on the server.** If you open another picture or change it while the server is working, the old picture no longer comes back. The button is off until the answer is there, so a double click no longer uses up two of the day's uses. When an upscale fails, your picture keeps its size.
+- **Studio, format.** A PNG that you only crop or turn is saved as PNG again. Before, it became a WebP unless you chose another format.
+- **Studio without a mouse.** You can now type the part to crop or hide in numbers, and screen readers say the name of every slider and field.
+- **Settings, "Do not let other websites show my images".** A link to your file that somebody follows from another website now opens, as the settings and the help say. Showing the file inside another website stays off.
+- **Big pictures, resizing by address and profile photos.** The memory for a picture is counted before it is opened, so many big ones at once now wait for their turn, and after 45 seconds the site asks you to try again. A photo taken sideways needs far less memory than before. Kinds of files that take much more memory have a lower limit: a 16-bit PNG may have 67 megapixels, other pictures 80 as before.
+- **Resizing by address.** Adding ?w= to the link of a WebP picture now works on servers without the AI service too; you get a JPEG, or a PNG when parts are see-through. A picture keeps its 24 newest sizes, and asking for another one always works. Before, it was refused once there were 24.
+- **Photos taken sideways.** They keep their colour profile when they are turned upright, so photos from an iPhone keep their full colours.
+- **Page of a picture, "Removed".** It now lists the hidden data that was taken out, in your language. Before, the list never appeared.
+- **Running install.sh again.** It now keeps the port, the folder of your files, the site name, the way it runs and the hub of the install that is there. Before, "./install.sh -y" ignored the hub you had joined and started to install a new, empty one next to it. An option without its value now says so.
+- **Installing or updating while the disk with your files is not connected.** install.sh and update.sh now stop and say where the database should be. Before, they could start PixelHop with an empty one. The same goes for --data with a folder that does not hold your database, and for a Docker volume of your own. The systemd service waits for that disk when the computer starts.
+- **Changing how your own server runs.** "./install.sh --run docker" over an install that used start.sh or systemd, and the other way round, now keeps the database and the port. Before, Docker started with an empty database.
+- **Installing on your own server.** install.sh, update.sh and uninstall.sh no longer end without a word when there is no settings file yet.
+- **Removing PixelHop from your own server.** "uninstall.sh --purge" now deletes only what PixelHop made, by name, and tells you first what goes and what stays. Your own files in the data folder stay, and the folder itself is removed only when it is empty.
+- **Installing in a folder with a space in its name.** The commands that install.sh, update.sh and uninstall.sh print now work when you copy them, and so does the systemd service.
+- **Joining a hub, updating and removing on your own server.** install.sh no longer calls a hub of the right version too old now and then. update.sh always lists the files you changed before it stops, and uninstall.sh always tells you about the systemd service.
+- **Installing while PixelHop runs.** install.sh now tests the program it has just built, on another port when yours is taken, and says that the old one goes on until you start it again. Before, an answer of the old program counted as a good test.
+- **Updating with Docker.** update.sh now waits until the new version answers, and stops with a message if it doesn't. The status page names the new version; before, it kept the one you installed first.
+- **Site names and settings with special characters, on your own server.** install.sh and update.sh now keep a name such as "Tom & Mia's" or a secret with $ or a backslash as you typed it. Before, start.sh could stop on such a line, or the value changed when you ran the script again.
+- **Comments in the settings file of your own server.** When install.sh or update.sh changes a setting, it now changes the line in use. Before, a comment above it that began with the name of the setting was replaced, and the setting kept its old value.
+- **Signing out on your own server.** With a hub without https, such as http://localhost:8000 or an address in your home network, signing out now goes through every app. Before, it stopped at PixelHop. On a domain like example.co.uk, a prepared sign-out link can no longer send you to somebody else's site.
+- **Signing out, what stays on the device.** Files you uploaded with your account are no longer listed under "Uploaded from this device" after you sign out. What you uploaded without an account stays there, with its delete link.
+- **Signing out, other tabs.** A tab that still shows your account now notices that you signed out, here or at HOP ID, and goes to the sign-in page. A picture that is open in the studio stays open.
+- **PixelHop as an app on your phone.** The page that says there is no connection is now in your language and has a "Try again" button. It also comes after four seconds when a connection hangs; before, the screen stayed empty. The shortcuts of the app icon are in your language too.
+- **Album editor and file details, open in two tabs.** Saving now sends only what you changed, so an older tab no longer undoes what you saved in another one. In the album editor, if both tabs changed the same thing, you are asked before it is written over. A picture that you made private in one tab stays private when you save a new title in another.
+- **Album editor and My albums on a phone.** Long button labels no longer push the page sideways in French, Russian, Spanish and Portuguese.
+- **Album ZIP.** A long title in Japanese, Chinese or Russian is no longer cut inside a letter, which made the name of the file unreadable.
+- **ShareX.** The settings file no longer asks for a link to delete the upload. Uploads with a key belong to your account and are deleted there.
+- **All pages, language.** Dates, error messages, the result of a webhook and the text of link previews are now in the language of the page. Before, many were in English, such as "28 Dec 2026" on a Japanese page.
+- **Counting one.** It now says "1 image" or "1 file", not "1 images", in every language that makes the difference.
+- **Settings, adding a webhook.** Refreshing the page after you add a webhook no longer adds it a second time. The secret is still shown once, on the API tab. You can now have up to 10 webhooks (before: 5), and sending more than 6 tests in a minute asks you to wait.
+- **Trash, "Delete forever" clicked twice.** Clicking it again, or in a second tab after the file is gone, now takes you back to the trash. Before, you got a "not found" page.
+- **Trash, "Empty the trash".** It now deletes every file in the trash. Before, it stopped after 200 files and you had to press it again.
+- **File names with a quote.** A new file called a"b.png now gets an address that starts with a-b and keeps its real name as title. Before, the address started with a-22b. Addresses you already shared keep working.
+- **Long tags saved before 3.15.0.** A long tag that was saved with a dash at its end now counts as the same tag everywhere: in the tag row, the filter and the search. Links you saved with the old spelling still open the same files.
+- **Links of deleted and locked files.** Browsers and CDNs now ask PixelHop before they show a copy of a file, so a file that is deleted, made private, locked, expired or taken down is gone at the next look, in every size. Before, a copy could stay visible for up to 30 days. Files that did not change are still not sent again.
+- **My albums.** The number of files no longer counts files in the trash, and the cover is a file that can be shown. Before, an album could show a deleted picture, or a broken one.
+- **My files and the album editor.** A file the moderators removed is marked as hidden without a broken picture.
+- **My files, tiles.** The marks for videos, PDFs, your profile and locked files now stand in a row at the top, and the name stays readable at the bottom. Before, they lay on each other.
+- **Content warnings.** The card in front of a file or an album can now be read in the light theme too.
+- **Studio on a laptop.** When you are signed in, the tools now stand in columns above the picture on screens up to 1360 pixels wide. Before, the picture started below the edge of the screen and slid over the buttons.
+- **All pages, colours.** Links, small grey text and labels are darker in the light theme and lighter in the dark one, so they are easier to read. Links inside a sentence are underlined.
+- **All pages, with the keyboard.** A clear ring now shows which button, link or field is chosen, in every theme and colour set and in the high contrast mode of Windows.
+- **Screen readers.** Small pictures that are links now say the name of the file, and the upload box no longer calls itself a button that holds buttons.
+- **Top bar on a phone.** The buttons lay over the PixelHop name, most of all on a site connected to HOP ID. A phone now shows only the logo.
+- **Home page on a narrow phone.** In German, French, Portuguese and Russian the upload buttons stuck out of their box and the page could slide sideways. They now take two rows.
+- **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.
+- **"pixelhop help".** It now also lists the commands login and push.
+- **Running PixelHop with systemd.** The service starts again after two seconds however often it stopped, and a video converter that runs out of memory no longer takes the site down. If you copied deploy/pixelhop.service by hand, copy it again.
+- **IP bans from Imperium.** A ban with an end date now ends on that date, and the list shows it. Before, PixelHop ignored the date and the address stayed blocked until somebody lifted the ban. A date that is not in the future is refused. PixelHop now also tells the control center that it knows end dates, so the form asks for one, and names the content warnings and "Take down" among what it can do.
+- **IP bans.** A visitor who cut the connection at the wrong moment could switch off every ban for up to 30 seconds. Bans now stay on.
+- **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
+- **Signing in with an e-mail address someone else used before.** You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them.
+- **Privacy page, FAQ and Help.** They now say that a deleted file waits in your trash for 7 days, and that files uploaded without an account can have a time limit. Before, they said files were removed straight away, or kept forever.
+- **Privacy page, what is removed and what is sent.** It now says that hidden data is taken out of photos and videos, while GIFs and the properties of a PDF stay as they are. It also says that background removal, face blur, the magic eraser and HD upscale send the picture to this server, that a report keeps the sender's address, and which cookies there are. The home, Features, About, Help, FAQ, studio and batch pages now say the same. Before, some of them promised that every tool worked on your device.
+- **Help and Features, limits and buttons.** They now give the right size for videos and PDFs, every file type you can upload, and the names the buttons have today. Private files, content warnings, moving guest uploads to your account and the album ZIP are described too.
+- **Settings, "Download everything".** The text now says that files in the trash are not included.
+- **Videos and PDFs, "Show on my profile".** The choice you make in the upload box now also counts for videos and PDFs. Before, they never appeared on your profile until you edited them.
+- **Album frame on another website.** If you don't let other websites show your images, the frame now shows only a link to the album, and the album page no longer offers the code. Before, the frame still showed the thumbnails.
+- **README and project website.** They now give the right program size, the ways to sign in with and without a hub, and which studio tools need the server. The website says to report a security problem privately on GitHub; before, it named an e-mail address.
+- **"Download all (ZIP)", ticked files and "Download everything".** The ZIP now holds every file of an album. Before, it stopped after 200 without saying so. If a file cannot be read, the ZIP has a MISSING.txt that names it with its link. If something breaks halfway, the browser now reports a failed download instead of keeping a ZIP that looks complete. A large ZIP on a slow connection is no longer cut off after five minutes.
+- **Album editor, large albums.** Saving the order no longer mixes up the files after the first 200, and files you add go to the end.
+- **Image page, strip of an album.** The strip under a picture now shows the pictures around it. Before, it always showed the first 50 of the album.
+- **Trash, "Restore" and "Restore all".** A file you restore while the trash is being emptied, in another tab or by the weekly cleanup, keeps its file. Before, it could come back in the list and still lose its picture or video. The same goes for a guest upload you add to your account just as it expires.
+- **Videos.** A restart of the server while a video is being made smaller no longer leaves it as it was. The work starts again, and a failure is tried up to three times. Before, a video from an iPhone could stay in a format that many browsers do not play. A video you delete during this work no longer leaves a copy in storage.
+- **Uploading a video or PDF.** An upload now carries on after the server restarts, from the last part that arrived. Before, it failed with "this upload expired". An unfinished upload is kept for 6 hours after its last part.
+- **Albums removed by a moderator.** Every file of the album is removed. Before, files after the first 200 stayed online, and the size shown to the moderator counted only those 200.
+- **Updating your own server.** update.sh now stops, with the reason, when it cannot copy the database first, for example because the disk is full. Before, it showed the error and updated anyway, without a copy to go back to. It also checks the copy, and without sqlite3 it copies the newest changes too, which were left out before.
+- **Running PixelHop with Docker.** A new Docker install now starts. Before, it stopped at once with "unable to open database file", both with install.sh and with the docker run command of the README. If yours does, run install.sh again. When the data folder belongs to another user, the message now says so.
+- **Running PixelHop with docker-compose.yml.** With the settings of .env.example, the database and files now go into the data folder next to it. Before, they went into the container and were lost when the container was made anew. If you run it that way, save them before you update: stop the container, run "sudo docker compose cp pixelhop:/home/nonroot/data/. ./data", then "sudo chown -R 65532:65532 data".
+- **Updating or joining a hub on your own server.** update.sh and install.sh now say that there is no database to copy only when that is certain. Before, they could look in the wrong folder with a Docker volume of your own or without PIXELHOP_DATA in .env, and go on without a copy. If the database cannot be found, both now stop and say where they looked. uninstall.sh no longer ends without a word in that case, and never deletes a folder it is not sure about.
+- **Joining a HOP hub on your own server.** install.sh copies the database before it changes anything at the hub, says why when that fails, and now also copies the database of a Docker install. Before, a Docker install joined without a copy and without a word about it.
+- **Disk space.** Temporary files that a stop or a broken upload left behind are now removed when PixelHop starts and after six hours. Before, they stayed on the disk for good.
+
+### Security
+
+- **Log of your own server.** The link a guest gets to delete a file is no longer written to the log in full. It works until the file is gone, so somebody who could read the log could have used it.
+- **API keys.** A key no longer opens the pages of your account (dashboard, settings, making more keys, deleting the account). It works for the API only.
+- **Photos with a second picture inside.** Phones can put a second picture or a short clip behind a photo, with its own location and camera details. PixelHop now removes that part, and everything else in a JPEG, PNG or WebP file that is not needed to show the picture. Before, it was stored with the photo.
+- **Files already on your own server.** Run "pixelhop clean-media" once after the update to take such data out of the pictures and videos you stored before. Add --dry-run to count them first. The site can stay online, every link keeps working, and you can stop it and go on later.
+- **Videos on a server without ffmpeg, such as the Docker image.** A video now loses its location, camera and dates there too, and the page shows its size. One whose structure PixelHop can't follow is refused. Before, only servers with ffmpeg removed that data.
+- **Videos.** A video that does not fit in an MP4 file (some WebM and camera files) now loses its location and dates as well. If they can't be removed, the upload is refused. Before, such a video was stored as it came.
+- **Signing in with Google, on a server without a hub.** When you sign in with Google for the first time and an account with your address exists already, its old password, sessions, API keys and webhooks end, and Settings tells you so. Nobody had checked that address when the account was made. An address that moved to another Google account no longer opens the account of the person who had it before.
+- **Limits and blocked addresses.** A visitor can no longer pretend to have another address by sending Cloudflare's header: it counts only when Cloudflare made the connection. Nothing has to change in your nginx or Cloudflare settings. An IPv6 visitor now counts by connection (the /64 block), so changing the address inside it does not give a new allowance, and a block on one address holds for all of it.
+- **Content warnings set by a moderator.** The owner of a file or album can no longer remove them, also not by uploading the file again or taking it out of the album, and the edit form says why.
+- **Videos and PDFs that were taken down.** The same file can no longer be uploaded again. Before, this worked for images only.
+- **Suspended accounts, files.** Unhiding one file of a suspended account no longer puts it back online before the suspension ends.
+
 ## [3.15.0] - 2026-12-27 - Album downloads, tags on every file and a tabbed album editor
 
 Albums can be downloaded as one ZIP file, My files shows tags on every file and has new actions for ticked files, and the album editor is split into three tabs.
@@ -16,7 +133,7 @@ Albums can be downloaded as one ZIP file, My files shows tags on every file and 
 - **API.** GET /api/v1/images accepts kind (image, video or pdf) and not_album (leave out the files of one album).
 - **Trash, "Restore all".** A new button next to "Empty the trash" brings every file in the trash back in one go (it says how many). Before, you had to restore files one at a time.
 - **My files, tags on every file.** Details, Tiles, Large icons and Small icons now show each file's tags as small chips (Small icons shows the first one). Click a chip to see only the files with that tag. Before, tags were only visible in the tag row above the list and on the file's own page.
-- **Albums, "Download all (ZIP)".** An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file. Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file.
+- **Albums, "Download all (ZIP)".** An album page now has a button that downloads its files in one ZIP file, named after the album. You, the owner, get every file (the first 200 in this version). Visitors get only the files anyone with the link can open (no private or password-protected files, no files with a content warning), and no button at all on an album with a content warning. Albums over 1 GB are not packed: the page says so and asks you to download the files one by one. Why: saving a whole album used to mean opening and downloading every file.
 
 ### Changed
 
@@ -194,7 +311,7 @@ Albums can be downloaded as one ZIP file, My files shows tags on every file and 
 - **Interface style.** An optional Clean style with flat surfaces and quiet tables can be chosen. The usual HOP look stays the default.
 - **FileHop in the family.** FileHop is listed in the sidebar, the app switcher, the footer and the About page, with its texts in all nine languages.
 - **Picker for BioHop.** BioHop's "Choose from PixelHop" button can now list a member's own pictures and PDFs, leaving out anything private, protected, expiring, hidden or behind a content warning. The files stay here and the other app only keeps their address.
-- **Account export, API keys and sign-outs.** API keys can be limited to uploads only, owners can refuse embedding of their images on other websites, Settings lists where you are signed in and can sign out everywhere else, and everything you have can be exported as one ZIP.
+- **Account export, API keys and sign-outs.** API keys can be limited to uploads only, owners can refuse embedding of their images on other websites, Settings lists where you are signed in and can sign out everywhere else, and the files in your library can be exported as one ZIP.
 - **Albums.** An album can be embedded on another website, and the album page copies the code.
 - **Keyboard shortcuts.** Press the question mark key for shortcuts: upload, studio, dashboard, search and copy link.
 - **Trash and tags.** Deleted files go to a trash for 7 days first, and files can have tags that you can search and filter by.
@@ -367,7 +484,7 @@ PixelHop was rebuilt from scratch as one small program.
 
 ### Added
 - **One program.** The web server, the database and the cleanup job are one file of about 16 MB, with a Docker image and service files included.
-- **Privacy.** Location and camera data are removed from photos without changing the picture, after the rotation is applied.
+- **Privacy.** Location and camera data are removed from photos without changing the picture. Only a rotated photo is turned upright and saved again.
 - **Studio.** A studio in the browser for compressing, resizing, cropping, converting, adjusting, blurring, finding colors, reading text and removing backgrounds, all on your own device.
 - **Albums and links.** Albums for multi-file uploads, QR codes, Markdown, HTML and BBCode embeds, and readable links such as beach-sunset-x7Kp2Q.
 - **Self-destruct and delete links.** Files can disappear after a time from 10 minutes to 90 days, guests get a private delete link, and each device keeps an upload history.

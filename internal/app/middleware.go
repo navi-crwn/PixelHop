@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/navi-crwn/pixelhop/internal/config"
 )
 
 type ctxKey int
@@ -25,43 +27,66 @@ func clientIP(r *http.Request) string {
 	return ip
 }
 
-// withIP works out the visitor's address. Forwarding headers are only
-// believed when the connection comes from a configured trusted proxy;
-// otherwise anyone could pick their own IP and dodge limits and bans.
-func (a *App) withIP(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			host = r.RemoteAddr
-		}
-		ip := host
-		if peer, err := netip.ParseAddr(host); err == nil && a.trusted(peer) {
-			if cf := r.Header.Get("CF-Connecting-IP"); cf != "" {
-				ip = cf
-			} else if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-				// Walk from the right, skipping our own proxies.
-				parts := strings.Split(xff, ",")
-				for i := len(parts) - 1; i >= 0; i-- {
-					p := strings.TrimSpace(parts[i])
-					addr, err := netip.ParseAddr(p)
-					if err != nil {
-						break
-					}
-					ip = p
-					if !a.trusted(addr) {
-						break
-					}
-				}
-			} else if xr := r.Header.Get("X-Real-IP"); xr != "" {
-				ip = xr
+// visitorIP works out the visitor's address. Forwarding headers are only believed when the connection comes
+// from a configured trusted proxy; otherwise anyone could pick their own address and dodge limits and bans.
+//
+// Each proxy notes who connected to it at the right end of X-Forwarded-For, so the list is read from the right
+// for as long as the notes are by proxies we trust. CF-Connecting-IP says who the visitor behind Cloudflare
+// is, but anyone can type that header: it counts only when the connection it came in on is Cloudflare's.
+// That is seen from the address, whether or not "cloudflare" is in PIXELHOP_TRUSTED_PROXIES.
+func (a *App) visitorIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	at, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	before := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	if r.Header.Get("X-Forwarded-For") == "" {
+		before = []string{r.Header.Get("X-Real-IP")}
+	}
+	at = at.Unmap()
+	for believed := a.trusted(at); believed; believed = a.trusted(at) || config.Cloudflare(at) {
+		if config.Cloudflare(at) {
+			if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))); err == nil {
+				return ip.Unmap().String()
 			}
 		}
-		if addr, err := netip.ParseAddr(ip); err == nil {
-			ip = addr.Unmap().String()
+		if len(before) == 0 {
+			break
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), keyIP, ip)))
+		ip, err := netip.ParseAddr(strings.TrimSpace(before[len(before)-1]))
+		if err != nil {
+			break
+		}
+		at, before = ip.Unmap(), before[:len(before)-1]
+	}
+	return at.String()
+}
+
+func (a *App) withIP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), keyIP, a.visitorIP(r))))
 	})
 }
+
+// limitKey is what limits and bans count for an address: an IPv4 address whole, an IPv6 address by its /64,
+// the smallest block one connection gets. Whoever has one can use any of the 2^64 addresses in it.
+func limitKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	if addr = addr.Unmap(); addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr.WithZone(""), 64).Masked().String()
+}
+
+// limitIP is limitKey for the visitor.
+func limitIP(r *http.Request) string { return limitKey(clientIP(r)) }
 
 func (a *App) trusted(ip netip.Addr) bool {
 	ip = ip.Unmap()
@@ -104,7 +129,8 @@ func csrf(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
+			w.Header().Set("Access-Control-Expose-Headers", "RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After")
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -131,15 +157,19 @@ func (a *App) banned(r *http.Request) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if time.Since(b.loaded) > 30*time.Second {
-		b.ips = map[string]bool{}
-		if bans, err := a.db.Bans(r.Context()); err == nil {
+		// Read to the end when the visitor hangs up, and keep the old list when it cannot be read: an empty one
+		// would lift every ban.
+		if bans, err := a.db.Bans(context.WithoutCancel(r.Context())); err == nil {
+			b.ips = map[string]bool{}
 			for _, x := range bans {
-				b.ips[x.IP] = true
+				b.ips[limitKey(x.IP)] = true
 			}
+			b.loaded = time.Now()
+		} else {
+			a.log.Error("read bans", "err", err)
 		}
-		b.loaded = time.Now()
 	}
-	return b.ips[clientIP(r)]
+	return b.ips[limitIP(r)]
 }
 
 func (a *App) invalidateBans() {
@@ -167,8 +197,8 @@ func (a *App) recoverer(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				a.log.Error("panic", "err", fmt.Sprint(v), "path", r.URL.Path, "stack", string(debug.Stack()))
-				http.Error(w, "Something went wrong on our side.", http.StatusInternalServerError)
+				a.log.Error("panic", "err", fmt.Sprint(v), "path", logPath(r.URL.Path), "stack", string(debug.Stack()))
+				http.Error(w, a.tr(r, "Something went wrong on our side."), http.StatusInternalServerError)
 			}
 		}()
 		next.ServeHTTP(w, r)
@@ -200,8 +230,19 @@ func (a *App) accessLog(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/healthz" {
 			return
 		}
-		a.log.Info("req", "m", r.Method, "p", r.URL.Path, "s", sw.status, "b", sw.n, "ms", time.Since(start).Milliseconds())
+		a.log.Info("req", "m", r.Method, "p", logPath(r.URL.Path), "s", sw.status, "b", sw.n, "ms", time.Since(start).Milliseconds())
 	})
+}
+
+// logPath is the path as the log may have it. A guest's delete link works until the file is gone, so whoever reads
+// the log could delete the file: the secret part is left out.
+func logPath(p string) string {
+	if rest, ok := strings.CutPrefix(p, "/delete/"); ok {
+		if id, _, ok := strings.Cut(rest, "/"); ok {
+			return "/delete/" + id + "/***"
+		}
+	}
+	return p
 }
 
 // ---- rate limiting ----

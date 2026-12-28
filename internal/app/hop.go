@@ -266,6 +266,17 @@ var hopSettingSchema = []map[string]any{
 	{"key": "seo_description", "type": "string", "description": "Description of the home page for search engines", "restart_required": false},
 }
 
+// hopActions are the actions PixelHop carries out for the control center, which offers only what the manifest names.
+// The manifest and the item pages take their lists from here. "ban_until" is no action of its own: it says that a ban
+// can have an end (params.expires_at).
+var hopActions = map[string][]string{
+	"user":   {"suspend", "lock", "activate", "revoke_sessions", "revoke_keys", "set_quota", "warn", "purge"},
+	"report": {"dismiss", "resolve", "delete"},
+	"image":  {"hide", "unhide", "delete", "takedown", "ban_ip", "transfer", "mark_nsfw", "mark_sensitive", "unmark_nsfw"},
+	"album":  {"delete", "transfer", "mark_nsfw", "mark_sensitive", "unmark_nsfw"},
+	"ip":     {"ban", "unban", "ban_until"},
+}
+
 func (a *App) hopManifest(w http.ResponseWriter, r *http.Request) {
 	caps := []string{"admin_api", "events", "account_api", "metrics"}
 	if a.cfg.StoreClientsConfigured() {
@@ -275,15 +286,16 @@ func (a *App) hopManifest(w http.ResponseWriter, r *http.Request) {
 		"app": "pixelhop", "name": a.cfg.SiteName, "icon": "image", "base_url": a.cfg.BaseURL, "version": Version,
 		"capabilities": caps,
 		"content_types": []map[string]any{
-			{"type": "image", "label": "Images", "actions": []string{"hide", "unhide", "delete", "ban_ip", "transfer"}},
-			{"type": "album", "label": "Albums", "actions": []string{"delete", "transfer"}},
+			{"type": "image", "label": "Images", "actions": hopActions["image"]},
+			{"type": "album", "label": "Albums", "actions": hopActions["album"]},
 		},
 		"settings_schema": hopSettingSchema,
 		"extensions":      []string{"ip"},
 		"actions": map[string]any{
-			"user":    []string{"suspend", "lock", "activate", "revoke_sessions", "revoke_keys", "set_quota", "warn", "purge", "export"},
-			"report":  []string{"dismiss", "resolve", "delete"},
-			"content": []string{"hide", "unhide", "delete", "ban_ip", "transfer"},
+			"user":    hopActions["user"],
+			"report":  hopActions["report"],
+			"content": hopActions["image"],
+			"ip":      hopActions["ip"],
 		},
 	})
 }
@@ -356,9 +368,10 @@ func (a *App) hopFindUser(w http.ResponseWriter, r *http.Request, hopID string) 
 func (a *App) hopUserJSON(ctx context.Context, u *db.User) map[string]any {
 	bytes, _ := a.db.UserStorage(ctx, u.ID)
 	sum := a.db.UserSummary(ctx, u.ID)
+	state, _ := a.db.AccountState(ctx, u)
 	return map[string]any{
 		"sub": u.HelinkID.String, "local_id": u.ID, "email": u.Email, "name": u.Name, "username": u.Username.String,
-		"status": u.Status, "status_note": u.StatusNote, "role": u.Role, "warning": u.Warning,
+		"status": u.Status, "status_note": u.StatusNote, "status_here": state.Local, "status_hub": state.Hub, "role": u.Role, "warning": u.Warning,
 		"quota_bytes": u.QuotaBytes, "storage_bytes": bytes,
 		"images": sum.Images + sum.Videos + sum.PDFs, "albums": sum.Albums,
 		"api_keys": a.db.CountAPIKeys(ctx, u.ID), "webhooks": a.db.CountWebhooks(ctx, u.ID), "sessions": a.db.CountSessions(ctx, u.ID),
@@ -392,7 +405,7 @@ func (a *App) hopUserAction(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch q.Action {
 	case "suspend", "lock", "activate":
-		err = a.setUserStatus(ctx, u, map[string]string{"suspend": "suspended", "lock": "locked", "activate": "active"}[q.Action], reason)
+		err = a.setLocalStatus(ctx, u, map[string]string{"suspend": "suspended", "lock": "locked", "activate": "active"}[q.Action], reason)
 	case "revoke_sessions":
 		a.db.DeleteUserSessions(ctx, u.ID)
 	case "revoke_keys":
@@ -421,9 +434,6 @@ func (a *App) hopUserAction(w http.ResponseWriter, r *http.Request) {
 		a.audit(r, "user.purge", u.HelinkID.String, detail)
 		hopOK(w, map[string]any{"purged": true, "counts": counts, "local_id": u.ID})
 		return
-	case "export":
-		hopOK(w, map[string]any{"url": nil, "message": "not implemented"})
-		return
 	default:
 		hopFail(w, http.StatusBadRequest, "unknown_action", "Unknown user action "+strconv.Quote(q.Action)+".")
 		return
@@ -441,22 +451,48 @@ func (a *App) hopUserAction(w http.ResponseWriter, r *http.Request) {
 	hopOK(w, out)
 }
 
-// setUserStatus applies a status the way the admin panel does: suspended
-// and locked accounts are signed out everywhere, suspended accounts' images
-// go offline, and activating brings back only what the suspension hid.
-func (a *App) setUserStatus(ctx context.Context, u *db.User, status, note string) error {
-	if status != "active" && status != "locked" && status != "suspended" {
-		return fmt.Errorf("unknown status %q", status)
+// setLocalStatus is a status decided here, in PixelHop (through its control center). Only the same way lifts
+// it again: no hub message and no sign-in does.
+func (a *App) setLocalStatus(ctx context.Context, u *db.User, status, note string) error {
+	return a.db.InTx(ctx, func(ctx context.Context) error {
+		s, err := a.db.AccountState(ctx, u)
+		if err != nil {
+			return err
+		}
+		s.Local = status
+		return a.applyStatus(ctx, u, s, note)
+	})
+}
+
+// setHubStatus is the status the hub gives, dated at (Unix milliseconds, 0 = it did not say). A message older
+// than the last one applied changes nothing: retries can arrive hours late and out of order.
+func (a *App) setHubStatus(ctx context.Context, u *db.User, status string, at int64) (applied bool, err error) {
+	s, err := a.db.AccountState(ctx, u)
+	if err != nil || at > 0 && at < s.StatusAt {
+		return false, err
 	}
-	u.Status = status
+	s.Hub, s.StatusAt = status, max(at, s.StatusAt)
+	return true, a.applyStatus(ctx, u, s, u.StatusNote)
+}
+
+// applyStatus stores who set what and puts the stricter of the two into effect: suspended and locked accounts
+// are signed out everywhere, a suspended account's images go offline, and becoming active brings back only
+// what the suspension hid.
+func (a *App) applyStatus(ctx context.Context, u *db.User, s db.AccountState, note string) error {
+	if err := a.db.SaveAccountState(ctx, u.ID, s); err != nil {
+		return err
+	}
+	u.Status = s.Effective()
 	u.StatusNote = trim(note, 300)
 	if err := a.db.UpdateUser(ctx, u); err != nil {
 		return err
 	}
-	if status != "active" {
-		a.db.DeleteUserSessions(ctx, u.ID)
+	if u.Status != "active" {
+		if err := a.db.DeleteUserSessions(ctx, u.ID); err != nil {
+			return err
+		}
 	}
-	if status == "suspended" {
+	if u.Status == "suspended" {
 		return a.db.SuspendUserImages(ctx, u.ID)
 	}
 	return a.db.RestoreUserImages(ctx, u.ID)
@@ -485,7 +521,8 @@ func (p *hopProfilePush) id() string {
 	return p.Sub
 }
 
-// applyProfilePush updates the local account linked to a pushed profile.
+// applyProfilePush updates the local account linked to a pushed profile. The status in it is not used: it is
+// the one from the moment the profile changed, and account.status is what says the present one.
 func (a *App) applyProfilePush(ctx context.Context, p *hopProfilePush) (*db.User, error) {
 	u, err := a.db.UserByHelink(ctx, p.id())
 	if err != nil {
@@ -506,12 +543,6 @@ func (a *App) applyProfilePush(ctx context.Context, p *hopProfilePush) (*db.User
 	}
 	if err := a.db.UpdateUser(ctx, u); err != nil {
 		return nil, err
-	}
-	switch st := hopStatus(p.Status); {
-	case st != "" && st != u.Status:
-		if err := a.setUserStatus(ctx, u, st, u.StatusNote); err != nil {
-			return nil, err
-		}
 	}
 	return u, nil
 }
@@ -560,6 +591,10 @@ type hopEvent struct {
 	Data json.RawMessage `json:"data"`
 }
 
+// hopEvents are the event types this version acts on (or knows it need not).
+var hopEvents = map[string]bool{"profile.updated": true, "account.status": true, "account.deleted": true,
+	"session.revoked": true, "api_tokens.revoked": true, "app.secret_rotated": true}
+
 func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 	var ev hopEvent
 	if !hopJSON(w, r, &ev) {
@@ -571,21 +606,12 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	eventID := trim(ev.ID, 200)
-	if !a.db.FirstEvent(ctx, eventID) {
-		hopOK(w, map[string]any{"handled": false, "duplicate": true})
-		return
-	}
-	failed := true
-	defer func() {
-		if failed {
-			a.db.ForgetEvent(context.WithoutCancel(ctx), eventID)
-		}
-	}()
 	var data struct {
 		hopProfilePush
-		User string `json:"user"`
+		User        string   `json:"user"`
+		TokenHashes []string `json:"token_hashes"`
 	}
-	if len(ev.Data) > 0 {
+	if hopEvents[ev.Type] && len(ev.Data) > 0 { // a newer hub may send more types than these, with any data
 		if err := json.Unmarshal(ev.Data, &data); err != nil {
 			hopFail(w, http.StatusBadRequest, "bad_json", "data is not an object: "+err.Error())
 			return
@@ -595,53 +621,124 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		id = data.User
 	}
-	handled := false
-	switch ev.Type {
-	case "profile.updated":
-		data.HopID = id
-		u, err := a.applyProfilePush(ctx, &data.hopProfilePush)
-		if err != nil && !errors.Is(err, db.ErrNotFound) {
-			hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
-			return
-		}
-		if handled = err == nil; handled {
-			a.audit(r, "event.profile.updated", id, map[string]any{"event": ev.ID, "role": u.Role, "status": u.Status})
-		}
-	case "account.status":
-		u, err := a.db.UserByHelink(ctx, id)
-		if st := hopStatus(data.Status); err == nil && st != "" {
-			if err := a.setUserStatus(ctx, u, st, u.StatusNote); err != nil {
-				hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
-				return
-			}
-			handled = true
-			a.audit(r, "event.account.status", id, map[string]any{"event": ev.ID, "status": st})
-		}
-	case "account.deleted":
-		if u, err := a.db.UserByHelink(ctx, id); err == nil {
-			images, perr := a.purgeUser(ctx, u)
-			if perr != nil {
-				hopFail(w, http.StatusInternalServerError, "purge_failed", perr.Error())
-				return
-			}
-			counts := map[string]any{"images": images}
-			handled = true
-			a.audit(r, "event.account.deleted", id, map[string]any{"event": ev.ID, "counts": counts})
-			failed = false
-			hopOK(w, map[string]any{"handled": true, "purged": true, "counts": counts})
-			return
-		}
-	case "session.revoked":
-		if u, err := a.db.UserByHelink(ctx, id); err == nil {
-			a.db.DeleteUserSessions(ctx, u.ID)
-			handled = true
-			a.audit(r, "event.session.revoked", id, map[string]any{"event": ev.ID})
-		}
-	case "app.secret_rotated":
-		// The secret lives in the environment; an operator must update it.
+	var at int64 // when it happened at the hub; 0 = it does not say
+	if t, err := time.Parse(time.RFC3339, ev.At); err == nil {
+		at = t.UnixMilli()
 	}
-	failed = false
+	// What was kept about HOP ID keys goes first: doing that twice, or for nothing, harms nobody.
+	switch ev.Type {
+	case "api_tokens.revoked":
+		a.hubKeys.drop(id, data.TokenHashes)
+	case "account.status", "account.deleted":
+		a.hubKeys.drop(id, nil)
+	}
+	if ev.Type == "account.deleted" {
+		a.hopAccountDeleted(w, r, eventID, id)
+		return
+	}
+
+	// The change and the event's id are kept together or not at all, so an answer of 5xx (the hub tries again)
+	// never leaves an event that counts as handled but was not.
+	first, handled := false, false
+	var detail map[string]any
+	err := a.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if first, err = a.db.FirstEvent(ctx, eventID); err != nil || !first {
+			return err
+		}
+		if ev.Type == "api_tokens.revoked" {
+			handled, detail = true, map[string]any{"keys": len(data.TokenHashes)}
+			return nil
+		}
+		if ev.Type != "profile.updated" && ev.Type != "account.status" && ev.Type != "session.revoked" {
+			return nil // app.secret_rotated: the secret lives in the environment; an operator must update it
+		}
+		u, err := a.db.UserByHelink(ctx, id)
+		if errors.Is(err, db.ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		switch ev.Type {
+		case "profile.updated":
+			s, err := a.db.AccountState(ctx, u)
+			if err != nil || at > 0 && at < s.ProfileAt {
+				return err // an older profile than the one we have
+			}
+			data.HopID = id
+			if u, err = a.applyProfilePush(ctx, &data.hopProfilePush); err != nil {
+				return err
+			}
+			s.ProfileAt = max(at, s.ProfileAt)
+			handled, detail = true, map[string]any{"role": u.Role}
+			return a.db.SaveAccountState(ctx, u.ID, s)
+		case "account.status":
+			st := hopStatus(data.Status)
+			if st == "" {
+				return nil
+			}
+			handled, err = a.setHubStatus(ctx, u, st, at)
+			detail = map[string]any{"status": st}
+			return err
+		default:
+			handled = true
+			return a.db.DeleteUserSessions(ctx, u.ID)
+		}
+	})
+	if err != nil {
+		hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+		return
+	}
+	if !first {
+		hopOK(w, map[string]any{"handled": false, "duplicate": true})
+		return
+	}
+	if handled {
+		if detail == nil {
+			detail = map[string]any{}
+		}
+		detail["event"] = ev.ID
+		a.audit(r, "event."+ev.Type, id, detail)
+	}
 	hopOK(w, map[string]any{"handled": handled})
+}
+
+// hopAccountDeleted removes everything of a deleted HOP ID. Files are deleted along the way, so this cannot be
+// one transaction: the event counts as handled only when all of it is gone, and a repeat goes on where the
+// last try stopped.
+func (a *App) hopAccountDeleted(w http.ResponseWriter, r *http.Request, eventID, id string) {
+	ctx := r.Context()
+	seen, err := a.db.EventSeen(ctx, eventID)
+	if seen {
+		hopOK(w, map[string]any{"handled": false, "duplicate": true})
+		return
+	}
+	var u *db.User
+	if err == nil {
+		if u, err = a.db.UserByHelink(ctx, id); errors.Is(err, db.ErrNotFound) {
+			u, err = nil, nil
+		}
+	}
+	if err != nil {
+		hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+		return
+	}
+	out := map[string]any{"handled": false}
+	if u != nil {
+		images, err := a.purgeUser(ctx, u)
+		if err != nil {
+			hopFail(w, http.StatusInternalServerError, "purge_failed", err.Error())
+			return
+		}
+		counts := map[string]any{"images": images}
+		out = map[string]any{"handled": true, "purged": true, "counts": counts}
+		a.audit(r, "event.account.deleted", id, map[string]any{"event": eventID, "counts": counts})
+	}
+	if _, err := a.db.FirstEvent(ctx, eventID); err != nil {
+		hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+		return
+	}
+	hopOK(w, out)
 }
 
 // ---- content ----
@@ -694,7 +791,7 @@ func (a *App) hopImageRow(ctx context.Context, im *db.Image) map[string]any {
 		"url": a.pageURL(im.ID), "direct_url": a.directURL(im), "flags": flags, "preview": preview,
 		"ip": im.IP, "mime": im.Mime, "width": im.Width, "height": im.Height, "views": im.Views,
 		"expires": isoTime(im.ExpiresAt), "album_id": im.AlbumID.String,
-		"content_warning": im.ContentWarning, "warning_reason": im.WarningReason,
+		"content_warning": im.ContentWarning, "warning_reason": im.WarningReason, "content_warning_locked": im.WarningLocked,
 	}
 }
 
@@ -712,7 +809,7 @@ func (a *App) hopAlbumRow(ctx context.Context, al db.HopAlbum) map[string]any {
 		"id": al.ID, "type": "album", "title": al.Title, "owner": a.hopOwner(ctx, al.UserID), "status": "visible",
 		"created": isoTime(al.CreatedAt), "size": al.Bytes, "count": al.Count, "url": a.albumURL(al.ID),
 		"direct_url": "", "flags": flags, "preview": "", "ip": "", "description": al.Description, "admin_note": al.AdminNote,
-		"content_warning": al.ContentWarning, "warning_reason": al.WarningReason,
+		"content_warning": al.ContentWarning, "warning_reason": al.WarningReason, "content_warning_locked": al.WarningLocked,
 	}
 }
 
@@ -789,7 +886,7 @@ func (a *App) hopContentDetail(w http.ResponseWriter, r *http.Request) {
 		row["backend"] = im.Backend
 		row["stripped"] = im.Stripped
 		row["last_viewed"] = isoTime(im.LastViewed)
-		row["actions"] = []string{"hide", "unhide", "delete", "ban_ip", "transfer", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+		row["actions"] = hopActions["image"]
 		hopOK(w, row)
 	case "album":
 		al, err := a.db.Album(ctx, id)
@@ -797,16 +894,22 @@ func (a *App) hopContentDetail(w http.ResponseWriter, r *http.Request) {
 			hopFail(w, http.StatusNotFound, "not_found", "No such album.")
 			return
 		}
-		ims, total, _ := a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 200})
+		ims, total, err := a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Sort: "album", All: true})
+		if err != nil {
+			hopFail(w, http.StatusInternalServerError, "db_error", err.Error())
+			return
+		}
 		var bytes int64
-		list := make([]map[string]any, 0, len(ims))
 		for _, im := range ims {
 			bytes += im.Size
+		}
+		list := []map[string]any{}
+		for _, im := range ims[:min(len(ims), 200)] { // enough to look at; count and bytes are of the whole album
 			list = append(list, a.hopImageRow(ctx, im))
 		}
 		row := a.hopAlbumRow(ctx, db.HopAlbum{Album: *al, Count: total, Bytes: bytes})
 		row["images"] = list
-		row["actions"] = []string{"delete", "transfer", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+		row["actions"] = hopActions["album"]
 		hopOK(w, row)
 	default:
 		hopFail(w, http.StatusBadRequest, "bad_type", "type must be image or album.")
@@ -851,7 +954,7 @@ func (a *App) hopContentAction(w http.ResponseWriter, r *http.Request) {
 				hopFail(w, http.StatusConflict, "no_ip", "This image has no uploader address recorded.")
 				return
 			}
-			if err = a.db.Ban(ctx, im.IP, "uploaded "+im.ID); err == nil {
+			if err = a.db.Ban(ctx, im.IP, "uploaded "+im.ID, 0); err == nil {
 				a.db.BlockHash(ctx, im.SHA256, "banned uploader "+im.ID)
 				a.invalidateBans()
 				detail["ip"] = im.IP
@@ -883,7 +986,11 @@ func (a *App) hopContentAction(w http.ResponseWriter, r *http.Request) {
 		case "mark_sensitive":
 			err = a.db.SetAlbumWarning(ctx, al.ID, "sensitive", q.Reason)
 		case "delete", "takedown":
-			ims, _, _ := a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Limit: 200})
+			// Every file: the ones past the first 200 used to stay online on their own once the album was gone.
+			var ims []*db.Image
+			if ims, _, err = a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, All: true}); err != nil {
+				break
+			}
 			for _, im := range ims {
 				if err = a.removeImage(ctx, im); err != nil {
 					break
@@ -917,7 +1024,7 @@ func (a *App) hopContentAction(w http.ResponseWriter, r *http.Request) {
 
 // ---- IP bans (extension "ip") ----
 
-// GET /hop/x/ip: the banned addresses, newest first.
+// GET /hop/x/ip: the banned addresses, newest first. expires_at is null for a ban without an end.
 func (a *App) hopIPBans(w http.ResponseWriter, r *http.Request) {
 	bans, err := a.db.Bans(r.Context())
 	if err != nil {
@@ -926,12 +1033,51 @@ func (a *App) hopIPBans(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := make([]map[string]any, 0, len(bans))
 	for _, b := range bans {
-		rows = append(rows, map[string]any{"ip": b.IP, "reason": b.Reason, "created_at": isoTime(b.CreatedAt)})
+		rows = append(rows, map[string]any{"ip": b.IP, "covers": limitKey(b.IP), "reason": b.Reason,
+			"expires_at": isoTime(b.Until), "created_at": isoTime(b.CreatedAt)})
 	}
 	hopOK(w, map[string]any{"bans": rows})
 }
 
-// POST /hop/x/ip/actions {action: ban|unban, reason, params: {ip, reason}}
+// unban lifts the ban on an address, and any other that covers it: an IPv6 ban holds for the whole /64, so the
+// address would stay blocked by one on its neighbour.
+func (a *App) unban(ctx context.Context, ip string) error {
+	return a.db.InTx(ctx, func(ctx context.Context) error {
+		bans, err := a.db.Bans(ctx)
+		if err != nil {
+			return err
+		}
+		for _, b := range bans {
+			if limitKey(b.IP) == limitKey(ip) {
+				if err := a.db.Unban(ctx, b.IP); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// banEnd reads params.expires_at of a ban: empty for no end, else a day (it ends when that day begins, UTC) or a
+// time with its offset.
+func (q *hopActionRequest) banEnd() (until int64, problem string) {
+	v, ok := q.Params["expires_at"].(string)
+	if v = strings.TrimSpace(v); v == "" && (ok || q.Params["expires_at"] == nil) {
+		return 0, ""
+	}
+	end, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		if end, err = time.Parse("2006-01-02", v); err != nil {
+			return 0, "params.expires_at must be a date, for example 2027-01-31 or 2027-01-31T18:00:00Z"
+		}
+	}
+	if !end.After(time.Now()) || end.Year() >= 2038 {
+		return 0, "params.expires_at must be in the future and before 2038"
+	}
+	return end.Unix(), ""
+}
+
+// POST /hop/x/ip/actions {action: ban|unban, reason, params: {ip, reason, expires_at}}
 func (a *App) hopIPBanAction(w http.ResponseWriter, r *http.Request) {
 	var q hopActionRequest
 	if !hopJSON(w, r, &q) {
@@ -946,11 +1092,18 @@ func (a *App) hopIPBanAction(w http.ResponseWriter, r *http.Request) {
 	if reason == "" {
 		reason = trim(strings.TrimSpace(q.Reason), 300)
 	}
+	detail := map[string]any{"reason": reason}
 	switch q.Action {
 	case "ban":
-		err = a.db.Ban(r.Context(), ip.String(), reason)
+		until, problem := q.banEnd()
+		if problem != "" {
+			hopFail(w, http.StatusBadRequest, "bad_params", problem)
+			return
+		}
+		detail["expires_at"] = isoTime(until)
+		err = a.db.Ban(r.Context(), ip.String(), reason, until)
 	case "unban":
-		err = a.db.Unban(r.Context(), ip.String())
+		err = a.unban(r.Context(), ip.String())
 	default:
 		hopFail(w, http.StatusBadRequest, "unknown_action", "ban or unban.")
 		return
@@ -960,7 +1113,7 @@ func (a *App) hopIPBanAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.invalidateBans()
-	a.audit(r, "ip."+q.Action, "ip:"+ip.String(), map[string]any{"reason": reason})
+	a.audit(r, "ip."+q.Action, "ip:"+ip.String(), detail)
 	hopOK(w, map[string]any{"ip": ip.String(), "action": q.Action, "done": true})
 }
 

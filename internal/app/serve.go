@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -30,6 +32,7 @@ func (a *App) lookup(w http.ResponseWriter, r *http.Request, id string, page boo
 		a.serverError(w, r, err)
 		return nil
 	case im.Hidden && !(currentUser(r) != nil && currentUser(r).IsAdmin()):
+		w.Header().Set("Cache-Control", "private, no-store") // it may come back
 		if im.HiddenReason == "trash" {
 			// Put in the trash by its owner, not taken down: a plain 404 for everyone else. The owner is sent
 			// to the trash, where the file can be restored, and still gets the file itself (the trash page
@@ -38,22 +41,20 @@ func (a *App) lookup(w http.ResponseWriter, r *http.Request, id string, page boo
 				if !page {
 					return im
 				}
-				w.Header().Set("Cache-Control", "private, no-store")
 				http.Redirect(w, r, "/dashboard/trash", http.StatusSeeOther)
 				return nil
 			}
-			w.Header().Set("Cache-Control", "private, no-store") // it may come back within the week
 			if page {
 				a.notFound(w, r)
 			} else {
-				http.Error(w, "not found", http.StatusNotFound)
+				http.Error(w, a.tr(r, "not found"), http.StatusNotFound)
 			}
 			return nil
 		}
 		if page {
 			a.fail(w, r, http.StatusUnavailableForLegalReasons, a.tr(r, "This image was removed by the moderators."))
 		} else {
-			http.Error(w, "removed", http.StatusUnavailableForLegalReasons)
+			http.Error(w, a.tr(r, "removed"), http.StatusUnavailableForLegalReasons)
 		}
 		return nil
 	}
@@ -129,6 +130,34 @@ func (a *App) ownsItsObject(r *http.Request, im *db.Image) bool {
 	return err == nil && n <= 1
 }
 
+// setImageCache lets browsers and CDNs keep a copy of a public file but makes them ask before they use it: a
+// file that is deleted, made private, locked, marked or taken down is gone at the next look, and one that is
+// still there costs a 304. A file with a gate is not kept at all.
+func (a *App) setImageCache(w http.ResponseWriter, r *http.Request, im *db.Image) {
+	if im.Hidden || im.Locked() || a.mediaHasWarning(r, im) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		return
+	}
+	w.Header().Set("Cache-Control", "public, no-cache")
+}
+
+// keyETag names the content under a storage key. What is stored under a key never changes (an optimised video
+// gets a new one), so this is known without asking the storage.
+func keyETag(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return `"` + hex.EncodeToString(sum[:12]) + `"`
+}
+
+// etagMatches reads an If-None-Match header (a list, possibly marked weak by a proxy that compresses).
+func etagMatches(header, etag string) bool {
+	for _, v := range strings.Split(header, ",") {
+		if v = strings.TrimPrefix(strings.TrimSpace(v), "W/"); v == etag || v == "*" {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, key, mime string) {
 	b := a.backends[im.Backend]
 	if b == nil {
@@ -152,13 +181,7 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 	h.Set("Access-Control-Allow-Origin", "*")
 	h.Del("X-Frame-Options")
 	h.Set("X-Robots-Tag", "noindex") // no shared image is ever in a search index (Google Images reads files directly)
-	if im.Hidden || im.Locked() || a.mediaHasWarning(r, im) {
-		h.Set("Cache-Control", "private, no-store") // never let a CDN keep a private image
-	} else if im.ExpiresAt > 0 {
-		h.Set("Cache-Control", "public, max-age=300")
-	} else {
-		h.Set("Cache-Control", "public, max-age=2592000")
-	}
+	a.setImageCache(w, r, im)
 	if mime != "" {
 		h.Set("Content-Type", mime)
 	}
@@ -179,8 +202,20 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 		}
 		return
 	}
-	obj, err := b.Get(r.Context(), key, r.Header.Get("Range"))
+	etag := keyETag(key)
+	h.Set("ETag", etag)
+	if etagMatches(r.Header.Get("If-None-Match"), etag) {
+		h.Del("Content-Type")
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	rng := r.Header.Get("Range")
+	if cond := r.Header.Get("If-Range"); cond != "" && cond != etag {
+		rng = "" // the part they have is of something else: send the whole file
+	}
+	obj, err := b.Get(r.Context(), key, rng)
 	if err != nil {
+		h.Del("ETag")
 		a.missingObject(w, r, im, err)
 		return
 	}
@@ -190,9 +225,6 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 	}
 	if obj.Size >= 0 {
 		h.Set("Content-Length", strconv.FormatInt(obj.Size, 10))
-	}
-	if obj.ETag != "" {
-		h.Set("ETag", obj.ETag)
 	}
 	if obj.LastModified != "" {
 		h.Set("Last-Modified", obj.LastModified)
@@ -210,10 +242,10 @@ func (a *App) sendObject(w http.ResponseWriter, r *http.Request, im *db.Image, k
 func (a *App) missingObject(w http.ResponseWriter, r *http.Request, im *db.Image, err error) {
 	if !errors.Is(err, storage.ErrNotFound) {
 		a.log.Error("storage", "id", im.ID, "err", err)
-		http.Error(w, "storage unavailable", http.StatusBadGateway)
+		http.Error(w, a.tr(r, "storage unavailable"), http.StatusBadGateway)
 		return
 	}
-	http.Error(w, "not found", http.StatusNotFound)
+	http.Error(w, a.tr(r, "not found"), http.StatusNotFound)
 }
 
 // ---- pages ----
@@ -310,14 +342,13 @@ func (a *App) view(w http.ResponseWriter, r *http.Request) {
 		d.Tags = strings.Join(a.db.ImageTags(r.Context(), im.ID), ", ")
 	}
 	for _, k := range removedList(im.Stripped) {
-		if w := removedWords[k]; w != "" {
-			d.Removed = append(d.Removed, w)
-		}
+		d.Removed = append(d.Removed, a.tr(r, k))
 	}
 	if im.AlbumID.Valid {
 		if al, err := a.db.Album(r.Context(), im.AlbumID.String); err == nil {
 			d.Album = al
-			siblings, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 50})
+			// The strip holds 50 files; in a bigger album it is the part around this one.
+			siblings, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: al.ID, Sort: "album", Limit: 50, Offset: max(a.db.AlbumOffset(r.Context(), im)-25, 0)})
 			for _, sibling := range siblings {
 				if !sibling.Hidden && a.canSee(r, sibling) && (mine || !sibling.HasWarning()) && (sibling.ExpiresAt == 0 || sibling.ExpiresAt > time.Now().Unix()) {
 					d.Siblings = append(d.Siblings, sibling)
@@ -329,15 +360,16 @@ func (a *App) view(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = im.ID
 	}
-	desc := humanDims(im.Width, im.Height) + " · " + humanBytes(im.Size) + " · shared on " + a.cfg.SiteName
+	sharedOn := " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName)
+	desc := humanDims(im.Width, im.Height) + " · " + humanBytes(im.Size) + sharedOn
 	switch im.Kind() {
 	case "video":
-		desc = "Video · " + desc
+		desc = a.tr(r, "og.video") + " · " + desc
 	case "pdf":
-		desc = "PDF · " + humanBytes(im.Size) + " · shared on " + a.cfg.SiteName
+		desc = "PDF · " + humanBytes(im.Size) + sharedOn
 	}
 	if d.Owner != nil {
-		desc = "Shared by " + d.Owner.Name + " · " + desc
+		desc = a.tr(r, "og.shared_by", "name", d.Owner.Name) + " · " + desc
 	}
 	og := a.directURL(im)
 	if !im.IsImage() {
@@ -347,7 +379,7 @@ func (a *App) view(w http.ResponseWriter, r *http.Request) {
 		og = "" // previews of locked or adult images show no picture
 	}
 	if im.IsAdult() {
-		desc = "Content warning: 18+ adult material · shared on " + a.cfg.SiteName
+		desc = a.tr(r, "og.adult") + sharedOn
 	}
 	a.renderPage(w, r, "view", page{Title: title, Canon: a.pageURL(im.ID), Data: d, OGImage: og, OGType: "image", Desc: desc,
 		// Shared images are never in a search index (owner decision, no opt-in); link previews (og tags) still work.
@@ -373,22 +405,25 @@ func (a *App) legacyResult(w http.ResponseWriter, r *http.Request) {
 	case 1:
 		http.Redirect(w, r, "/"+ims[0].ID, http.StatusMovedPermanently)
 	default:
-		title := strconv.Itoa(len(ims)) + " images"
+		title := a.tr(r, "dash.n_files", "n", len(ims))
 		a.renderPage(w, r, "album", page{Title: title, OGImage: a.previewURL(ims[0]), NoIndex: true,
-			Desc: title + " on " + a.cfg.SiteName,
-			Data: albumData{Album: &db.Album{Title: title, CreatedAt: ims[0].CreatedAt}, Images: ims, Link: a.cfg.BaseURL + r.URL.RequestURI(), GatePassed: true}})
+			Desc: title + " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName),
+			Data: albumData{Album: &db.Album{Title: title, CreatedAt: ims[0].CreatedAt}, Images: ims, Total: len(ims), Link: a.cfg.BaseURL + r.URL.RequestURI(), GatePassed: true}})
 	}
 }
 
 type albumData struct {
 	By         *owner
 	Album      *db.Album
-	Images     []*db.Image
+	Images     []*db.Image // the part shown now
+	Total      int         // how many files this person can see in the album
+	More       moreLink
 	Owner      bool
 	Own        bool // the person looking is the album's owner (not just a moderator): they get a link back to My albums
 	Link       string
 	GatePassed bool
-	ZipFiles   int // how many files "Download all (ZIP)" would hold for this person (0: no button)
+	NoEmbed    bool // the owner does not let other sites show their images: no embed code
+	ZipFiles   int  // how many files "Download all (ZIP)" would hold for this person (0: no button)
 }
 
 func (a *App) album(w http.ResponseWriter, r *http.Request) {
@@ -402,8 +437,12 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: 200})
-	live := ims[:0]
+	ims, _, err := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", All: true})
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	live := make([]*db.Image, 0, len(ims))
 	now := time.Now().Unix()
 	for _, im := range ims {
 		if !im.Hidden && (im.ExpiresAt == 0 || im.ExpiresAt > now) && a.canSee(r, im) {
@@ -422,12 +461,12 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	title := al.Title
 	if title == "" {
-		title = strconv.Itoa(len(live)) + " images"
+		title = a.tr(r, "dash.n_files", "n", len(live))
 	}
 	by := a.ownerOf(r.Context(), al.UserID)
 	mine := u != nil && (al.UserID.Int64 == u.ID || u.IsAdmin())
 	gatePassed := !al.HasWarning() || a.hasAlbumGatePassed(r, al.ID) || mine
-	og, desc := "", albumDesc(len(live), by, a.cfg.SiteName)
+	og, desc := "", a.albumDesc(r, len(live), by)
 	if len(live) > 0 {
 		cover := live[0]
 		for _, im := range live {
@@ -438,16 +477,18 @@ func (a *App) album(w http.ResponseWriter, r *http.Request) {
 		og = a.previewURL(cover)
 		if cover.HasWarning() {
 			og = ""
-			desc = "Content warning · shared on " + a.cfg.SiteName
+			desc = a.tr(r, "Content warning") + " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName)
 		}
 	}
 	if al.HasWarning() {
 		og = ""
-		desc = "Content warning · shared on " + a.cfg.SiteName
+		desc = a.tr(r, "Content warning") + " · " + a.tr(r, "og.shared_on", "site", a.cfg.SiteName)
 	}
+	shown, more := showUpTo(r, live, albumPage)
 	a.renderPage(w, r, "album", page{Title: title, Canon: a.albumURL(al.ID), OGImage: og,
 		Desc: desc, NoIndex: true, // albums are never in a search index either
-		Data: albumData{Album: al, Images: live, Link: a.albumURL(al.ID), Owner: mine, Own: u != nil && al.UserID.Valid && al.UserID.Int64 == u.ID, By: by, GatePassed: gatePassed,
+		Data: albumData{Album: al, Images: shown, Total: len(live), More: more, Link: a.albumURL(al.ID), Owner: mine, Own: u != nil && al.UserID.Valid && al.UserID.Int64 == u.ID, By: by, GatePassed: gatePassed,
+			NoEmbed:  al.UserID.Valid && a.db.BlockHotlinks(r.Context(), al.UserID.Int64),
 			ZipFiles: len(a.albumZipFiles(r, al, live))}})
 }
 
@@ -518,32 +559,33 @@ func (a *App) report(w http.ResponseWriter, r *http.Request) {
 	}
 	reason := r.FormValue("reason")
 	if !reportReasons[reason] {
-		apiError(w, http.StatusBadRequest, "pick a reason")
+		apiError(w, http.StatusBadRequest, a.tr(r, "pick a reason"))
 		return
 	}
 	ip := clientIP(r)
-	if !a.limits.allow("report:"+ip, 10, time.Hour) || a.db.RecentReport(r.Context(), im.ID, ip) {
+	if !a.limits.allow("report:"+limitKey(ip), 10, time.Hour) || a.db.RecentReport(r.Context(), im.ID, ip) {
 		apiOK(w, map[string]any{"reported": true}) // say thanks either way; don't help flooders
 		return
 	}
 	if err := a.db.InsertReport(r.Context(), &db.Report{ImageID: im.ID, Reason: reason, Note: netsafe.ScrubNoteKeys(trim(r.FormValue("note"), 1000)), IP: ip}); err != nil {
-		apiError(w, http.StatusInternalServerError, "couldn't save the report")
+		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't save the report"))
 		return
 	}
 	apiOK(w, map[string]any{"reported": true})
 }
 
-func albumDesc(n int, by *owner, site string) string {
+func (a *App) albumDesc(r *http.Request, n int, by *owner) string {
+	desc := a.tr(r, "og.album", "n", n, "site", a.cfg.SiteName)
 	if by != nil {
-		return "An album of " + strconv.Itoa(n) + " images shared by " + by.Name + " on " + site
+		desc += " · " + a.tr(r, "og.shared_by", "name", by.Name)
 	}
-	return "An album of " + strconv.Itoa(n) + " images on " + site
+	return desc
 }
 
 // fileAllowed stops private and password-protected files for visitors who
 // may not see them (404 for private, 403 for "needs a password").
 func (a *App) fileAllowed(w http.ResponseWriter, r *http.Request, im *db.Image) bool {
-	if im.UserID.Valid && a.hotlinkRefused(w, r, im.UserID.Int64) {
+	if im.UserID.Valid && a.hotlinkRefused(w, r, im.UserID.Int64, false) {
 		http.Error(w, a.tr(r, "The owner does not allow this image to be shown on other websites."), http.StatusForbidden)
 		return false
 	}
@@ -554,7 +596,7 @@ func (a *App) fileAllowed(w http.ResponseWriter, r *http.Request, im *db.Image) 
 		if im.AlbumID.Valid {
 			al, err := a.db.Album(r.Context(), im.AlbumID.String)
 			if err != nil {
-				http.Error(w, "album unavailable", http.StatusForbidden)
+				http.Error(w, a.tr(r, "album unavailable"), http.StatusForbidden)
 				return false
 			}
 			if al.HasWarning() && !a.hasAlbumGatePassed(r, al.ID) {
@@ -572,9 +614,9 @@ func (a *App) fileAllowed(w http.ResponseWriter, r *http.Request, im *db.Image) 
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	if im.Private {
-		http.Error(w, "not found", http.StatusNotFound)
+		http.Error(w, a.tr(r, "not found"), http.StatusNotFound)
 	} else {
-		http.Error(w, "this image is password protected", http.StatusForbidden)
+		http.Error(w, a.tr(r, "this image is password protected"), http.StatusForbidden)
 	}
 	return false
 }

@@ -67,7 +67,8 @@ func TestSettingsAnswerOpensTheFormsTab(t *testing.T) {
 		t.Errorf("new key: the page starts on tab %q but the key is in tab %q", got, in)
 	}
 
-	body = post(h, "/settings/webhooks", url.Values{"url": {"https://example.com/hook"}}, c).Body.String()
+	kr = post(h, "/settings/webhooks", url.Values{"url": {"https://example.com/hook"}}, c)
+	body = fetch(h, strings.Split(kr.Header().Get("Location"), "#")[0], append([]*http.Cookie{c}, kr.Result().Cookies()...)...).Body.String()
 	if !strings.Contains(body, `id="wh-secret"`) {
 		t.Fatal("creating a webhook does not show the secret")
 	}
@@ -99,7 +100,7 @@ func TestSettingsAnswerOpensTheFormsTab(t *testing.T) {
 	}
 }
 
-// Testing a webhook when none exists, and going past 20 keys, are answered pages too.
+// Testing a webhook when none exists, and going past the limit of keys, are answered pages too.
 func TestSettingsOtherAnswersOpenTheAPITab(t *testing.T) {
 	a, h := ssoApp(t)
 	u, c := settingsMember(t, a, "limit@example.com")
@@ -109,7 +110,7 @@ func TestSettingsOtherAnswersOpenTheAPITab(t *testing.T) {
 		t.Errorf("webhook test with none added: %d, starts on %q", rec.Code, startOf(body))
 	}
 
-	for i := 0; i < 19; i++ { // member() already made one key
+	for i := 0; i < a.cfg.APIMaxKeys-1; i++ { // member() already made one key
 		k := "ph_" + randomToken(24)
 		if err := a.db.InsertAPIKey(t.Context(), u.ID, "k", k[:9], hashToken(k)); err != nil {
 			t.Fatal(err)
@@ -117,7 +118,7 @@ func TestSettingsOtherAnswersOpenTheAPITab(t *testing.T) {
 	}
 	body := post(h, "/settings/keys", url.Values{}, c).Body.String()
 	if !strings.Contains(body, `class="alert err"`) {
-		t.Fatal("the 21st key is not refused")
+		t.Fatal("a key past the limit is not refused")
 	}
 	if got, in := startOf(body), panelOf(t, body, `action="/settings/keys"`); got != in {
 		t.Errorf("key limit: starts on tab %q, the key form is in tab %q", got, in)

@@ -66,7 +66,7 @@
       <div>
         <p class="kicker">HOP &middot; 画像ホスティング＆フォトスタジオ</p>
         <h1>画像をドロップ、メタデータを消去、瞬時にシェア</h1>
-        <p class="lede">PixelHop は画像をアップロードしてアルバムに整理でき、ブラウザで動くフォトスタジオも備えています。短縮リンクは p.hel.ink、ダッシュボードは pixel.hel.ink にあります。自分のサーバーで動かせる 1 つの Go プログラムで、MIT ライセンスのオープンソースです。</p>
+        <p class="lede">PixelHop は画像をアップロードしてアルバムに整理でき、ほとんどがブラウザで動くフォトスタジオも備えています。短縮リンクは p.hel.ink、ダッシュボードは pixel.hel.ink にあります。自分のサーバーで動かせる 1 つの Go プログラムで、MIT ライセンスのオープンソースです。</p>
         <div class="cta-row">
           <a class="btn primary" href="https://pixel.hel.ink">PixelHop を試す</a>
           <a class="btn" href="https://github.com/navi-crwn/PixelHop">コードを見る</a>
@@ -79,14 +79,14 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">PixelHop の機能</h2>
       <ul class="features">
-        <li><strong>高速アップロードとクリーンなリンク</strong><p>写真やスクリーンショットをドロップして、p.hel.ink/{slug} の短縮URL、直リンク、Markdown、埋め込みコードを取得。</p></li>
-        <li><strong>位置情報・メタデータを自動除去</strong><p>GPS の位置、機器のシリアル番号などの EXIF タグは、ファイルのコンテナを書き直して削除します。画像そのものが再圧縮されることはありません。</p></li>
-        <li><strong>ブラウザ完結のフォトスタジオ</strong><p>圧縮、リサイズ、切り抜き、WebP や AVIF への変換、個人情報のぼかし、OCR による文字の読み取りを、アップロードする前にブラウザ内で行えます。サインイン中は、アップロード済みの画像を開くこともできます。</p></li>
+        <li><strong>高速アップロードとクリーンなリンク</strong><p>写真やスクリーンショットをドロップして、p.hel.ink/{slug} の短縮URL、直リンク、Markdown、埋め込みコードを取得。動画と PDF にも対応しています。</p></li>
+        <li><strong>位置情報・メタデータを自動除去</strong><p>GPS の位置、機器のシリアル番号などの EXIF タグは、ファイルのコンテナを書き直して削除します。画像そのものは再圧縮されません。向きを直す必要がある写真だけは保存し直します。</p></li>
+        <li><strong>ブラウザ完結のフォトスタジオ</strong><p>圧縮、リサイズ、切り抜き、WebP や AVIF への変換、個人情報のぼかし、OCR による文字の読み取りを、アップロードする前にブラウザ内で行えます。サインイン中は、アップロード済みの画像を開くこともできます。背景の除去、顔のぼかし、消しゴム、拡大はサーバーで動き、サインイン中のメンバーが使えます。</p></li>
         <li><strong>全アプリ共通サインイン：HOP ID</strong><p>HOP ID でサインインすると、すべての HOP アプリで同じアカウントを使えます。アカウントなしでゲストとしてアップロードすることもできます。</p></li>
         <li><strong>アルバム、タグ、ZIP ダウンロード</strong><p>複数の画像をまとめてアルバムにアップロードし、全リンクをワンクリックでコピーしたり、アルバム全体を 1 つの ZIP ファイルでダウンロードしたりできます。マイファイルには各ファイルのタグが表示され、タグをクリックするとそのタグのファイルだけが表示されます。</p></li>
         <li><strong>自動消滅リンクとパスワード保護</strong><p>リンクを 10 分、24 時間、30 日後に自動で消したり、パスワードで保護したりできます。ゲストには、アップロードしたものを削除するための非公開リンクが渡されます。</p></li>
         <li><strong>ShareX と REST API 対応</strong><p>そのまま使える ShareX の設定、pixelhop push によるコマンドラインからのアップロード、スクリプト用の個人 API トークン。</p></li>
-        <li><strong>Go単一バイナリでのセルフホスト</strong><p>SQLite を内蔵した約 16 MB の Go プログラム 1 つで動き、ファイルはローカルディスクか S3 互換のストレージに保存します。</p></li>
+        <li><strong>Go単一バイナリでのセルフホスト</strong><p>SQLite を内蔵した約 26 MB の Go プログラム 1 つで動き、ファイルはローカルディスクか S3 互換のストレージに保存します。</p></li>
       </ul>
     </section>
 
@@ -104,7 +104,7 @@
       <h2 id="faq-h">よくある質問</h2>
       <details>
         <summary>PixelHop は画像の画質を圧縮・劣化させますか？</summary>
-        <p>いいえ。PixelHop はピクセルを再エンコードせずにファイルのコンテナを書き直して EXIF と GPS のデータを削除するので、画像の見た目はまったく変わりません。</p>
+        <p>ほとんどありません。PixelHop はピクセルを再エンコードせずに EXIF と GPS のデータを削除するので、画像の見た目は変わりません。カメラが回転の印を付けた写真だけは、向きを直して品質 92 の JPEG で保存し直します。動画と PDF はアップロード後に小さくします。</p>
       </details>
       <details>
         <summary>画像のアップロードにアカウントは必須ですか？</summary>
@@ -112,11 +112,11 @@
       </details>
       <details>
         <summary>自分のサーバーでホストできますか？</summary>
-        <p>はい。PixelHop は、ほかに何もインストールせずに動く 1 つの Go プログラムとしてビルドできます。設定方法はリポジトリの README にあります。</p>
+        <p>はい。PixelHop は 1 つの Go プログラムとしてビルドでき、画像のホスティングにはそれだけで足ります。動画と PDF を小さくするには ffmpeg と Ghostscript、サーバー側の写真ツールには小さな追加サービスが必要です。設定方法は README にあります。</p>
       </details>
       <details>
         <summary>不具合やセキュリティ報告はどこへ連絡すればよいですか？</summary>
-        <p>GitHub の Issue、または security@hel.ink 宛にご連絡ください。責任ある情報開示に対応しています。</p>
+        <p>不具合は GitHub の Issue へ。セキュリティの問題は、リポジトリの Security ページにある Report a vulnerability から非公開で報告してください。</p>
       </details>
     </section>
 

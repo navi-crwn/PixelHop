@@ -22,14 +22,16 @@ func apiOK(w http.ResponseWriter, data any) {
 }
 
 func apiError(w http.ResponseWriter, code int, msg string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]any{"success": false, "error": msg})
+	apiErrorWith(w, code, msg, nil)
 }
 
-// apiErrorWith is apiError plus extra fields; clients that only read "error" are not affected.
+// apiErrorWith is apiError plus extra fields; clients that only read "error" are not affected. A 429 also
+// says in the body how long to wait, when the Retry-After header does.
 func apiErrorWith(w http.ResponseWriter, code int, msg string, extra map[string]any) {
 	body := map[string]any{"success": false, "error": msg}
+	if n, err := strconv.Atoi(w.Header().Get("Retry-After")); err == nil && code == http.StatusTooManyRequests {
+		body["retry_after"] = n
+	}
 	for k, v := range extra {
 		body[k] = v
 	}
@@ -51,6 +53,9 @@ func (a *App) imageJSON(im *db.Image) map[string]any {
 	if im.ExpiresAt > 0 {
 		m["expires_at"] = im.ExpiresAt
 	}
+	if im.Hidden { // only its owner gets to read this
+		m["hidden"], m["hidden_reason"] = true, im.HiddenReason
+	}
 	if im.AlbumID.Valid {
 		m["album_url"] = a.albumURL(im.AlbumID.String)
 	}
@@ -58,6 +63,7 @@ func (a *App) imageJSON(im *db.Image) map[string]any {
 	m["alt"] = im.Alt
 	m["content_warning"] = im.ContentWarning
 	m["warning_reason"] = im.WarningReason
+	m["content_warning_locked"] = im.WarningLocked
 	m["private"] = im.Private
 	m["password"] = im.PassHash != ""
 	m["removed"] = removedList(im.Stripped)
@@ -77,6 +83,11 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 			} else if errors.As(err, new(signInError)) {
 				code = http.StatusUnauthorized
 			}
+			var busy busyError
+			if errors.As(err, &busy) {
+				w.Header().Set("Retry-After", "60")
+				code = busy.code
+			}
 			apiError(w, code, ue.msg)
 			return
 		}
@@ -86,16 +97,22 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var images []map[string]any
-	var errs []map[string]string
-	for _, res := range results {
+	var errs []map[string]any
+	code := http.StatusBadRequest
+	for i, res := range results {
 		if res.Err != nil {
 			msg := res.Err.Error()
 			var ue userError
 			if !errors.As(res.Err, &ue) {
 				a.log.Error("upload", "file", res.Name, "err", res.Err)
-				msg = "couldn't save this file"
+				msg = a.tr(r, "couldn't save this file")
 			}
-			errs = append(errs, map[string]string{"file": res.Name, "error": msg})
+			var busy busyError
+			if errors.As(res.Err, &busy) {
+				code = busy.code
+			}
+			// index: two files of one upload can have the same name
+			errs = append(errs, map[string]any{"file": res.Name, "index": i, "error": msg})
 			continue
 		}
 		m := a.imageJSON(res.Image)
@@ -108,9 +125,12 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 	if len(images) == 0 {
 		msg := a.tr(r, "Upload failed.")
 		if len(errs) > 0 {
-			msg = errs[0]["error"]
+			msg = errs[0]["error"].(string)
 		}
-		apiError(w, http.StatusBadRequest, msg)
+		if code != http.StatusBadRequest {
+			w.Header().Set("Retry-After", "30")
+		}
+		apiErrorWith(w, code, msg, map[string]any{"errors": errs})
 		return
 	}
 
@@ -132,7 +152,7 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 func (a *App) apiUser(w http.ResponseWriter, r *http.Request) *db.User {
 	u := currentUser(r)
 	if u == nil {
-		apiError(w, http.StatusUnauthorized, a.tr(r, "sign in or send an API key (Authorization: Bearer ph_...)"))
+		a.refuse(w, r, a.tr(r, "sign in or send an API key (Authorization: Bearer YOUR_KEY)"))
 	}
 	return u
 }
@@ -195,8 +215,9 @@ func (a *App) apiDeleteImage(w http.ResponseWriter, r *http.Request) {
 	if im == nil {
 		return
 	}
-	// Your own files go to the trash first (restorable for a week); ?permanent=1, or an admin, removes for good.
-	if u := currentUser(r); u != nil && im.UserID.Int64 == u.ID && r.URL.Query().Get("permanent") != "1" && !a.db.Trashed(r.Context(), im.ID) {
+	// Your own files go to the trash (restorable for a week); ?permanent=1, or an admin, removes for good. Asking
+	// again changes nothing, nor the day it goes: a script that repeats a call must not destroy the file.
+	if u := currentUser(r); u != nil && im.UserID.Int64 == u.ID && r.URL.Query().Get("permanent") != "1" {
 		if err := a.db.TrashImage(r.Context(), im.ID); err != nil {
 			apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't delete"))
 			return
@@ -218,7 +239,7 @@ func (a *App) apiRestoreImage(w http.ResponseWriter, r *http.Request) {
 	if im == nil {
 		return
 	}
-	if err := a.db.RestoreImage(r.Context(), im.ID); err != nil {
+	if err := a.restoreImage(r.Context(), im.ID); err != nil {
 		apiError(w, http.StatusInternalServerError, a.tr(r, "couldn't restore"))
 		return
 	}
@@ -266,7 +287,7 @@ func (a *App) apiStats(w http.ResponseWriter, r *http.Request) {
 	apiOK(w, map[string]any{"images": n, "views": views, "version": Version})
 }
 
-// removedList turns "gps,camera" into ["gps","camera"] (empty list, not null).
+// removedList puts "gps,camera" into words for the API (empty list, not null).
 func removedList(s string) []string {
 	out := []string{}
 	for _, k := range strings.Split(s, ",") {
@@ -283,4 +304,5 @@ func removedList(s string) []string {
 var removedWords = map[string]string{
 	"gps": "GPS location", "camera": "camera details", "date": "date taken", "software": "editing software",
 	"xmp": "XMP data", "iptc": "IPTC data", "comment": "hidden comment", "text": "embedded text",
+	"extra": "second picture or clip in the file",
 }

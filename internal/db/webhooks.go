@@ -1,6 +1,9 @@
 package db
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 type Webhook struct {
 	ID         int64
@@ -10,6 +13,25 @@ type Webhook struct {
 	Events     string
 	CreatedAt  int64
 	LastStatus string
+}
+
+// ErrLimit means the account already has as many as it may have; nothing was stored.
+var ErrLimit = errors.New("limit reached")
+
+// AddWebhook is InsertWebhook for an account that may hold at most max: the count and the insert are one
+// statement, so two forms sent at the same moment cannot both slip under the limit.
+func (d *DB) AddWebhook(ctx context.Context, h *Webhook, max int) error {
+	res, err := d.ExecContext(ctx, `INSERT INTO webhooks (user_id,url,secret,events,created_at)
+		SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM webhooks WHERE user_id=?) < ?`,
+		h.UserID, h.URL, h.Secret, h.Events, now(), h.UserID, max)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrLimit
+	}
+	h.ID, _ = res.LastInsertId()
+	return nil
 }
 
 func (d *DB) InsertWebhook(ctx context.Context, h *Webhook) error {

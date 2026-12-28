@@ -55,7 +55,7 @@ func run(args []string) error {
 	}
 
 	switch cmd { // a mistyped command must not create the data folder and database first
-	case "serve", "user", "import":
+	case "serve", "user", "import", "clean-media":
 	default:
 		fmt.Print(usage)
 		return fmt.Errorf("unknown command %q", cmd)
@@ -68,8 +68,10 @@ func run(args []string) error {
 		return err
 	}
 	open := db.Open
-	if cmd == "user" && len(args) > 1 && args[0] == "merge" && slices.Contains(args, "--dry-run") {
+	if cmd == "user" && len(args) > 1 && args[0] == "merge" && slices.Contains(args, "--dry-run") || cmd == "clean-media" && slices.Contains(args, "--dry-run") {
 		open = db.OpenReadOnly // a dry run writes nothing, not even a pending migration
+	} else if err := canWrite(cfg.DataDir); err != nil {
+		return err
 	}
 	d, err := open(cfg.DataDir)
 	if err != nil {
@@ -91,8 +93,21 @@ func run(args []string) error {
 		return userCmd(cfg, d, args)
 	case "import":
 		return importCmd(cfg, d, args)
+	case "clean-media":
+		return cleanCmd(cfg, d, args)
 	}
 	return fmt.Errorf("unknown command %q", cmd)
+}
+
+// canWrite says plainly what is wrong when the data folder belongs to somebody else, as a folder mounted into a
+// container easily does. SQLite only says "unable to open database file".
+func canWrite(dir string) error {
+	f, err := os.CreateTemp(dir, ".write-test-*")
+	if err != nil {
+		return fmt.Errorf("PixelHop runs as user %d and cannot write to its data folder %s; give the folder to that user: %w", os.Getuid(), dir, err)
+	}
+	f.Close()
+	return os.Remove(f.Name())
 }
 
 const usage = `PixelHop — image hosting in one small binary.
@@ -107,7 +122,16 @@ Usage:
                                        photo) into NEW, then close OLD; --dry-run only prints numbers
   pixelhop import --images FILE [--mysql DSN]
                                        bring over images (and users) from PixelHop 2
+  pixelhop clean-media [--dry-run]     take hidden data out of pictures and videos an older version
+                                       stored: a second picture behind the first with its own location,
+                                       for example. The server can keep running, and you can stop it and
+                                       go on later; --dry-run only counts
   pixelhop version
+
+On your own computer, with an account on a PixelHop server:
+  pixelhop login --key KEY [--server URL]
+                                       save the address of the server and your API key
+  pixelhop push FILE...                upload files and print their links (-h lists the options)
 
 Settings come from environment variables; see .env.example.
 `
@@ -204,6 +228,48 @@ func userCmd(cfg *config.Config, d *db.DB, args []string) error {
 		fmt.Println("Done.")
 	default:
 		return fmt.Errorf("unknown user command %q", sub)
+	}
+	return nil
+}
+
+func cleanCmd(cfg *config.Config, d *db.DB, args []string) error {
+	dry := false
+	for _, x := range args {
+		if x != "--dry-run" {
+			return errors.New("usage: pixelhop clean-media [--dry-run]")
+		}
+		dry = true
+	}
+	// Files written by root could not be deleted by the server afterwards.
+	if st, err := os.Stat(cfg.DataDir); err == nil && !dry {
+		if own, ok := st.Sys().(*syscall.Stat_t); ok && int(own.Uid) != os.Getuid() {
+			return fmt.Errorf("the data folder %s belongs to user %d; run this as that user: sudo -u '#%d' ...", cfg.DataDir, own.Uid, own.Uid)
+		}
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	r, err := app.CleanMedia(ctx, cfg, d, dry, func(r app.CleanReport) {
+		fmt.Printf("  %d files (%s), %d with hidden data\n", r.Looked, humanSize(r.Read), r.Cleaned)
+	})
+	fmt.Printf("Pictures and videos looked at: %d (%s)\nWith hidden data: %d\n", r.Looked, humanSize(r.Read), r.Cleaned)
+	for _, k := range []string{"gps", "camera", "extra"} {
+		if n := r.Kinds[k]; n > 0 {
+			fmt.Printf("  %s: %d\n", map[string]string{"gps": "location", "camera": "camera details", "extra": "a second picture or clip"}[k], n)
+		}
+	}
+	if len(r.Failed) > 0 {
+		fmt.Printf("Left alone, because the file is missing or can't be read: %s\n", strings.Join(r.Failed, " "))
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		fmt.Println("Stopped. Run it again to go on from here.")
+		return nil
+	case err != nil:
+		return fmt.Errorf("%w (what is done stays done; run it again to go on)", err)
+	case dry:
+		fmt.Printf("Nothing was changed (--dry-run). Cleaning them would free %s.\n", humanSize(r.Saved))
+	default:
+		fmt.Printf("Done. %s less in storage. Copies of the old files in your backups stay until those are rotated.\n", humanSize(r.Saved))
 	}
 	return nil
 }

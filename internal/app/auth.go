@@ -13,7 +13,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/mail"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -93,46 +95,20 @@ func currentUser(r *http.Request) *db.User {
 	return u
 }
 
-// uploadOnlyAllowed lists what a key limited to uploading may call: the
-// upload endpoints and the upload-status check, nothing else.
-func uploadOnlyAllowed(r *http.Request) bool {
-	p := r.URL.Path
-	switch {
-	case r.Method == http.MethodPost && (p == "/api/v1/upload" || p == "/api/upload.php" || p == "/api/v1/uploads"):
-		return true
-	case r.Method == http.MethodGet && p == "/api/v1/upload-status":
-		return true
-	case r.Method == http.MethodPut && strings.HasPrefix(p, "/api/v1/uploads/"):
-		return true
-	case r.Method == http.MethodPost && strings.HasPrefix(p, "/api/v1/uploads/") && strings.HasSuffix(p, "/finish"):
-		return true
-	}
-	return false
-}
-
 func viaAPIKey(r *http.Request) bool {
 	v, _ := r.Context().Value(keyViaAPIKey).(bool)
 	return v
 }
 
-// withUser attaches the signed-in user, from an API key (Authorization:
-// Bearer ph_...) or the session cookie.
-func (a *App) withUser(next http.Handler) http.Handler {
+// withUser attaches the signed-in user, from an API key (Authorization: Bearer …, apikeys.go) or the
+// session cookie. Only keys are held to the API's limits: the site itself uses the API with the cookie.
+func (a *App) withUser(mux *http.ServeMux, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		if auth := r.Header.Get("Authorization"); auth != "" {
-			key := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
-			u, err := a.db.APIKeyUser(ctx, hashToken(key))
-			if err != nil || u.Status != "active" {
-				apiError(w, http.StatusUnauthorized, "invalid API key")
+			if ctx = a.withKey(w, r, mux, strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))); ctx == nil {
 				return
 			}
-			if a.db.APIKeyScope(ctx, hashToken(key)) == "upload" && !uploadOnlyAllowed(r) {
-				apiError(w, http.StatusForbidden, a.tr(r, "This key can only upload."))
-				return
-			}
-			ctx = context.WithValue(ctx, keyUser, u)
-			ctx = context.WithValue(ctx, keyViaAPIKey, true)
 		} else if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
 			if u, err := a.db.SessionUser(ctx, hashToken(c.Value)); err == nil && u.Status == "active" {
 				if a.recheckDue(r, c.Value, u) {
@@ -150,6 +126,10 @@ func (a *App) member(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if currentUser(r) == nil {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
+			return
+		}
+		if viaAPIKey(r) { // a key is for files and albums, not for making more keys or deleting the account
+			apiError(w, http.StatusForbidden, a.tr(r, "API keys don't open this page. Sign in with a browser."))
 			return
 		}
 		h(w, r)
@@ -243,7 +223,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 	}
 	f := a.authForm(r)
 	f.Email = strings.TrimSpace(r.FormValue("email"))
-	if !a.limits.allow("login:"+clientIP(r), 10, 15*time.Minute) {
+	if !a.limits.allow("login:"+limitIP(r), 10, 15*time.Minute) {
 		f.Error = a.tr(r, "Too many attempts. Please wait a few minutes and try again.")
 		a.renderStatus(w, r, http.StatusTooManyRequests, "login", "Sign in", f)
 		return
@@ -317,7 +297,7 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !f.Registration && !first:
 		f.Error = a.tr(r, "Sign-ups are closed on this server.")
-	case !a.limits.allow("register:"+clientIP(r), 5, time.Hour):
+	case !a.limits.allow("register:"+limitIP(r), 5, time.Hour):
 		f.Error = a.tr(r, "Too many sign-ups from your network. Try again later.")
 	case !a.turnstileOK(r):
 		f.Error = a.tr(r, "The security check didn't pass. Please try again.")
@@ -389,22 +369,38 @@ func (a *App) helinkLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-// hopURL reports whether u is an https address on the domain of the HOP ID
-// at helink (hub.hel.ink -> hel.ink and its subdomains).
+// countrySeconds are the names under a country's domain where anybody can register (co.uk, com.au, web.id).
+var countrySeconds = strings.Fields("ac asso biz co com desa edu firm gen go gob gouv gov gv id ind info ltd me mil my name ne net nom nic or org plc ponpes press pro sch web")
+
+// hopURL reports whether u is an address on the domain of the HOP ID at helink (hub.hel.ink -> hel.ink and its
+// subdomains). It must be https, unless the hub itself has none (localhost, or a computer in the home network).
 func hopURL(u, helink string) bool {
 	if u == "" || helink == "" {
 		return false
 	}
 	t, err := url.Parse(u)
 	h, err2 := url.Parse(helink)
-	if err != nil || err2 != nil || t.Scheme != "https" || t.Host == "" || t.User != nil {
+	if err != nil || err2 != nil || t.Host == "" || t.User != nil {
 		return false
 	}
-	base := h.Hostname()
-	if parts := strings.Split(base, "."); len(parts) > 2 {
-		base = strings.Join(parts[len(parts)-2:], ".")
+	if t.Scheme != "https" && !(t.Scheme == "http" && h.Scheme == "http") {
+		return false
 	}
-	host := t.Hostname()
+	host, base := t.Hostname(), h.Hostname()
+	local := func(host string) bool { return host == "localhost" || host == "127.0.0.1" || host == "::1" }
+	if local(base) {
+		return local(host)
+	}
+	if _, err := netip.ParseAddr(base); err == nil { // a hub at a bare address: only that computer
+		return host == base
+	}
+	parts, own := strings.Split(base, "."), 2
+	if n := len(parts); n > 2 && len(parts[n-1]) == 2 && slices.Contains(countrySeconds, parts[n-2]) {
+		own = 3 // example.co.uk, not co.uk, which is open to everybody
+	}
+	if len(parts) > own {
+		base = strings.Join(parts[len(parts)-own:], ".")
+	}
 	return host == base || strings.HasSuffix(host, "."+base)
 }
 
@@ -453,11 +449,13 @@ func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u, err := a.db.UserByGoogle(ctx, info.Sub)
-	if errors.Is(err, db.ErrNotFound) && info.EmailVerified {
-		// Link to an existing account with the same (verified) email.
-		if u, err = a.db.UserByEmail(ctx, info.Email); err == nil {
-			u.GoogleID = sql.NullString{String: info.Sub, Valid: true}
+	linked := false
+	if errors.Is(err, db.ErrNotFound) {
+		if !info.EmailVerified { // the address decides from here on which account it is
+			a.fail(w, r, http.StatusForbidden, a.tr(r, "Confirm your email address with Google first, then sign in again."))
+			return
 		}
+		u, linked, err = a.linkGoogleUser(ctx, info)
 	}
 	if errors.Is(err, db.ErrNotFound) {
 		first := a.db.CountUsers(ctx) == 0
@@ -483,12 +481,57 @@ func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 	if u.AvatarURL == "" {
 		u.AvatarURL = info.Picture
 	}
+	if info.EmailVerified && strings.HasSuffix(u.Email, db.MovedEmail) { // somebody else came with the old address
+		if _, err := a.db.UserByEmail(ctx, info.Email); errors.Is(err, db.ErrNotFound) {
+			u.Email = info.Email
+		}
+	}
 	if err := a.startSession(w, r, u); err != nil {
 		a.serverError(w, r, err)
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: googleState, Path: "/auth/", MaxAge: -1})
+	if linked { // say what is gone
+		next = "/settings?ok=google"
+	}
 	http.Redirect(w, r, safeNext(next), http.StatusSeeOther)
+}
+
+// linkGoogleUser finds the account that has the (verified) address of somebody who comes in with Google for the first
+// time. As with a HOP ID (linkHelinkUser), nobody ever checked the address of an account with a password. Whoever made
+// it may be somebody else, so its password, sessions, API keys and webhooks end here (linked). An account that already
+// belongs to another Google account is not taken over: its person had the address before, and only loses the address.
+func (a *App) linkGoogleUser(ctx context.Context, info *googleInfo) (u *db.User, linked bool, err error) {
+	err = a.db.InTx(ctx, func(ctx context.Context) error {
+		if u, err = a.db.UserByEmail(ctx, info.Email); err != nil {
+			return err
+		}
+		if u.GoogleID.Valid {
+			if err := a.db.ReleaseEmail(ctx, u); err != nil {
+				return err
+			}
+			u = nil
+			return nil
+		}
+		u.GoogleID = sql.NullString{String: info.Sub, Valid: true}
+		if linked = !u.HelinkID.Valid; !linked { // an address from HOP ID was checked there
+			return a.db.UpdateUser(ctx, u)
+		}
+		u.PassHash = ""
+		if err := a.db.UpdateUser(ctx, u); err != nil {
+			return err
+		}
+		if err := a.db.DeleteUserSessions(ctx, u.ID); err != nil {
+			return err
+		}
+		a.db.DeleteUserAPIKeys(ctx, u.ID)
+		a.db.DeleteUserWebhooks(ctx, u.ID)
+		return nil
+	})
+	if err == nil && u == nil {
+		err = db.ErrNotFound // the address is free now
+	}
+	return u, linked, err
 }
 
 type googleInfo struct {
