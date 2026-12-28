@@ -78,7 +78,7 @@ docker run -d --name pixelhop -p 8080:8080 \
   -v pixelhop:/data ghcr.io/navi-crwn/pixelhop:latest
 ```
 
-镜像以非 root 用户 65532 运行，所以数据卷必须能被该用户写入。仓库里还有 [`docker-compose.yml`](docker-compose.yml)，它读取 `.env` 文件（复制 `.env.example` 即可），数据保存在 `./data`。
+镜像以非 root 用户 65532 运行。像上面这样的命名卷可以直接使用；如果用你自己的文件夹，该用户必须能写入。仓库里还有 [`docker-compose.yml`](docker-compose.yml)，它读取 `.env` 文件（复制 `.env.example` 即可），数据保存在 `./data`。首次启动前请运行 `mkdir -p data && sudo chown 65532:65532 data`。
 
 **从源码构建**（Go 1.27 或更高版本）：
 
@@ -115,7 +115,7 @@ PixelHop 只处理文件结构，压缩后的图像数据原样复制，所以�
 分享：
 - 每个文件都有直链、页面链接、Markdown、HTML、BBCode 和二维码，并带有 Open Graph 标签，所以在 Discord、X 和 WhatsApp 里能正常预览。
 - 多个文件可合成相册，标题、描述、封面和顺序之后都能修改。相册可以用 iframe 嵌入其他网站（`/a/{id}/embed`）。
-- 整个相册可以打包成一个 ZIP 文件下载。所有者拿到全部文件，访客只拿到任何持有链接的人都能打开的文件。回收站有“全部恢复”按钮，“我的文件”会把每个文件的标签显示为可点击筛选的小标签。
+- 整个相册可以打包成一个 ZIP 文件下载。无法读取的文件会列在 ZIP 里的 MISSING.txt 中。所有者拿到全部文件，访客只拿到任何持有链接的人都能打开的文件。回收站有“全部恢复”按钮，“我的文件”会把每个文件的标签显示为可点击筛选的小标签。
 - 一键复制相册或批量上传的全部链接，可选一种格式。
 - 可设置在 10 分钟、1 小时、1 天、7 天、30 天或 90 天后过期。
 - 每个文件可以是不公开列出（默认）、仅自己可见或设密码保护。文件可以带内容警告（敏感或成人），访客需先确认才能查看。所有者可以禁止其他网站嵌入自己的图片。
@@ -136,7 +136,7 @@ PixelHop 只处理文件结构，压缩后的图像数据原样复制，所以�
 - 在服务器上，面向已登录用户，需要运行 `tools/ai-server.py`：去除背景、自动人脸模糊、魔术橡皮擦和 2 倍放大。一次处理一张图，有每日上限，不保存任何内容。
 
 开发者工具：
-- 使用 Bearer 密钥的 REST API。密钥可以限制为只能上传。
+- 使用 Bearer 密钥的 REST API。密钥可以限制为只能上传。有 HOP ID 的成员在 HOP ID 创建密钥（以 `hlk_` 开头），一个密钥可以用于多个 HOP 应用。没有 HOP ID 的账号在设置里创建 `ph_` 密钥。
 - 在设置里生成 ShareX 配置文件；PixelHop 2 的 ShareX 配置仍然可用。
 - `image.uploaded` 和 `image.deleted` 的 webhook，用 HMAC-SHA256 签名，放在 `X-PixelHop-Signature` 头里。
 - 同一个程序里自带命令行上传工具：`pixelhop push *.png --format markdown`。
@@ -152,7 +152,7 @@ PixelHop 只处理文件结构，压缩后的图像数据原样复制，所以�
 安全：
 - 密码使用 Argon2id。API 密钥和会话令牌以哈希形式保存。
 - 表单有跨站提交保护，并发送严格的内容安全策略（CSP）。
-- “从链接上传”会检查每个连接解析出的地址，所以无法被指向内网。过大的图片根据文件头直接拒绝，不会先解码。上传有速率限制，客户端 IP 只会取自你列出的代理。
+- “从链接上传”会检查每个连接解析出的地址，所以无法被指向内网。过大的图片根据文件头直接拒绝，不会先解码。上传有速率限制，客户端 IP 只会取自你列出的代理。IPv6 访客按 /64（一条线路分到的地址段）计数。
 - 被管理员下架的文件无法再次上传，因为系统记住了它们的 SHA-256。
 - 上传如何处理，以及服务器如何在高负载下保持稳定：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。第 3 版背后的历史：[AUDIT.md](AUDIT.md)。报告漏洞请阅读 [SECURITY.md](SECURITY.md)。
 
@@ -178,21 +178,24 @@ PixelHop 只处理文件结构，压缩后的图像数据原样复制，所以�
 | `PIXELHOP_DEFAULT_QUOTA_MB` | `128` | 每个新账户的存储空间；已有账户保留原有配额 |
 | `PIXELHOP_REGISTRATION` | `true` | 允许注册新账户 |
 | `PIXELHOP_READ_ONLY` | `false` | 维护期间暂停上传 |
-| `PIXELHOP_TRUSTED_PROXIES` | - | `cloudflare`，或你的反向代理的 IP 或 CIDR |
+| `PIXELHOP_TRUSTED_PROXIES` | - | 你的反向代理的 IP 或 CIDR；如果 Cloudflare 直接连接 PixelHop，则填 `cloudflare` |
 | `PIXELHOP_STORAGE`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `local` | `local` 或 `s3`；使用 S3 存储时需要其余四项 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | - | 使用 Google 登录 |
 | `HELINK_URL`, `HELINK_SSO_SECRET` | - | 使用 HEL.ink 账户登录。密钥至少 32 个字符，且与 HEL.ink 的 `.env` 里的 `PIXELHOP_SSO_SECRET` 相同 |
 | `PIXELHOP_CONTROL_URL` | - | HOP 控制中心的地址；打开 `/admin` 的管理员会被转到那里 |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | 在登录和注册表单上启用 Cloudflare Turnstile。启用 HEL.ink 账户后，没有这两个密钥，这些表单会拒绝所有请求 |
 | `PIXELHOP_REMBG_URL` | - | `tools/ai-server.py` 的地址，例如 `http://127.0.0.1:7001` |
+| `HOP_API_MAX_KEYS` | `10` | 每个账号在本站可创建的 API 密钥数量。已经超过的账号可以保留原有密钥 |
+| `HOP_API_PER_MINUTE`, `HOP_API_PER_HOUR` | `60`, `600` | 每个账号的 API 请求数，所有密钥合计（0 = 不限） |
+| `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | 其中上传和修改的次数 |
 
 HEL.ink 密钥也可以叫 `HOP_SSO_SECRET_PIXELHOP` 或 `HOP_SSO_SECRET`；轮换密钥时，旧密钥用 `HELINK_SSO_SECRET_PREV`（或 `HOP_SSO_SECRET_PREV`）。
 
 ### 反向代理、服务与备份
 
-- [`deploy/nginx.conf`](deploy/nginx.conf) 是反向代理示例。设置 `PIXELHOP_TRUSTED_PROXIES=127.0.0.1`，让 PixelHop 信任 nginx 的 `X-Forwarded-For`；如果前面还有 Cloudflare，再加上 `cloudflare`。
+- [`deploy/nginx.conf`](deploy/nginx.conf) 是反向代理示例。设置 `PIXELHOP_TRUSTED_PROXIES=127.0.0.1`，让 PixelHop 信任 nginx 的 `X-Forwarded-For`。如果 nginx 前面还有 Cloudflare，无需其他设置：PixelHop 会确认连接来自 Cloudflare，再从 `CF-Connecting-IP` 读取访客地址。来自其他地方的这个请求头会被忽略。
 - [`deploy/pixelhop.service`](deploy/pixelhop.service) 是加固过的 systemd 单元。[`deploy/pixelhop-ai.service`](deploy/pixelhop-ai.service) 运行可选的 AI 服务，它需要 `rembg`、`opencv-python-headless` 和 `onnxruntime`（见 [`tools/ai-server.py`](tools/ai-server.py) 开头的说明）。
-- 备份时复制数据文件夹，或在 PixelHop 运行时执行 `sqlite3 data/pixelhop.db ".backup copy.db"`。`./update.sh` 在每次更新前都会在 `backups/` 里做这样一份副本。
+- 备份时复制数据文件夹，或在 PixelHop 运行时执行 `sqlite3 data/pixelhop.db ".backup copy.db"`。`./update.sh` 在每次更新前都会在 `backups/` 里做这样一份副本。如果无法复制，更新会停止；加上 `--no-backup` 则不做副本继续更新。
 
 ## 使用方法
 
@@ -202,12 +205,12 @@ HEL.ink 密钥也可以叫 `HOP_SSO_SECRET_PIXELHOP` 或 `HOP_SSO_SECRET`；轮�
 
 在任何页面按 `?` 可以查看键盘快捷键。
 
-**ShareX。** 进入设置，API 密钥，创建一个密钥，然后点击“下载带此密钥的 ShareX 配置”，打开下载的文件。
+**ShareX。** 进入设置，API 密钥，创建一个密钥。有 HOP ID 时，按钮会打开 HOP ID：把在那里得到的密钥粘贴到“含有您密钥的 ShareX 配置”中，然后点击“下载”。没有 HOP ID 时，点击“下载带此密钥的 ShareX 配置”。最后打开下载的文件。
 
 **命令行。** 同一个 `pixelhop` 程序可以向任何 PixelHop 服务器上传。`pixelhop login` 会把地址和密钥保存到 `~/.config/pixelhop/client.json`；环境变量 `PIXELHOP_SERVER` 和 `PIXELHOP_KEY` 优先。
 
 ```bash
-pixelhop login --server https://pixel.hel.ink --key ph_yourkey
+pixelhop login --server https://pixel.hel.ink --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ```
 
@@ -218,15 +221,15 @@ pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ## API
 
 ```bash
-curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
+curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
 ```
 
 | 接口 | 作用 |
 |---|---|
 | `POST /api/v1/upload` | 上传文件（`file`，可重复）或链接（`url`）。选项：`expire`（`10m`、`1h`、`1d`、`7d`、`30d`、`90d`）、`slug`（`0` 表示链接里不带文件名）、`title`、`alt`、`album_id`、`album`（`force` 或 `0`）、`listed`、`content_warning`（`sensitive` 或 `adult`）、`warning_reason` |
-| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | 把大文件分成 8 MB 的块上传 |
-| `GET /api/v1/images` | 你的图片（`page`、`limit`、`q`、`sort`） |
-| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | 读取、修改或删除单张图片。`PATCH` 接受 `title`、`alt`、`listed`、`visibility`（`unlisted`、`private`，或 `password` 加 `password`）、`tags`、`content_warning` 和 `warning_reason`。`DELETE` 会把你自己的文件移入回收站；加上 `?permanent=1` 则永久删除 |
+| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | 把大文件分成 8 MB 的块上传。未完成的上传会保留 6 小时，重启后也能继续 |
+| `GET /api/v1/images` | 你的图片（`page`、`limit`、`q`、`sort`、`kind`、`not_album`） |
+| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | 读取、修改或删除单张图片。`PATCH` 接受 `title`、`alt`、`listed`、`visibility`（`unlisted`、`private`，或 `password` 加 `password`）、`tags`、`content_warning` 和 `warning_reason`。`DELETE` 会把你自己的文件移入回收站（重复调用不会有变化）；加上 `?permanent=1` 则永久删除 |
 | `POST /api/v1/images/{id}/restore` | 把文件从回收站恢复 |
 | `GET /api/v1/images/{id}/stats` | 每日浏览量和来源网站 |
 | `GET`, `POST /api/v1/albums` / `GET`, `PATCH`, `DELETE /api/v1/albums/{id}` | 列出、创建、读取、编辑和删除相册 |
@@ -239,7 +242,7 @@ curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.
 | `GET /i/{id}.jpg?w=&h=&fit=&format=&q=` | 缩放后的副本，生成一次后缓存。`format=webp` 和 `avif` 需要 AI 服务 |
 | `GET /oembed?url=...` | 图片页的 oEmbed |
 
-每个响应的形式都是 `{"success": true, "data": ...}` 或 `{"success": false, "error": "..."}`。完整参考见任何 PixelHop 服务器上的 [`/docs`](https://pixel.hel.ink/docs)。
+每个响应的形式都是 `{"success": true, "data": ...}` 或 `{"success": false, "error": "..."}`。默认情况下，一个账号的所有密钥合计每分钟可发送 60 个请求，每小时 600 个，其中上传和修改最多 30 个和 300 个。`RateLimit-*` 响应头会给出剩余次数，429 响应会说明何时可以重试。在浏览器里使用网站不计入。完整参考见任何 PixelHop 服务器上的 [`/docs`](https://pixel.hel.ink/docs)。
 
 <a id="upgrading"></a>
 

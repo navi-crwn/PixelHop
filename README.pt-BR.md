@@ -78,7 +78,7 @@ docker run -d --name pixelhop -p 8080:8080 \
   -v pixelhop:/data ghcr.io/navi-crwn/pixelhop:latest
 ```
 
-A imagem roda como o usuário não root 65532, então o volume de dados precisa ser gravável por esse usuário. O repositório também tem um [`docker-compose.yml`](docker-compose.yml) que lê um arquivo `.env` (copie o `.env.example`) e guarda os dados em `./data`.
+A imagem roda como o usuário não root 65532. Um volume nomeado, como o de cima, funciona sem mais nada; uma pasta sua precisa ser gravável por esse usuário. O repositório também tem um [`docker-compose.yml`](docker-compose.yml) que lê um arquivo `.env` (copie o `.env.example`) e guarda os dados em `./data`. Rode `mkdir -p data && sudo chown 65532:65532 data` antes de iniciar pela primeira vez.
 
 **A partir do código-fonte** (Go 1.27 ou mais novo):
 
@@ -115,7 +115,7 @@ Depois de um envio, a página diz que tipos de dados foram removidos. A verifica
 Compartilhamento:
 - Cada arquivo tem link direto, link da página, Markdown, HTML, BBCode e QR code, além de tags Open Graph para que as prévias funcionem no Discord, no X e no WhatsApp.
 - Álbuns a partir de vários arquivos, com título, descrição, capa e ordem que você pode editar depois. Um álbum pode ser incorporado em outro site com um iframe (`/a/{id}/embed`).
-- Um álbum inteiro pode ser baixado como um único arquivo ZIP. O dono recebe todos os arquivos, e os visitantes só os que qualquer pessoa com o link pode abrir. A lixeira tem um botão Restaurar tudo, e Meus arquivos mostra as tags de cada arquivo como chips que filtram com um clique.
+- Um álbum inteiro pode ser baixado como um único arquivo ZIP. Um arquivo que não pôde ser lido aparece no MISSING.txt dentro do ZIP. O dono recebe todos os arquivos, e os visitantes só os que qualquer pessoa com o link pode abrir. A lixeira tem um botão Restaurar tudo, e Meus arquivos mostra as tags de cada arquivo como chips que filtram com um clique.
 - Copie todos os links de um álbum ou de um envio em lote, em um formato, com um clique.
 - Expiração após 10 minutos, 1 hora, 1 dia, 7 dias, 30 dias ou 90 dias.
 - Cada arquivo pode ficar fora das listas (padrão), visível só para você ou protegido por senha. Um arquivo pode ter um aviso de conteúdo (sensível ou adulto); os visitantes confirmam antes de vê-lo. Os donos podem recusar que suas imagens sejam incorporadas em outros sites.
@@ -136,7 +136,7 @@ Estúdio:
 - No servidor, para usuários conectados, se você rodar o `tools/ai-server.py`: remoção de fundo, desfoque automático de rostos, borracha mágica e ampliação 2x. Uma imagem por vez, com limite diário, e nada é guardado.
 
 Para desenvolvedores:
-- Uma API REST com chaves bearer. Uma chave pode ser limitada a apenas enviar.
+- Uma API REST com chaves bearer. Uma chave pode ser limitada a apenas enviar. Membros com HOP ID criam as chaves lá (elas começam com `hlk_`), e uma chave pode valer em vários apps HOP. Contas sem HOP ID criam chaves `ph_` em Configurações.
 - Um arquivo de configuração do ShareX, gerado nas configurações; as configurações do ShareX do PixelHop 2 continuam funcionando.
 - Webhooks para `image.uploaded` e `image.deleted`, assinados com HMAC-SHA256 no cabeçalho `X-PixelHop-Signature`.
 - Um enviador de linha de comando no mesmo programa: `pixelhop push *.png --format markdown`.
@@ -152,7 +152,7 @@ Operação:
 Segurança:
 - As senhas usam Argon2id. Chaves de API e tokens de sessão são guardados como hashes.
 - Os formulários são protegidos contra envios entre sites, e uma Content Security Policy estrita é enviada.
-- "Enviar por link" confere o endereço resolvido de cada conexão, então não dá para apontá-lo para redes privadas. Imagens muito grandes são recusadas pelo cabeçalho, antes de serem decodificadas. Os envios têm limite de taxa, e o IP do cliente só é aceito de proxies que você listar.
+- "Enviar por link" confere o endereço resolvido de cada conexão, então não dá para apontá-lo para redes privadas. Imagens muito grandes são recusadas pelo cabeçalho, antes de serem decodificadas. Os envios têm limite de taxa, e o IP do cliente só é aceito de proxies que você listar. Um visitante IPv6 conta pelo seu /64, o bloco de uma conexão.
 - Arquivos removidos pelos moderadores não podem ser enviados de novo, porque o SHA-256 deles fica registrado.
 - Como um envio é processado e como o servidor se mantém estável sob carga: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A história por trás da versão 3: [AUDIT.md](AUDIT.md). Para relatar uma vulnerabilidade, leia o [SECURITY.md](SECURITY.md).
 
@@ -178,21 +178,24 @@ As configurações são variáveis de ambiente, todas opcionais. O [`.env.exampl
 | `PIXELHOP_DEFAULT_QUOTA_MB` | `128` | Armazenamento de cada conta nova; as contas existentes mantêm o seu |
 | `PIXELHOP_REGISTRATION` | `true` | Permitir novas contas |
 | `PIXELHOP_READ_ONLY` | `false` | Pausar os envios para manutenção |
-| `PIXELHOP_TRUSTED_PROXIES` | - | `cloudflare`, ou os IPs ou CIDRs do seu proxy reverso |
+| `PIXELHOP_TRUSTED_PROXIES` | - | Os IPs ou CIDRs do seu proxy reverso, ou `cloudflare` se o Cloudflare se conecta direto ao PixelHop |
 | `PIXELHOP_STORAGE`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `local` | `local` ou `s3`; o armazenamento S3 precisa dos outros quatro |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | - | Entrar com o Google |
 | `HELINK_URL`, `HELINK_SSO_SECRET` | - | Entrar com uma conta HEL.ink. O segredo tem pelo menos 32 caracteres e é igual ao `PIXELHOP_SSO_SECRET` no `.env` do HEL.ink |
 | `PIXELHOP_CONTROL_URL` | - | Endereço da central de controle HOP; admins que abrem `/admin` são enviados para lá |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile no login e no cadastro. Com contas HEL.ink ativas, esses formulários recusam toda tentativa sem as chaves |
 | `PIXELHOP_REMBG_URL` | - | Endereço do `tools/ai-server.py`, por exemplo `http://127.0.0.1:7001` |
+| `HOP_API_MAX_KEYS` | `10` | Chaves de API por conta criadas neste site. Quem já tem mais continua com elas |
+| `HOP_API_PER_MINUTE`, `HOP_API_PER_HOUR` | `60`, `600` | Requisições à API por conta, somando todas as chaves (0 = sem limite) |
+| `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | Dessas, envios e alterações |
 
 O segredo do HEL.ink também pode se chamar `HOP_SSO_SECRET_PIXELHOP` ou `HOP_SSO_SECRET`. Ao rotacioná-lo, o segredo anterior continua sendo aceito por `HELINK_SSO_SECRET_PREV` (ou `HOP_SSO_SECRET_PREV`).
 
 ### Proxy reverso, serviço e backups
 
-- [`deploy/nginx.conf`](deploy/nginx.conf) é um exemplo de proxy reverso. Defina `PIXELHOP_TRUSTED_PROXIES=127.0.0.1` para o PixelHop confiar no `X-Forwarded-For` do nginx e acrescente `cloudflare` se houver o Cloudflare na frente.
+- [`deploy/nginx.conf`](deploy/nginx.conf) é um exemplo de proxy reverso. Defina `PIXELHOP_TRUSTED_PROXIES=127.0.0.1` para o PixelHop confiar no `X-Forwarded-For` do nginx. Com o Cloudflare na frente do nginx, não é preciso mais nada: o PixelHop vê que a conexão veio do Cloudflare e lê o visitante em `CF-Connecting-IP`. Vindo de qualquer outro, esse cabeçalho é ignorado.
 - [`deploy/pixelhop.service`](deploy/pixelhop.service) é uma unidade do systemd reforçada. [`deploy/pixelhop-ai.service`](deploy/pixelhop-ai.service) roda o serviço de IA opcional, que precisa de `rembg`, `opencv-python-headless` e `onnxruntime` (veja o início do [`tools/ai-server.py`](tools/ai-server.py)).
-- Para fazer backup, copie a pasta de dados ou rode `sqlite3 data/pixelhop.db ".backup copy.db"` com o PixelHop em execução. O `./update.sh` faz uma cópia assim em `backups/` antes de cada atualização.
+- Para fazer backup, copie a pasta de dados ou rode `sqlite3 data/pixelhop.db ".backup copy.db"` com o PixelHop em execução. O `./update.sh` faz uma cópia assim em `backups/` antes de cada atualização. Se não conseguir, ele para; `--no-backup` continua sem cópia.
 
 ## Como usar
 
@@ -202,12 +205,12 @@ O segredo do HEL.ink também pode se chamar `HOP_SSO_SECRET_PIXELHOP` ou `HOP_SS
 
 Aperte `?` em qualquer página para ver os atalhos de teclado.
 
-**ShareX.** Vá em Configurações, Chaves de API, crie uma chave, aperte Baixar configuração do ShareX com esta chave e abra o arquivo.
+**ShareX.** Vá em Configurações, Chaves de API, e crie uma chave. Com HOP ID, o botão abre o HOP ID: cole a chave que ele der em Configuração do ShareX com a sua chave e aperte Baixar. Sem HOP ID, aperte Baixar configuração do ShareX com esta chave. Depois abra o arquivo.
 
 **Linha de comando.** O mesmo programa `pixelhop` envia para qualquer servidor PixelHop. O `pixelhop login` guarda o endereço e a chave em `~/.config/pixelhop/client.json`; `PIXELHOP_SERVER` e `PIXELHOP_KEY` têm prioridade.
 
 ```bash
-pixelhop login --server https://pixel.hel.ink --key ph_yourkey
+pixelhop login --server https://pixel.hel.ink --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ```
 
@@ -218,15 +221,15 @@ pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ## API
 
 ```bash
-curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
+curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
 ```
 
 | Endpoint | O que faz |
 |---|---|
 | `POST /api/v1/upload` | Envia arquivos (`file`, repetível) ou links (`url`). Opções: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` deixa o nome do arquivo fora do link), `title`, `alt`, `album_id`, `album` (`force` ou `0`), `listed`, `content_warning` (`sensitive` ou `adult`), `warning_reason` |
-| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Envia um arquivo grande em partes de 8 MB |
-| `GET /api/v1/images` | Suas imagens (`page`, `limit`, `q`, `sort`) |
-| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Lê, altera ou apaga uma imagem. O `PATCH` aceita `title`, `alt`, `listed`, `visibility` (`unlisted`, `private` ou `password` com `password`), `tags`, `content_warning` e `warning_reason`. O `DELETE` move seu próprio arquivo para a lixeira; acrescente `?permanent=1` para removê-lo de vez |
+| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Envia um arquivo grande em partes de 8 MB. Um envio não terminado fica guardado por 6 horas, mesmo após reiniciar |
+| `GET /api/v1/images` | Suas imagens (`page`, `limit`, `q`, `sort`, `kind`, `not_album`) |
+| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Lê, altera ou apaga uma imagem. O `PATCH` aceita `title`, `alt`, `listed`, `visibility` (`unlisted`, `private` ou `password` com `password`), `tags`, `content_warning` e `warning_reason`. O `DELETE` move seu próprio arquivo para a lixeira (repetir não muda nada); acrescente `?permanent=1` para removê-lo de vez |
 | `POST /api/v1/images/{id}/restore` | Traz um arquivo de volta da lixeira |
 | `GET /api/v1/images/{id}/stats` | Visualizações por dia e sites de origem |
 | `GET`, `POST /api/v1/albums` / `GET`, `PATCH`, `DELETE /api/v1/albums/{id}` | Lista, cria, lê, edita e apaga álbuns |
@@ -239,7 +242,7 @@ curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.
 | `GET /i/{id}.jpg?w=&h=&fit=&format=&q=` | Cópias redimensionadas, geradas uma vez e guardadas em cache. `format=webp` e `avif` precisam do serviço de IA |
 | `GET /oembed?url=...` | oEmbed para páginas de imagem |
 
-Toda resposta tem o formato `{"success": true, "data": ...}` ou `{"success": false, "error": "..."}`. A referência completa está em [`/docs`](https://pixel.hel.ink/docs) em qualquer servidor PixelHop.
+Toda resposta tem o formato `{"success": true, "data": ...}` ou `{"success": false, "error": "..."}`. Por padrão, uma conta pode enviar 60 requisições por minuto e 600 por hora, das quais 30 e 300 podem ser envios ou alterações, somando todas as chaves. Os cabeçalhos `RateLimit-*` dizem quanto resta, e um 429 diz quando tentar de novo. O uso do site no navegador não conta. A referência completa está em [`/docs`](https://pixel.hel.ink/docs) em qualquer servidor PixelHop.
 
 <a id="upgrading"></a>
 

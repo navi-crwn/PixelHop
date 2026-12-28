@@ -78,7 +78,7 @@ docker run -d --name pixelhop -p 8080:8080 \
   -v pixelhop:/data ghcr.io/navi-crwn/pixelhop:latest
 ```
 
-Das Image läuft als Nicht-root-Benutzer 65532, das Datenvolume muss also für diesen Benutzer beschreibbar sein. Im Repository liegt außerdem eine [`docker-compose.yml`](docker-compose.yml), die eine `.env`-Datei liest (kopiere `.env.example`) und die Daten in `./data` ablegt.
+Das Image läuft als Nicht-root-Benutzer 65532. Ein benanntes Volume wie oben funktioniert ohne weiteres, ein eigener Ordner muss für diesen Benutzer beschreibbar sein. Im Repository liegt außerdem eine [`docker-compose.yml`](docker-compose.yml), die eine `.env`-Datei liest (kopiere `.env.example`) und die Daten in `./data` ablegt. Führe vor dem ersten Start `mkdir -p data && sudo chown 65532:65532 data` aus.
 
 **Aus dem Quellcode** (Go 1.27 oder neuer):
 
@@ -115,7 +115,7 @@ Nach einem Upload nennt die Seite, welche Arten von Daten entfernt wurden. Gepr�
 Teilen:
 - Für jede Datei gibt es einen direkten Link, einen Seitenlink, Markdown, HTML, BBCode und einen QR-Code sowie Open-Graph-Tags, damit Vorschauen in Discord, X und WhatsApp funktionieren.
 - Alben aus mehreren Dateien, mit Titel, Beschreibung, Titelbild und Reihenfolge, die du später ändern kannst. Ein Album lässt sich per iframe in eine andere Website einbetten (`/a/{id}/embed`).
-- Ein ganzes Album lässt sich als eine ZIP-Datei herunterladen. Der Besitzer bekommt jede Datei, Besucher nur die Dateien, die jeder mit dem Link öffnen kann. Der Papierkorb hat einen Knopf „Alle wiederherstellen“, und Meine Dateien zeigt die Tags jeder Datei als Chips, die per Klick filtern.
+- Ein ganzes Album lässt sich als eine ZIP-Datei herunterladen. Kann eine Datei nicht gelesen werden, steht sie in MISSING.txt im ZIP. Der Besitzer bekommt jede Datei, Besucher nur die Dateien, die jeder mit dem Link öffnen kann. Der Papierkorb hat einen Knopf „Alle wiederherstellen“, und Meine Dateien zeigt die Tags jeder Datei als Chips, die per Klick filtern.
 - Alle Links eines Albums oder eines Mehrfach-Uploads in einem Format mit einem Klick kopieren.
 - Ablauf nach 10 Minuten, 1 Stunde, 1 Tag, 7 Tagen, 30 Tagen oder 90 Tagen.
 - Jede Datei ist nicht gelistet (Standard), nur für dich sichtbar oder passwortgeschützt. Eine Datei kann eine Inhaltswarnung tragen (sensibel oder nur für Erwachsene); Besucher bestätigen, bevor sie sie sehen. Besitzer können verbieten, dass ihre Bilder auf anderen Websites eingebettet werden.
@@ -136,7 +136,7 @@ Studio:
 - Auf dem Server, für angemeldete Nutzer, wenn du `tools/ai-server.py` betreibst: Hintergrund entfernen, automatisches Weichzeichnen von Gesichtern, Zauberradierer und 2-fach-Hochskalierung. Ein Bild nach dem anderen, mit Tageslimit, und nichts wird gespeichert.
 
 Für Entwickler:
-- Eine REST-API mit Bearer-Schlüsseln. Ein Schlüssel lässt sich auf reines Hochladen beschränken.
+- Eine REST-API mit Bearer-Schlüsseln. Ein Schlüssel lässt sich auf reines Hochladen beschränken. Mitglieder mit HOP ID erstellen ihre Schlüssel dort (sie beginnen mit `hlk_`), und ein Schlüssel kann in mehreren HOP-Apps gelten. Konten ohne HOP ID erstellen `ph_`-Schlüssel in den Einstellungen.
 - Eine ShareX-Konfigurationsdatei, die du in den Einstellungen erzeugst. ShareX-Konfigurationen aus PixelHop 2 funktionieren weiter.
 - Webhooks für `image.uploaded` und `image.deleted`, mit HMAC-SHA256 im Header `X-PixelHop-Signature` signiert.
 - Ein Kommandozeilen-Uploader im selben Programm: `pixelhop push *.png --format markdown`.
@@ -152,7 +152,7 @@ Betrieb:
 Sicherheit:
 - Passwörter nutzen Argon2id. API-Schlüssel und Sitzungstoken werden als Hashes gespeichert.
 - Formulare sind gegen seitenübergreifende Posts geschützt, und es wird eine strikte Content Security Policy gesendet.
-- „Von Link hochladen“ prüft die aufgelöste Adresse jeder Verbindung und lässt sich so nicht auf private Netzwerke richten. Sehr große Bilder werden anhand ihres Headers abgelehnt, bevor sie dekodiert werden. Uploads sind ratenbegrenzt, und Client-IPs werden nur von Proxys übernommen, die du angibst.
+- „Von Link hochladen“ prüft die aufgelöste Adresse jeder Verbindung und lässt sich so nicht auf private Netzwerke richten. Sehr große Bilder werden anhand ihres Headers abgelehnt, bevor sie dekodiert werden. Uploads sind ratenbegrenzt, und Client-IPs werden nur von Proxys übernommen, die du angibst. Ein IPv6-Besucher zählt nach seinem /64, dem Block eines Anschlusses.
 - Von Moderatoren entfernte Dateien lassen sich nicht erneut hochladen, weil ihr SHA-256 gespeichert bleibt.
 - Wie ein Upload verarbeitet wird und wie der Server unter Last stabil bleibt: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Die Vorgeschichte von Version 3: [AUDIT.md](AUDIT.md). Schwachstellen meldest du nach [SECURITY.md](SECURITY.md).
 
@@ -178,21 +178,24 @@ Einstellungen sind Umgebungsvariablen, alle optional. [`.env.example`](.env.exam
 | `PIXELHOP_DEFAULT_QUOTA_MB` | `128` | Speicher für jedes neue Konto; bestehende Konten behalten ihres |
 | `PIXELHOP_REGISTRATION` | `true` | Neue Konten erlauben |
 | `PIXELHOP_READ_ONLY` | `false` | Uploads für Wartungsarbeiten pausieren |
-| `PIXELHOP_TRUSTED_PROXIES` | - | `cloudflare` oder die IPs oder CIDRs deines Reverse-Proxys |
+| `PIXELHOP_TRUSTED_PROXIES` | - | Die IPs oder CIDRs deines Reverse-Proxys, oder `cloudflare`, wenn sich Cloudflare direkt mit PixelHop verbindet |
 | `PIXELHOP_STORAGE`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `local` | `local` oder `s3`; für S3-Speicher werden die übrigen vier gebraucht |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | - | Mit Google anmelden |
 | `HELINK_URL`, `HELINK_SSO_SECRET` | - | Mit einem HEL.ink-Konto anmelden. Das Geheimnis hat mindestens 32 Zeichen und entspricht `PIXELHOP_SSO_SECRET` in der `.env` von HEL.ink |
 | `PIXELHOP_CONTROL_URL` | - | Adresse des HOP-Kontrollzentrums; Admins, die `/admin` öffnen, werden dorthin geschickt |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile bei Anmeldung und Registrierung. Bei aktiven HEL.ink-Konten lehnen diese Formulare ohne die Schlüssel jeden Versuch ab |
 | `PIXELHOP_REMBG_URL` | - | Adresse von `tools/ai-server.py`, zum Beispiel `http://127.0.0.1:7001` |
+| `HOP_API_MAX_KEYS` | `10` | API-Schlüssel pro Konto, die auf dieser Seite erstellt werden. Wer mehr hat, behält sie |
+| `HOP_API_PER_MINUTE`, `HOP_API_PER_HOUR` | `60`, `600` | API-Anfragen pro Konto, alle Schlüssel zusammen (0 = keine Grenze) |
+| `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | Davon Uploads und Änderungen |
 
 Das HEL.ink-Geheimnis kann auch `HOP_SSO_SECRET_PIXELHOP` oder `HOP_SSO_SECRET` heißen. Beim Rotieren gilt das alte Geheimnis über `HELINK_SSO_SECRET_PREV` (oder `HOP_SSO_SECRET_PREV`) weiter.
 
 ### Reverse-Proxy, Dienst und Backups
 
-- [`deploy/nginx.conf`](deploy/nginx.conf) ist ein Beispiel für einen Reverse-Proxy. Setze `PIXELHOP_TRUSTED_PROXIES=127.0.0.1`, damit PixelHop dem `X-Forwarded-For` von nginx vertraut, und ergänze `cloudflare`, wenn Cloudflare davorsteht.
+- [`deploy/nginx.conf`](deploy/nginx.conf) ist ein Beispiel für einen Reverse-Proxy. Setze `PIXELHOP_TRUSTED_PROXIES=127.0.0.1`, damit PixelHop dem `X-Forwarded-For` von nginx vertraut. Steht Cloudflare vor nginx, ist nichts weiter nötig: PixelHop sieht, dass Cloudflare verbunden ist, und liest den Besucher aus `CF-Connecting-IP`. Von allen anderen wird dieser Header ignoriert.
 - [`deploy/pixelhop.service`](deploy/pixelhop.service) ist eine gehärtete systemd-Unit. [`deploy/pixelhop-ai.service`](deploy/pixelhop-ai.service) startet den optionalen KI-Dienst, der `rembg`, `opencv-python-headless` und `onnxruntime` braucht (siehe Kopf von [`tools/ai-server.py`](tools/ai-server.py)).
-- Für ein Backup kopierst du den Datenordner oder führst bei laufendem PixelHop `sqlite3 data/pixelhop.db ".backup copy.db"` aus. `./update.sh` legt vor jedem Update eine solche Kopie in `backups/` an.
+- Für ein Backup kopierst du den Datenordner oder führst bei laufendem PixelHop `sqlite3 data/pixelhop.db ".backup copy.db"` aus. `./update.sh` legt vor jedem Update eine solche Kopie in `backups/` an. Geht das nicht, bricht es ab; `--no-backup` macht ohne Kopie weiter.
 
 ## So benutzt du es
 
@@ -202,12 +205,12 @@ Das HEL.ink-Geheimnis kann auch `HOP_SSO_SECRET_PIXELHOP` oder `HOP_SSO_SECRET` 
 
 Mit `?` zeigt jede Seite die Tastenkürzel.
 
-**ShareX.** Geh zu Einstellungen, API-Schlüssel, erstelle einen Schlüssel, wähle „ShareX-Konfiguration mit diesem Schlüssel herunterladen“ und öffne die Datei.
+**ShareX.** Geh zu Einstellungen, API-Schlüssel, und erstelle einen Schlüssel. Mit HOP ID öffnet der Knopf HOP ID: Füge den Schlüssel von dort unter „ShareX-Konfiguration mit deinem Schlüssel“ ein und drücke „Herunterladen“. Ohne HOP ID wählst du „ShareX-Konfiguration mit diesem Schlüssel herunterladen“. Öffne dann die Datei.
 
 **Kommandozeile.** Dasselbe Programm `pixelhop` lädt auf jeden PixelHop-Server hoch. `pixelhop login` speichert Adresse und Schlüssel in `~/.config/pixelhop/client.json`; `PIXELHOP_SERVER` und `PIXELHOP_KEY` haben Vorrang.
 
 ```bash
-pixelhop login --server https://pixel.hel.ink --key ph_yourkey
+pixelhop login --server https://pixel.hel.ink --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ```
 
@@ -218,15 +221,15 @@ pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ## API
 
 ```bash
-curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
+curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
 ```
 
 | Endpunkt | Wirkung |
 |---|---|
 | `POST /api/v1/upload` | Dateien (`file`, wiederholbar) oder Links (`url`) hochladen. Optionen: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` hält den Dateinamen aus dem Link), `title`, `alt`, `album_id`, `album` (`force` oder `0`), `listed`, `content_warning` (`sensitive` oder `adult`), `warning_reason` |
-| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Eine große Datei in 8-MB-Stücken hochladen |
-| `GET /api/v1/images` | Deine Bilder (`page`, `limit`, `q`, `sort`) |
-| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Eins lesen, ändern oder löschen. `PATCH` nimmt `title`, `alt`, `listed`, `visibility` (`unlisted`, `private` oder `password` mit `password`), `tags`, `content_warning` und `warning_reason`. `DELETE` verschiebt deine eigene Datei in den Papierkorb; mit `?permanent=1` wird sie endgültig entfernt |
+| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Eine große Datei in 8-MB-Stücken hochladen. Ein unfertiger Upload bleibt 6 Stunden erhalten, auch nach einem Neustart |
+| `GET /api/v1/images` | Deine Bilder (`page`, `limit`, `q`, `sort`, `kind`, `not_album`) |
+| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Eins lesen, ändern oder löschen. `PATCH` nimmt `title`, `alt`, `listed`, `visibility` (`unlisted`, `private` oder `password` mit `password`), `tags`, `content_warning` und `warning_reason`. `DELETE` verschiebt deine eigene Datei in den Papierkorb (nochmals: es ändert sich nichts); mit `?permanent=1` wird sie endgültig entfernt |
 | `POST /api/v1/images/{id}/restore` | Eine Datei aus dem Papierkorb zurückholen |
 | `GET /api/v1/images/{id}/stats` | Aufrufe pro Tag und verweisende Websites |
 | `GET`, `POST /api/v1/albums` / `GET`, `PATCH`, `DELETE /api/v1/albums/{id}` | Alben auflisten, anlegen, lesen, bearbeiten und löschen |
@@ -239,7 +242,7 @@ curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.
 | `GET /i/{id}.jpg?w=&h=&fit=&format=&q=` | Skalierte Kopien, einmal erzeugt und dann zwischengespeichert. `format=webp` und `avif` brauchen den KI-Dienst |
 | `GET /oembed?url=...` | oEmbed für Bildseiten |
 
-Jede Antwort sieht aus wie `{"success": true, "data": ...}` oder `{"success": false, "error": "..."}`. Die vollständige Referenz liegt auf jedem PixelHop-Server unter [`/docs`](https://pixel.hel.ink/docs).
+Jede Antwort sieht aus wie `{"success": true, "data": ...}` oder `{"success": false, "error": "..."}`. Ein Konto darf standardmäßig 60 Anfragen pro Minute und 600 pro Stunde senden, davon 30 und 300 Uploads oder Änderungen, alle Schlüssel zusammen. Die `RateLimit-*`-Header nennen den Rest, und eine 429 sagt, wann es weitergeht. Die Nutzung im Browser zählt nicht mit. Die vollständige Referenz liegt auf jedem PixelHop-Server unter [`/docs`](https://pixel.hel.ink/docs).
 
 <a id="upgrading"></a>
 

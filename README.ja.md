@@ -78,7 +78,7 @@ docker run -d --name pixelhop -p 8080:8080 \
   -v pixelhop:/data ghcr.io/navi-crwn/pixelhop:latest
 ```
 
-イメージは root ではないユーザー 65532 で動くため、データ用ボリュームはそのユーザーが書き込める必要があります。リポジトリには [`docker-compose.yml`](docker-compose.yml) もあり、`.env` ファイル（`.env.example` をコピー）を読み、データを `./data` に置きます。
+イメージは root ではないユーザー 65532 で動きます。上のような名前付きボリュームはそのまま使えます。自分で用意したフォルダーは、そのユーザーが書き込める必要があります。リポジトリには [`docker-compose.yml`](docker-compose.yml) もあり、`.env` ファイル（`.env.example` をコピー）を読み、データを `./data` に置きます。最初に起動する前に `mkdir -p data && sudo chown 65532:65532 data` を実行してください。
 
 **ソースから**（Go 1.27 以降）:
 
@@ -115,7 +115,7 @@ PixelHop はファイルの構造を操作し、圧縮された画像データ�
 共有:
 - ファイルごとに直接リンク、ページのリンク、Markdown、HTML、BBCode、QR コードを用意します。Open Graph タグもあるので、Discord、X、WhatsApp でプレビューが正しく表示されます。
 - 複数のファイルからアルバムを作れ、タイトル、説明、カバー、並び順はあとから編集できます。アルバムは iframe で別のサイトに埋め込めます（`/a/{id}/embed`）。
-- アルバム全体を 1 つの ZIP ファイルでダウンロードできます。オーナーはすべてのファイルを、訪問者はリンクを知っている人なら誰でも開けるファイルだけを受け取ります。ゴミ箱には「すべて復元」ボタンがあり、マイファイルでは各ファイルのタグがチップで表示され、クリックで絞り込めます。
+- アルバム全体を 1 つの ZIP ファイルでダウンロードできます。読み取れなかったファイルは、ZIP 内の MISSING.txt に記録されます。オーナーはすべてのファイルを、訪問者はリンクを知っている人なら誰でも開けるファイルだけを受け取ります。ゴミ箱には「すべて復元」ボタンがあり、マイファイルでは各ファイルのタグがチップで表示され、クリックで絞り込めます。
 - アルバムや一括アップロードの全リンクを、1 つの形式でワンクリックでコピーできます。
 - 10 分、1 時間、1 日、7 日、30 日、90 日後に有効期限が切れるよう設定できます。
 - 各ファイルは、非公開リスト（既定）、自分だけ、パスワード付きのどれかにできます。ファイルにはコンテンツの警告（センシティブまたはアダルト）を付けられ、訪問者は確認してから表示します。所有者は、自分の画像を他のサイトに埋め込まれないようにもできます。
@@ -136,7 +136,7 @@ PixelHop はファイルの構造を操作し、圧縮された画像データ�
 - サーバー側では、`tools/ai-server.py` を動かしている場合に、サインイン済みのユーザー向けに背景の除去、顔の自動ぼかし、消しゴム、2 倍の拡大ができます。処理は 1 枚ずつで、1 日の上限があり、何も保存されません。
 
 開発者向け:
-- Bearer キーを使う REST API。キーはアップロード専用に制限できます。
+- Bearer キーを使う REST API。キーはアップロード専用に制限できます。HOP ID を持つメンバーは HOP ID でキーを作ります（`hlk_` で始まります）。1 つのキーを複数の HOP アプリで使えます。HOP ID のないアカウントは、設定で `ph_` キーを作ります。
 - 設定で作れる ShareX の設定ファイル。PixelHop 2 の ShareX 設定もそのまま動きます。
 - `image.uploaded` と `image.deleted` の Webhook。`X-PixelHop-Signature` ヘッダーに HMAC-SHA256 の署名が付きます。
 - 同じプログラムに入っているコマンドラインのアップローダー: `pixelhop push *.png --format markdown`。
@@ -152,7 +152,7 @@ PixelHop はファイルの構造を操作し、圧縮された画像データ�
 安全性:
 - パスワードには Argon2id を使います。API キーとセッショントークンはハッシュで保存します。
 - フォームはクロスサイトの送信から保護され、厳格な Content Security Policy を送ります。
-- 「リンクからアップロード」は、接続ごとに名前解決したアドレスを確認するので、プライベートネットワークへ向けられません。非常に大きな画像は、デコードする前にヘッダーから判断して拒否します。アップロードにはレート制限があり、クライアントの IP は、あなたが指定したプロキシからのものだけを使います。
+- 「リンクからアップロード」は、接続ごとに名前解決したアドレスを確認するので、プライベートネットワークへ向けられません。非常に大きな画像は、デコードする前にヘッダーから判断して拒否します。アップロードにはレート制限があり、クライアントの IP は、あなたが指定したプロキシからのものだけを使います。IPv6 の訪問者は /64（1 回線に割り当てられるブロック）単位で数えます。
 - モデレーターが削除したファイルは、SHA-256 を記憶しているため、再アップロードできません。
 - アップロードがどう処理されるか、高負荷でもサーバーがどう安定を保つかは [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) に、バージョン 3 に至る経緯は [AUDIT.md](AUDIT.md) にあります。脆弱性の報告は [SECURITY.md](SECURITY.md) をお読みください。
 
@@ -178,21 +178,24 @@ PixelHop はファイルの構造を操作し、圧縮された画像データ�
 | `PIXELHOP_DEFAULT_QUOTA_MB` | `128` | 新しいアカウントごとの保存容量。既存のアカウントは今の容量のままです |
 | `PIXELHOP_REGISTRATION` | `true` | 新規アカウントの作成を許可 |
 | `PIXELHOP_READ_ONLY` | `false` | メンテナンスのためアップロードを一時停止 |
-| `PIXELHOP_TRUSTED_PROXIES` | - | `cloudflare`、またはリバースプロキシの IP か CIDR |
+| `PIXELHOP_TRUSTED_PROXIES` | - | リバースプロキシの IP か CIDR。Cloudflare が PixelHop に直接接続する場合は `cloudflare` |
 | `PIXELHOP_STORAGE`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `local` | `local` か `s3`。S3 ストレージには残りの 4 つが必要 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | - | Google でサインイン |
 | `HELINK_URL`, `HELINK_SSO_SECRET` | - | HEL.ink アカウントでサインイン。シークレットは 32 文字以上で、HEL.ink の `.env` の `PIXELHOP_SSO_SECRET` と同じ値 |
 | `PIXELHOP_CONTROL_URL` | - | HOP コントロールセンターのアドレス。`/admin` を開いた管理者はそこへ送られる |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | - | サインインと登録のフォームでの Cloudflare Turnstile。HEL.ink アカウントを有効にしている場合、キーがないとこれらのフォームはすべての試行を拒否する |
 | `PIXELHOP_REMBG_URL` | - | `tools/ai-server.py` のアドレス。例: `http://127.0.0.1:7001` |
+| `HOP_API_MAX_KEYS` | `10` | このサイトで作れる、アカウントごとの API キーの数。すでに多く持っている場合はそのまま使えます |
+| `HOP_API_PER_MINUTE`, `HOP_API_PER_HOUR` | `60`, `600` | アカウントごとの API リクエスト数。すべてのキーの合計（0 = 無制限） |
+| `HOP_API_WRITES_PER_MINUTE`, `HOP_API_WRITES_PER_HOUR` | `30`, `300` | そのうちアップロードと変更の数 |
 
 HEL.ink のシークレットは `HOP_SSO_SECRET_PIXELHOP` や `HOP_SSO_SECRET` という名前でも指定できます。ローテーション中は `HELINK_SSO_SECRET_PREV`（または `HOP_SSO_SECRET_PREV`）で以前のシークレットも受け付けます。
 
 ### リバースプロキシ、サービス、バックアップ
 
-- [`deploy/nginx.conf`](deploy/nginx.conf) はリバースプロキシの例です。`PIXELHOP_TRUSTED_PROXIES=127.0.0.1` を設定して nginx の `X-Forwarded-For` を信頼させ、前段に Cloudflare がある場合は `cloudflare` も加えます。
+- [`deploy/nginx.conf`](deploy/nginx.conf) はリバースプロキシの例です。`PIXELHOP_TRUSTED_PROXIES=127.0.0.1` を設定して nginx の `X-Forwarded-For` を信頼させます。nginx の前に Cloudflare がある場合も、ほかの設定は不要です。PixelHop は Cloudflare からの接続だと確認したうえで、訪問者を `CF-Connecting-IP` から読み取ります。それ以外から届いたこのヘッダーは無視します。
 - [`deploy/pixelhop.service`](deploy/pixelhop.service) は堅牢化した systemd ユニットです。[`deploy/pixelhop-ai.service`](deploy/pixelhop-ai.service) は任意の AI サービスを動かします。`rembg`、`opencv-python-headless`、`onnxruntime` が必要です（[`tools/ai-server.py`](tools/ai-server.py) の冒頭を参照）。
-- バックアップは、データフォルダーをコピーするか、PixelHop の動作中に `sqlite3 data/pixelhop.db ".backup copy.db"` を実行します。`./update.sh` は更新のたびに、そのコピーを `backups/` に作ります。
+- バックアップは、データフォルダーをコピーするか、PixelHop の動作中に `sqlite3 data/pixelhop.db ".backup copy.db"` を実行します。`./update.sh` は更新のたびに、そのコピーを `backups/` に作ります。コピーを作れないときは更新を中止します。`--no-backup` を付けると、コピーなしで続けます。
 
 ## 使い方
 
@@ -202,12 +205,12 @@ HEL.ink のシークレットは `HOP_SSO_SECRET_PIXELHOP` や `HOP_SSO_SECRET` 
 
 どのページでも `?` を押すと、キーボードショートカットが表示されます。
 
-**ShareX。** 設定の API キーでキーを作り、「このキーで ShareX の設定をダウンロード」を押して、ファイルを開きます。
+**ShareX。** 設定の API キーでキーを作ります。HOP ID がある場合は、ボタンで HOP ID が開きます。そこで受け取ったキーを「キー入りのShareX設定」に貼り付けて「ダウンロード」を押します。HOP ID がない場合は「このキーで ShareX の設定をダウンロード」を押します。その後、ファイルを開きます。
 
 **コマンドライン。** 同じ `pixelhop` で、どの PixelHop サーバーにもアップロードできます。`pixelhop login` はアドレスとキーを `~/.config/pixelhop/client.json` に保存します。`PIXELHOP_SERVER` と `PIXELHOP_KEY` を設定すると、そちらが優先されます。
 
 ```bash
-pixelhop login --server https://pixel.hel.ink --key ph_yourkey
+pixelhop login --server https://pixel.hel.ink --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ```
 
@@ -218,15 +221,15 @@ pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 ## API
 
 ```bash
-curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
+curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.hel.ink/api/v1/upload
 ```
 
 | エンドポイント | 内容 |
 |---|---|
 | `POST /api/v1/upload` | ファイル（`file`、複数可）またはリンク（`url`）をアップロード。オプション: `expire`（`10m`、`1h`、`1d`、`7d`、`30d`、`90d`）、`slug`（`0` でファイル名をリンクに含めない）、`title`、`alt`、`album_id`、`album`（`force` または `0`）、`listed`、`content_warning`（`sensitive` または `adult`）、`warning_reason` |
-| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | 大きなファイルを 8 MB ずつに分けてアップロード |
-| `GET /api/v1/images` | 自分の画像（`page`、`limit`、`q`、`sort`） |
-| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | 1 件の取得、変更、削除。`PATCH` は `title`、`alt`、`listed`、`visibility`（`unlisted`、`private`、または `password` と `password`）、`tags`、`content_warning`、`warning_reason` を受け付けます。`DELETE` は自分のファイルをごみ箱に移します。`?permanent=1` を付けると完全に削除します |
+| `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | 大きなファイルを 8 MB ずつに分けてアップロード。途中のアップロードは、再起動しても 6 時間保存されます |
+| `GET /api/v1/images` | 自分の画像（`page`、`limit`、`q`、`sort`、`kind`、`not_album`） |
+| `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | 1 件の取得、変更、削除。`PATCH` は `title`、`alt`、`listed`、`visibility`（`unlisted`、`private`、または `password` と `password`）、`tags`、`content_warning`、`warning_reason` を受け付けます。`DELETE` は自分のファイルをごみ箱に移します（もう一度実行しても何も変わりません）。`?permanent=1` を付けると完全に削除します |
 | `POST /api/v1/images/{id}/restore` | ごみ箱からファイルを戻す |
 | `GET /api/v1/images/{id}/stats` | 日ごとの閲覧数と参照元のサイト |
 | `GET`, `POST /api/v1/albums` / `GET`, `PATCH`, `DELETE /api/v1/albums/{id}` | アルバムの一覧、作成、取得、編集、削除 |
@@ -239,7 +242,7 @@ curl -H "Authorization: Bearer ph_yourkey" -F "file=@holiday.jpg" https://pixel.
 | `GET /i/{id}.jpg?w=&h=&fit=&format=&q=` | リサイズ版。一度作ればキャッシュされます。`format=webp` と `avif` には AI サービスが必要です |
 | `GET /oembed?url=...` | 画像ページの oEmbed |
 
-どの応答も `{"success": true, "data": ...}` か `{"success": false, "error": "..."}` の形です。完全なリファレンスは、どの PixelHop サーバーでも [`/docs`](https://pixel.hel.ink/docs) にあります。
+どの応答も `{"success": true, "data": ...}` か `{"success": false, "error": "..."}` の形です。初期設定では、1 つのアカウントが送れるリクエストは、すべてのキーを合わせて 1 分に 60 回、1 時間に 600 回までです。そのうちアップロードと変更は 30 回と 300 回までです。残りは `RateLimit-*` ヘッダーでわかり、429 の応答には再試行できるまでの時間が入ります。ブラウザーでの利用は数えません。完全なリファレンスは、どの PixelHop サーバーでも [`/docs`](https://pixel.hel.ink/docs) にあります。
 
 <a id="upgrading"></a>
 
