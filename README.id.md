@@ -97,6 +97,8 @@ Video dan PDF hanya diproses jika `ffmpeg`, `ffprobe`, dan Ghostscript (`gs`) te
 
 PixelHop bekerja pada struktur file dan menyalin data gambar terkompresi apa adanya, sehingga kualitasnya tidak berubah.
 
+Gambar yang disimpan oleh versi 3.15 atau lebih lama mungkin masih membawa gambar kedua yang ditaruh ponsel di belakang gambar pertama, lengkap dengan lokasinya sendiri. Jalankan `pixelhop clean-pictures` satu kali untuk menghapusnya (dengan Docker: `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` hanya menghitung. Server boleh tetap berjalan dan semua tautan tetap sama.
+
 | File | Yang terjadi |
 |---|---|
 | JPEG | EXIF (GPS, merek dan model kamera, nomor seri, tanggal pengambilan), XMP, IPTC, dan komentar dihapus, begitu juga semua yang tidak diperlukan untuk menampilkan gambar: catatan pembuat kamera, serta gambar atau klip kedua yang ditaruh ponsel di belakang gambar pertama. Profil warna tetap ada. Foto yang EXIF-nya menyatakan terputar akan ditegakkan dan disimpan ulang sebagai JPEG dengan kualitas 92. Ini satu-satunya kasus ketika piksel dikodekan ulang. |

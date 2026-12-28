@@ -97,6 +97,8 @@ Vídeos e PDFs só são processados quando `ffmpeg`, `ffprobe` e o Ghostscript (
 
 O PixelHop trabalha na estrutura do arquivo e copia os dados comprimidos da imagem sem alterá-los, então a qualidade continua a mesma.
 
+Imagens salvas pela versão 3.15 ou anterior ainda podem conter uma segunda imagem que um celular colocou atrás da primeira, com uma localização própria. Execute `pixelhop clean-pictures` uma vez para removê-la (com Docker: `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` só conta. O servidor pode continuar rodando e todos os links continuam iguais.
+
 | Arquivo | O que acontece |
 |---|---|
 | JPEG | EXIF (GPS, marca e modelo da câmera, números de série, data da foto), XMP, IPTC e comentários são removidos, e também tudo o que não é preciso para mostrar a imagem: as notas dos fabricantes de câmeras e uma segunda imagem ou um clipe que o celular coloca atrás da primeira. O perfil de cor fica. Uma foto cujo EXIF indica rotação é endireitada e salva de novo como JPEG com qualidade 92. Esse é o único caso em que os pixels são recodificados. |

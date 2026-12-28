@@ -7,6 +7,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -78,6 +79,10 @@ func (b *Budget) Take(ctx context.Context, n int64) (done func(), err error) {
 	var once sync.Once
 	return func() {
 		once.Do(func() {
+			// Go frees memory when it gets to it. Something this big has to be gone before the next one comes in.
+			if c.n >= 32<<20 {
+				runtime.GC()
+			}
 			b.mu.Lock()
 			defer b.mu.Unlock()
 			b.free += c.n

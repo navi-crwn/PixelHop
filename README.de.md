@@ -97,6 +97,8 @@ Videos und PDFs werden nur verarbeitet, wenn `ffmpeg`, `ffprobe` und Ghostscript
 
 PixelHop arbeitet an der Dateistruktur und kopiert die komprimierten Bilddaten unverändert, die Qualität bleibt also gleich.
 
+Bilder, die Version 3.15 oder älter gespeichert hat, können noch ein zweites Bild enthalten, das ein Handy hinter das erste gesetzt hat, mit einem eigenen Standort. Starte einmal `pixelhop clean-pictures`, um es zu entfernen (mit Docker: `docker exec pixelhop /pixelhop clean-pictures`). `--dry-run` zählt nur. Der Server kann weiterlaufen, und alle Links bleiben gleich.
+
 | Datei | Was passiert |
 |---|---|
 | JPEG | EXIF (GPS, Kameramarke und -modell, Seriennummern, Aufnahmedatum), XMP, IPTC und Kommentare werden entfernt, ebenso alles andere, was zum Anzeigen nicht nötig ist: die Notizen der Kamerahersteller und ein zweites Bild oder ein Clip, den ein Handy hinter das erste setzt. Das Farbprofil bleibt. Ein Foto, dessen EXIF eine Drehung angibt, wird aufgerichtet und mit Qualität 92 neu als JPEG gespeichert. Das ist der einzige Fall, in dem Pixel neu kodiert werden. |

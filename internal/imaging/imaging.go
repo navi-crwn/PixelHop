@@ -114,30 +114,25 @@ func Process(data []byte, maxPixels int64) (*Processed, error) {
 			// Stripping EXIF would lose the rotation flag, so bake the rotation
 			// into the pixels instead.
 			img = orient(img, side)
-			var buf bytes.Buffer
-			if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 92}); err != nil {
+			if p.Data, err = reencode(img, "jpeg", data); err != nil {
 				return nil, err
-			}
-			p.Data = buf.Bytes()
-			if _, inks := img.(*image.CMYK); !inks { // those were turned into other colours
-				p.Data = withProfile(p.Data, data)
 			}
 			p.Width, p.Height = img.Bounds().Dx(), img.Bounds().Dy()
 		} else if out, ok := stripJPEGOK(data); ok {
 			p.Data = out
-		} else if p.Data, err = reencode(img, "jpeg"); err != nil {
+		} else if p.Data, err = reencode(img, "jpeg", data); err != nil {
 			return nil, err
 		}
 	case "png":
 		if out, ok := stripPNGOK(data); ok {
 			p.Data = out
-		} else if p.Data, err = reencode(img, "png"); err != nil {
+		} else if p.Data, err = reencode(img, "png", data); err != nil {
 			return nil, err
 		}
 	case "webp":
 		if out, ok := stripWebPOK(data); ok {
 			p.Data = out
-		} else if p.Data, err = reencode(img, "png"); err != nil {
+		} else if p.Data, err = reencode(img, "png", data); err != nil {
 			return nil, err
 		} else {
 			p.Format = formats["png"] // Go can't write WebP: keep the pixels as lossless PNG
@@ -170,18 +165,22 @@ func Process(data []byte, maxPixels int64) (*Processed, error) {
 	return p, nil
 }
 
-// reencode writes the decoded pixels into a fresh file, which carries no metadata at all. It is the fallback
-// when a file's structure can't be parsed for stripping: storing the original would publish its GPS and camera
-// data (fail closed).
-func reencode(img image.Image, kind string) ([]byte, error) {
+// reencode writes the decoded pixels into a fresh file, which carries no metadata at all, only the colour profile of the
+// original. Besides photos that were turned it is the fallback when a file's structure can't be parsed for stripping:
+// storing the original would publish its GPS and camera data (fail closed).
+func reencode(img image.Image, kind string, original []byte) ([]byte, error) {
 	var buf bytes.Buffer
-	var err error
-	if kind == "jpeg" {
-		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: 92})
-	} else {
-		err = png.Encode(&buf, img)
+	if kind != "jpeg" {
+		err := png.Encode(&buf, img)
+		return buf.Bytes(), err
 	}
-	return buf.Bytes(), err
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 92}); err != nil {
+		return nil, err
+	}
+	if _, inks := img.(*image.CMYK); inks { // now red, green and blue: the profile for inks does not fit
+		return buf.Bytes(), nil
+	}
+	return withProfile(buf.Bytes(), original), nil
 }
 
 func tooLarge(cfg image.Config, megapixels int64) error {
@@ -199,10 +198,11 @@ func Decode(data []byte, extra int64, work func(image.Image) error) error {
 	if err != nil {
 		return err
 	}
-	need := decodeBytes(kind, data, cfg) + extra
+	need := decodeBytes(kind, data, cfg)
 	if mp := tooMuch(need, cfg, 0); mp > 0 {
 		return tooLarge(cfg, mp)
 	}
+	need += extra
 	done, err := room.Take(context.Background(), need)
 	if err != nil {
 		return err

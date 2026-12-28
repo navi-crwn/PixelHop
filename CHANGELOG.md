@@ -46,6 +46,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Top bar on a phone.** The buttons lay over the PixelHop name, most of all on a site connected to HOP ID. A phone now shows only the logo.
 - **Home page on a narrow phone.** In German, French, Portuguese and Russian the upload buttons stuck out of their box and the page could slide sideways. They now take two rows.
 - **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.
+- **"pixelhop help".** It now also lists the commands login and push.
 - **Running PixelHop with systemd.** The service starts again after two seconds however often it stopped, and a video converter that runs out of memory no longer takes the site down. If you copied deploy/pixelhop.service by hand, copy it again.
 - **IP bans from Imperium.** A ban with an end date now ends on that date, and the list shows it. Before, PixelHop ignored the date and the address stayed blocked until somebody lifted the ban. A date that is not in the future is refused.
 - **IP bans.** A visitor who cut the connection at the wrong moment could switch off every ban for up to 30 seconds. Bans now stay on.
@@ -76,6 +77,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 
 - **API keys.** A key no longer opens the pages of your account (dashboard, settings, making more keys, deleting the account). It works for the API only.
 - **Photos with a second picture inside.** Phones can put a second picture or a short clip behind a photo, with its own location and camera details. PixelHop now removes that part, and everything else in a JPEG, PNG or WebP file that is not needed to show the picture. Before, it was stored with the photo.
+- **Pictures already on your own server.** Run "pixelhop clean-pictures" once after the update to take such data out of the pictures you stored before. Add --dry-run to count them first. The site can stay online, every link keeps working, and you can stop it and go on later.
 - **Videos.** A video that does not fit in an MP4 file (some WebM and camera files) now loses its location and dates as well. If they can't be removed, the upload is refused. Before, such a video was stored as it came.
 - **Limits and blocked addresses.** A visitor can no longer pretend to have another address by sending Cloudflare's header: it counts only when Cloudflare made the connection. Nothing has to change in your nginx or Cloudflare settings. An IPv6 visitor now counts by connection (the /64 block), so changing the address inside it does not give a new allowance, and a block on one address holds for all of it.
 - **Content warnings set by a moderator.** The owner of a file or album can no longer remove them, also not by uploading the file again or taking it out of the album, and the edit form says why.

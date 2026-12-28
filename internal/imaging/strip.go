@@ -3,6 +3,9 @@ package imaging
 import (
 	"bytes"
 	"encoding/binary"
+	"image"
+	"slices"
+	"strings"
 )
 
 // Metadata stripping works on the file's container structure, so the pixels
@@ -39,7 +42,8 @@ func stripJPEGOK(b []byte) ([]byte, bool) {
 	return out, true
 }
 
-// withProfile gives a JPEG that was saved again the colour profile of the original, so that the colours stay the same.
+// withProfile gives a JPEG that was saved again the colour profile of the original: without it a photo of a phone looks
+// duller.
 func withProfile(saved, original []byte) []byte {
 	out := bytes.Clone(saved[:2])
 	walkJPEG(original, func(m byte, part []byte) {
@@ -317,12 +321,56 @@ func MetadataFound(b []byte) []string {
 		}
 	}
 	var out []string
-	for _, k := range []string{"gps", "camera", "date", "software", "xmp", "iptc", "comment", "text", "extra"} {
+	for _, k := range kinds {
 		if found[k] {
 			out = append(out, k)
 		}
 	}
 	return out
+}
+
+// kinds is every kind of data that is reported, in the order it is shown.
+var kinds = []string{"gps", "camera", "date", "software", "xmp", "iptc", "comment", "text", "extra"}
+
+// JoinKinds adds found to a list as it is stored with a picture ("gps,camera").
+func JoinKinds(stored string, found []string) string {
+	have := strings.Split(stored, ",")
+	var out []string
+	for _, k := range kinds {
+		if slices.Contains(have, k) || slices.Contains(found, k) {
+			out = append(out, k)
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+// Clean takes out of a stored picture what Process takes out of a new one. The kind of file and its size in pixels stay;
+// the pixels are only saved again when the structure of the file can't be followed.
+func Clean(data []byte) ([]byte, error) {
+	kind, _ := Sniff(data)
+	switch kind {
+	case "jpeg":
+		if out, ok := stripJPEGOK(data); ok {
+			return out, nil
+		}
+	case "png":
+		if out, ok := stripPNGOK(data); ok {
+			return out, nil
+		}
+	case "webp":
+		if out, ok := stripWebPOK(data); ok {
+			return out, nil
+		}
+		return nil, ErrUnsupported // Go can't write WebP
+	default:
+		return nil, ErrUnsupported
+	}
+	var out []byte
+	err := Decode(data, 0, func(img image.Image) (err error) {
+		out, err = reencode(img, kind, data)
+		return err
+	})
+	return out, err
 }
 
 // jpegKinds looks through one JPEG and returns what follows it (nil when its end can't be found).

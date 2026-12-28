@@ -81,16 +81,9 @@ func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 		a.hubUp = newHubProbe(cfg.HelinkURL).Up
 	}
 
-	local, err := storage.NewLocal(cfg.DataDir + "/images")
-	if err != nil {
+	var err error
+	if a.backends, a.store, err = openBackends(cfg); err != nil {
 		return nil, err
-	}
-	a.backends = map[string]storage.Backend{"local": local, "remote": storage.NewRemote()}
-	a.store = local
-	if cfg.Storage == "s3" {
-		s3 := storage.NewS3(cfg.S3)
-		a.backends["s3"] = s3
-		a.store = s3
 	}
 
 	a.backfillUsernames(context.Background())
@@ -103,6 +96,21 @@ func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 	static, _ := fs.Sub(web.Static, "static")
 	a.static = http.StripPrefix("/static/", cacheForever(http.FileServerFS(static)))
 	return a, nil
+}
+
+// openBackends returns the places files can be in, and the one new files go to.
+func openBackends(cfg *config.Config) (map[string]storage.Backend, storage.Backend, error) {
+	local, err := storage.NewLocal(cfg.DataDir + "/images")
+	if err != nil {
+		return nil, nil, err
+	}
+	backends := map[string]storage.Backend{"local": local, "remote": storage.NewRemote()}
+	if cfg.Storage != "s3" {
+		return backends, local, nil
+	}
+	s3 := storage.NewS3(cfg.S3)
+	backends["s3"] = s3
+	return backends, s3, nil
 }
 
 func (a *App) Handler() http.Handler {
