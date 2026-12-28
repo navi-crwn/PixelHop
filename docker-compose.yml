@@ -1,3 +1,5 @@
+# The data is in ./data next to this file. The image runs as user 65532, so make the folder for that user first:
+#   mkdir -p data && sudo chown 65532:65532 data
 services:
   pixelhop:
     image: ghcr.io/navi-crwn/pixelhop:latest

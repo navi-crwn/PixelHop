@@ -76,7 +76,7 @@ docker run -d --name pixelhop -p 8080:8080 \
   -v pixelhop:/data ghcr.io/navi-crwn/pixelhop:latest
 ```
 
-The image runs as the non-root user 65532, so the data volume must be writable by that user. The repository also has a [`docker-compose.yml`](docker-compose.yml) that reads a `.env` file (copy `.env.example`) and keeps data in `./data`.
+The image runs as the non-root user 65532. A named volume, as above, works as it is; a folder of your own must be writable by that user. The repository also has a [`docker-compose.yml`](docker-compose.yml) that reads a `.env` file (copy `.env.example`) and keeps data in `./data`: run `mkdir -p data && sudo chown 65532:65532 data` before the first start.
 
 **From source** (Go 1.27 or newer):
 

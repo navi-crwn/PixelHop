@@ -70,6 +70,8 @@ func run(args []string) error {
 	open := db.Open
 	if cmd == "user" && len(args) > 1 && args[0] == "merge" && slices.Contains(args, "--dry-run") {
 		open = db.OpenReadOnly // a dry run writes nothing, not even a pending migration
+	} else if err := canWrite(cfg.DataDir); err != nil {
+		return err
 	}
 	d, err := open(cfg.DataDir)
 	if err != nil {
@@ -93,6 +95,17 @@ func run(args []string) error {
 		return importCmd(cfg, d, args)
 	}
 	return fmt.Errorf("unknown command %q", cmd)
+}
+
+// canWrite says plainly what is wrong when the data folder belongs to somebody else, as a folder mounted into a
+// container easily does. SQLite only says "unable to open database file".
+func canWrite(dir string) error {
+	f, err := os.CreateTemp(dir, ".write-test-*")
+	if err != nil {
+		return fmt.Errorf("PixelHop runs as user %d and cannot write to its data folder %s; give the folder to that user: %w", os.Getuid(), dir, err)
+	}
+	f.Close()
+	return os.Remove(f.Name())
 }
 
 const usage = `PixelHop — image hosting in one small binary.
