@@ -30,6 +30,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Links of deleted and locked files.** Browsers and CDNs now ask PixelHop before they show a copy of a file, so a file that is deleted, made private, locked, expired or taken down is gone at the next look, in every size. Before, a copy could stay visible for up to 30 days. Files that did not change are still not sent again.
 - **My albums.** The number of files no longer counts files in the trash, and the cover is a file that can be shown. Before, an album could show a deleted picture, or a broken one.
 - **My files and the album editor.** A file the moderators removed is marked as hidden without a broken picture.
+- **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.
 - **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
 - **Signing in with an e-mail address someone else used before.** You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them.
 - **Disk space.** Pieces of big uploads that were never finished are now removed when PixelHop starts and after six hours. Before, a restart left them on the disk for good.

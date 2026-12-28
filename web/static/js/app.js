@@ -1095,7 +1095,7 @@
       grid.insertBefore(dragged, after ? over.nextSibling : over);
     });
     $('#ae-save').addEventListener('click', function () {
-      var body = { content_warning: $('#ae-warning').value, warning_reason: $('#ae-warning-reason').value, title: $('#ae-title').value, description: $('#ae-desc').value, admin_note: $('#ae-note').value, remove: removed,
+      var body = { content_warning: $('#ae-warning').value, warning_reason: ($('#ae-warning-reason') || { value: '' }).value, title: $('#ae-title').value, description: $('#ae-desc').value, admin_note: $('#ae-note').value, remove: removed,
         order: $$('.order-item', grid).map(function (x) { return x.dataset.id; }) };
       if (cover) body.cover_id = cover;
       sv(body).then(function () { toast(T('Album saved')); removed = []; }, function (e) { toast(e.message, true); });

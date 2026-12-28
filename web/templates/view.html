@@ -152,13 +152,14 @@
     </div>
     <div class="field" id="e-pass-row"><label for="e-pass">{{$.L.T "form.password"}} <span class="hint">{{if $im.PassHash}}{{$.L.T "view.pw_keep"}}{{else}}{{$.L.T "view.pw_min"}}{{end}}</span></label><input type="password" id="e-pass" autocomplete="new-password" maxlength="200"></div>
     <div class="field"><label>{{.L.T "Content warning"}}</label>
+      {{if $im.WarningLocked}}<p class="small muted" style="margin:0 0 8px">{{$.L.T "A moderator set this warning, so you can't change it. If it is wrong, contact the site owner."}}</p>{{end}}
       <div class="radios" style="margin:0">
         <label><input type="radio" name="content_warning" value="none" {{if $im.WarningLocked}}disabled {{end}}{{if eq $im.ContentWarning "none"}}checked{{else if eq $im.ContentWarning ""}}checked{{end}}> {{.L.T "None"}}</label>
         <label><input type="radio" name="content_warning" value="sensitive" {{if $im.WarningLocked}}disabled {{end}}{{if eq $im.ContentWarning "sensitive"}}checked{{end}}> {{.L.T "Sensitive content"}}</label>
         <label><input type="radio" name="content_warning" value="adult" {{if $im.WarningLocked}}disabled {{end}}{{if eq $im.ContentWarning "adult"}}checked{{end}}> {{.L.T "Adult 18+"}}</label>
       </div>
     </div>
-    <div class="field"><label for="e-warning-reason">{{.L.T "Reason (optional)"}}</label><input type="text" id="e-warning-reason" value="{{$im.WarningReason}}" maxlength="255" data-reason-for="content_warning" placeholder="{{$.L.T "albumedit.reason_ph"}}"{{if $im.WarningLocked}} readonly{{end}}>{{if $im.WarningLocked}}<p class="small muted" style="margin:4px 0 0">{{$.L.T "A moderator set this warning, so you can't change it. If it is wrong, contact the site owner."}}</p>{{end}}</div>
+    {{if or (not $im.WarningLocked) $im.WarningReason}}<div class="field"><label for="e-warning-reason">{{.L.T "Reason (optional)"}}</label><input type="text" id="e-warning-reason" value="{{$im.WarningReason}}" maxlength="255" data-reason-for="content_warning" placeholder="{{$.L.T "albumedit.reason_ph"}}"{{if $im.WarningLocked}} readonly{{end}}></div>{{end}}
     {{if $im.UserID.Valid}}<label class="check"><input type="checkbox" id="e-listed" {{if $im.Listed}}checked{{end}}> {{$.L.T "view.show_profile"}} <span class="small muted">{{$.L.T "view.show_profile_hint"}}</span></label>{{end}}
     <div class="btn-row dialog-actions">
       <button class="btn ghost" value="cancel" formnovalidate>{{$.L.T "common.cancel"}}</button>

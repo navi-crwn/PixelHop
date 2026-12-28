@@ -552,7 +552,7 @@ dialog .dialog-actions { position: sticky; bottom: -22px; z-index: 2; justify-co
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
-.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.table-wrap { position: relative; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .table-wrap table tr:last-child td { border-bottom: 0; }
 td form { display: inline-flex; gap: 6px; align-items: center; }
 td select, td input { height: var(--hop-ctl-h-sm); font-size: .85rem; width: auto; }
@@ -582,6 +582,7 @@ td select, td input { height: var(--hop-ctl-h-sm); font-size: .85rem; width: aut
 .method.post { background: var(--lime); } .method.get { background: var(--cyan); } .method.del { background: var(--red); color: #fff; } .method.patch { background: var(--amber); }
 .prose { max-width: 720px; min-width: 0; overflow-wrap: anywhere; }
 .prose table { display: block; max-width: 100%; overflow-x: auto; }
+.prose td:first-child code { white-space: nowrap; }
 .endpoint { flex-wrap: wrap; }
 @media (max-width: 760px) {
   /* a curl line or a JSON sample is wider than a phone: wrap it rather than widen the page */
@@ -897,7 +898,7 @@ table.files .name a { display: block; overflow: hidden; text-overflow: ellipsis;
 table.files .name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.files .w-thumb img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; display: block; }
 table.files .qa-row { display: inline-flex; gap: 4px; }
-.scroll-x { overflow-x: auto; }
+.scroll-x { position: relative; overflow-x: auto; } /* relative: holds the hidden labels inside */
 .pager { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
 .pager-gap { padding: 0 4px; color: var(--muted); }
 /* Large icons always show the name, size, dimensions and date under the picture (tiles keep them on hover). */
