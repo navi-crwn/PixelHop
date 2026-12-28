@@ -25,7 +25,9 @@ func TestScriptsFindTheDatabase(t *testing.T) {
 		{"docker relative folder", "PIXELHOP_DATA=/data", mount(`"./d:/data"`), "DIR/d", true, true, "copied to"},
 		{"docker, no setting", "X=y", mount(`"OUT:/data"`), "OUT", true, true, "copied to"},
 		{"docker, setting of .env.example", "PIXELHOP_DATA=./data", mount(`"OUT:/data"`), "OUT", true, true, "copied to"},
-		{"docker, never started", "PIXELHOP_DATA=/data", mount(`"OUT:/data"`), "", false, true, "nothing to copy"},
+		{"docker, never started", "PIXELHOP_DATA=/data", mount(`"DIR/data:/data"`), "", false, true, "nothing to copy"},
+		{"docker, a folder elsewhere without a database", "PIXELHOP_DATA=/data", mount(`"OUT:/data"`), "", false, false, "on another disk"},
+		{"a folder elsewhere without a database", "PIXELHOP_DATA=OUT", "", "", false, false, "on another disk"},
 		{"no setting", "X=y", "", "DIR/data", true, true, "copied to"},
 		{"empty setting", "PIXELHOP_DATA=", "", "DIR/data", true, true, "copied to"},
 		{"absolute path", "PIXELHOP_DATA=OUT", "", "OUT", true, true, "copied to"},
@@ -74,7 +76,7 @@ func TestScriptsFindTheDatabase(t *testing.T) {
 		})
 		t.Run("join, "+x.name, func(t *testing.T) {
 			dir, _ := bed(t)
-			b, _ := runScript(t, dir, "install.sh", "-y", "--no-star", "--run", "none", "--data", dir+"/data", "--port", "8796",
+			b, _ := runScript(t, dir, "install.sh", "-y", "--no-star", "--run", "none", "--port", "8796",
 				"--hub", "existing", "--hub-url", "https://hub.example.test", "--hub-secret", strings.Repeat("s", 40))
 			env, _ := os.ReadFile(filepath.Join(dir, ".env"))
 			check(t, dir, b, strings.Contains(string(env), "HELINK_URL"))

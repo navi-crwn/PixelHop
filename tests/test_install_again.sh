@@ -10,8 +10,15 @@ is() { if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
 stub() { printf '#!/bin/sh\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
 secret=0123456789012345678901234567890123456789
 
+# reading a settings file that is not there yet must not end a script
+for f in install.sh update.sh uninstall.sh; do
+  sed -n '/^get_env()/p' "$root/$f" >"$tmp/log"
+  check "$f reads a missing .env as empty" "$([ "$(bash -c 'set -eu -o pipefail; . "$1"; x="$(get_env "$2/none" KEY)"; echo "goes on:$x"' _ "$tmp/log" "$tmp")" = goes\ on: ] && echo 1 || echo 0)"
+done
+
 installed() {   # an install that belongs to the hub in $tmp/hub and runs on port 18931
   rm -rf "$tmp/bin" "$tmp/app" "$tmp/hub" "$tmp/hel-hub"; mkdir -p "$tmp/bin" "$tmp/app/bin" "$tmp/hub" "$tmp/store"
+  echo "the database" >"$tmp/store/pixelhop.db"
   stub go 'echo go version go1.99.0 linux/amd64'; stub curl 'echo "$*" >>"'"$tmp"'/asked"'; stub docker :
   stub git 'case "$*" in *clone*) echo "$*" >>"'"$tmp"'/cloned"; exit 1;; esac; echo v1'
   stub php 'echo "$*" >>"'"$tmp"'/php"; case "$*" in *list*) echo "hop:app-add x";; *) echo '"$secret"';; esac'
@@ -68,6 +75,42 @@ check "the settings stay private" "$([ "$(ls -l "$tmp/app/.env" | cut -c1-10)" =
 
 installed; printf 'HELINK_URL=http://localhost:18930\nHELINK_SSO_SECRET=%s\n' "$secret" >"$tmp/app/.env"; again
 check "a short .env with only the hub: works, on the usual port and folder" "$([ "$rc" = 0 ] && [ ! -e "$tmp/cloned" ] && has HELINK_URL=http://localhost:18930 && grep -q "(port 8080)" "$tmp/log" && grep -q "Data  *$tmp/app/data" "$tmp/log" && echo 1 || echo 0)"
+
+# the first install in an empty folder, started from a download, then twice again: for every way to run
+for how in foreground systemd docker; do
+  installed; rm -r "$tmp/app" "$tmp/store"; mkdir -p "$tmp/app" "$tmp/get"; rm -rf "$tmp/new"; cp "$root/install.sh" "$tmp/app/"
+  stub git 'case "$*" in *clone*) for d; do :; done; mkdir -p "$d/bin"; echo module x >"$d/go.mod"; printf "#!/bin/sh\nsleep 5\n" >"$d/bin/pixelhop"; chmod +x "$d/bin/pixelhop";; *) echo v1;; esac'
+  again --dir "$tmp/new" --run "$how" --port 18961 --name "Tom & Mia" --hub existing --hub-dir "$tmp/hub"
+  env="$tmp/new/.env"; port=127.0.0.1:18961; data="$tmp/new/data"
+  if [ "$how" = docker ]; then port=:8080; data=/data; fi
+  check "$how: first install in an empty folder" "$([ "$rc" = 0 ] && grep -qxF "PIXELHOP_ADDR=$port" "$env" && grep -qxF "PIXELHOP_DATA=$data" "$env" && grep -qxF "HELINK_SSO_SECRET=$secret" "$env" && echo 1 || echo 0)"
+  echo "the database" >"$tmp/new/data/pixelhop.db"
+  chown --reference="$tmp/new/data" "$tmp/new/data/pixelhop.db" 2>/dev/null || true   # the server owns what it makes
+  find "$tmp/new" -type f ! -path '*/bin/*' -exec cksum {} + | sort >"$tmp/before"
+  again --dir "$tmp/new" --run "$how" --port 18961 --name "Tom & Mia" --hub existing --hub-dir "$tmp/hub"
+  check "$how: again with the same answers changes nothing" "$([ "$rc" = 0 ] && find "$tmp/new" -type f ! -path '*/bin/*' -exec cksum {} + | sort | diff "$tmp/before" - >>"$tmp/log" && echo 1 || echo 0)"
+  again --dir "$tmp/new"
+  check "$how: again with -y alone changes nothing" "$([ "$rc" = 0 ] && find "$tmp/new" -type f ! -path '*/bin/*' -exec cksum {} + | sort | diff "$tmp/before" - >>"$tmp/log" && echo 1 || echo 0)"
+done
+
+# never an empty database next to the one that is there
+installed; mv "$tmp/store" "$tmp/away"; again
+check "the disk with the files is not connected: stops, makes nothing" "$([ "$rc" = 1 ] && [ ! -e "$tmp/store" ] && is grep -q 'on another disk' "$tmp/log" || echo 0)"
+mkdir "$tmp/store"; again
+check "only its empty mount point is there: stops" "$([ "$rc" = 1 ] && [ -z "$(ls -A "$tmp/store")" ] && is grep -q 'on another disk' "$tmp/log" || echo 0)"
+again --data "$tmp/store"
+check "an empty database when it is asked for" "$([ "$rc" = 0 ] && echo 1 || echo 0)"
+rm -rf "$tmp/away"
+installed; again --data "$tmp/elsewhere"
+check "--data to a folder without the database: stops" "$([ "$rc" = 1 ] && [ ! -e "$tmp/elsewhere" ] && has "PIXELHOP_DATA=$tmp/store" && is grep -q "database of this install is $tmp/store" "$tmp/log" || echo 0)"
+mv "$tmp/store" "$tmp/elsewhere"; again --data "$tmp/elsewhere"
+check "--data to where the files were moved: used from now on" "$([ "$rc" = 0 ] && has "PIXELHOP_DATA=$tmp/elsewhere" && echo 1 || echo 0)"; rm -rf "$tmp/elsewhere"
+installed; again --run docker
+check "from start.sh to docker: the same database and port" "$([ "$rc" = 0 ] && has PIXELHOP_ADDR=:8080 && has PIXELHOP_DATA=/data && grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" && is grep -q '127.0.0.1:18931:8080' "$tmp/app/compose.local.yml" || echo 0)"
+again --run foreground
+check "and back" "$([ "$rc" = 0 ] && has PIXELHOP_ADDR=127.0.0.1:18931 && has "PIXELHOP_DATA=$tmp/store" && [ ! -e "$tmp/app/compose.local.yml" ] && echo 1 || echo 0)"
+installed; printf 'services:\n    volumes:\n      - "files:/data"\n' >"$tmp/app/compose.local.yml"; sed -i.bak 's#^PIXELHOP_DATA=.*#PIXELHOP_DATA=/data#' "$tmp/app/.env"; again
+check "a docker volume of your own: stops instead of starting an empty one" "$([ "$rc" = 1 ] && [ ! -e "$tmp/app/data" ] && [ ! -e "$tmp/app/files" ] && echo 1 || echo 0)"
 
 for o in --port --hub-url; do
   installed; again "$o"

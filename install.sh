@@ -100,7 +100,7 @@ set_env() {
   fi; } >"$tmp" && mv -f "$tmp" "$f"; then return 0; fi
   rm -f "$tmp"; return 1
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$`\\]\)/\1/g'; }   # the reverse of set_env
+get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$`\\]\)/\1/g'; }   # the reverse of set_env
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -381,7 +381,8 @@ FREE="$(disk_free_mb "$SELF_DIR")"; [ "${FREE:-0}" -ge 700 ] 2>/dev/null && ok "
 hdr "A few questions (press Enter for the suggestion)"
 if [ -f "$SELF_DIR/go.mod" ] && [ -z "$DIR" ]; then DIR="$SELF_DIR"; fi
 ask DIR "Install into which folder?" "$HOME/pixelhop"
-case "$DIR" in "~"*) DIR="$HOME${DIR#\~}" ;; esac
+full() { case "$1" in "~"*) set -- "$HOME${1#\~}" "$2" ;; /*) ;; *) set -- "$2/${1#./}" "$2" ;; esac; case "$1" in ?*/) printf '%s' "${1%/}" ;; *) printf '%s' "$1" ;; esac; }
+DIR="$(full "$DIR" "$PWD")"
 # Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
 # container, and the file is in the folder that compose.local.yml mounts there. When that file names no folder,
 # /data/... is kept as it stands: it may be a real folder here, but when no database is in it, nobody can say that
@@ -399,18 +400,24 @@ find_db() {
 }
 # Run again over an install: what is there stays (name, port, files, hub, way to run) unless a flag says otherwise. A
 # new hub next to the old one would leave everybody without their account.
-OLD_PORT=''
+# A folder outside the install, or a link, can be on a disk that is not connected.
+away() { [ -L "$1" ] && return 0; case "$1/" in "$2"/*) return 1 ;; esac; return 0; }
+OLD_PORT=''; OLD_RUN=''; DATA_ASKED="$DATA"   # given with --data
 if [ -f "$DIR/.env" ]; then
   [ -n "$NAME" ] || NAME="$(get_env "$DIR/.env" PIXELHOP_SITE_NAME)"
   if [ -f "$DIR/compose.local.yml" ]; then
     OLD_PORT="$(sed -n 's#.*"127\.0\.0\.1:\([0-9]*\):8080".*#\1#p' "$DIR/compose.local.yml" | head -1)"
-    [ -n "$RUN" ] || RUN=docker
+    OLD_RUN=docker; [ -n "$RUN" ] || RUN=docker
   else
     OLD_PORT="$(get_env "$DIR/.env" PIXELHOP_ADDR)"; OLD_PORT="${OLD_PORT##*:}"
     if [ -z "$RUN" ] && [ -f "$DIR/deploy/generated/pixelhop.service" ]; then RUN=systemd; fi
   fi
   OLD_PORT="${OLD_PORT:-8080}"; [ -n "$PORT" ] || PORT="$OLD_PORT"
-  if [ -z "$DATA" ]; then find_db "$DIR"; if [ "$DB_UNSURE" = 0 ]; then DATA="$(dirname "$FOUND_DB")"; fi; fi
+  find_db "$DIR"; OLD_DB="$FOUND_DB"
+  if [ -z "$DATA" ]; then
+    if [ "$DB_UNSURE" = 0 ] || [ -f "$OLD_DB" ]; then DATA="$(dirname "$OLD_DB")"
+    else die "The .env says the database is $OLD_DB. That is a path inside a container, and compose.local.yml does not say which folder it is on this computer. Name that folder: --data FOLDER"; fi
+  fi
   OLD_HUB="$(get_env "$DIR/.env" HELINK_URL)"
   if [ -n "$OLD_HUB" ] && [ -z "$HUB$HUB_DIR$HUB_URL" ]; then
     HUB=existing; HUB_DIR="$(get_env "$DIR/.env" HOP_HUB_DIR)"
@@ -429,6 +436,14 @@ if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PIXELHOP
 ask URL "Public address of PixelHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
 URL="${URL%/}"
 ask DATA "Where should the database and files live?" "$DIR/data"
+DATA="$(full "$DATA" "$DIR")"
+# An empty database next to the one that is there would look as if everything was lost.
+if [ -f "$DIR/.env" ] && [ ! -f "$DATA/pixelhop.db" ]; then
+  if [ -f "$OLD_DB" ]; then die "The database of this install is $OLD_DB, and there is none in $DATA. Stop PixelHop and move everything in $(dirname "$OLD_DB") there first, or leave out --data."; fi
+  if [ -z "$DATA_ASKED" ] && { away "$DATA" "$DIR" || { [ "$OLD_RUN" = docker ] && [ ! -d "$DATA" ]; }; }; then
+    die "There is no database at $DATA/pixelhop.db, where this install keeps it. Is that folder on another disk? Then connect it and run this again. To start with an empty database: --data $DATA"
+  fi
+fi
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
 # Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
@@ -482,7 +497,10 @@ if [ -f .env ] && [ "$DRY" = 0 ]; then
   if confirm ".env already exists. Keep it?" y; then KEEP_ENV=1; else cp .env ".env.backup-$(date +%Y%m%d%H%M%S)"; KEEP_ENV=0; ok "Old .env saved next to it"; fi
 else KEEP_ENV=0; fi
 if [ "$KEEP_ENV" = 1 ]; then   # the hub has just been told this port and address
-  if [ "$RUN" != docker ] && [ "$OLD_PORT" != "$PORT" ]; then OLD_ADDR="$(get_env .env PIXELHOP_ADDR)"; OLD_ADDR="${OLD_ADDR:-127.0.0.1:}"; set_env .env PIXELHOP_ADDR "${OLD_ADDR%:*}:$PORT"; fi
+  if [ "$RUN" = docker ]; then set_env .env PIXELHOP_ADDR ":8080"; set_env .env PIXELHOP_DATA /data
+  elif [ "$OLD_RUN" = docker ]; then set_env .env PIXELHOP_ADDR "127.0.0.1:$PORT"; set_env .env PIXELHOP_DATA "$DATA"
+  elif [ "$OLD_PORT" != "$PORT" ]; then OLD_ADDR="$(get_env .env PIXELHOP_ADDR)"; OLD_ADDR="${OLD_ADDR:-127.0.0.1:}"; set_env .env PIXELHOP_ADDR "${OLD_ADDR%:*}:$PORT"; fi
+  if [ "$RUN" != docker ] && [ "$DATA" != "$(dirname "$OLD_DB")" ]; then set_env .env PIXELHOP_DATA "$DATA"; fi
   set_env .env PIXELHOP_BASE_URL "$URL"; set_env .env PIXELHOP_SITE_NAME "$NAME"
 fi
 if [ "$KEEP_ENV" = 0 ] && [ "$DRY" = 0 ]; then
@@ -539,6 +557,9 @@ services:
       - "$DATA:/data"
 COMPOSE
     ok "Wrote compose.local.yml"
+  elif [ -f compose.local.yml ]; then   # it would say that this install runs in docker
+    mv compose.local.yml compose.local.yml.old
+    warn "This install ran in docker until now. Stop that first:  docker compose -f compose.local.yml.old down"
   fi
   if [ "$RUN" = systemd ]; then
     mkdir -p deploy/generated
@@ -547,6 +568,7 @@ COMPOSE
 Description=PixelHop
 After=network-online.target
 Wants=network-online.target
+RequiresMountsFor="$DATA"
 StartLimitIntervalSec=0
 
 [Service]

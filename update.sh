@@ -90,7 +90,7 @@ set_env() {
   fi; } >"$tmp" && mv -f "$tmp" "$f"; then return 0; fi
   rm -f "$tmp"; return 1
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$`\\]\)/\1/g'; }   # the reverse of set_env
+get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$`\\]\)/\1/g'; }   # the reverse of set_env
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -231,14 +231,17 @@ find_db() {
   esac
   case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
 }
+# A folder outside the install, or a link, can be on a disk that is not connected.
+away() { [ -L "$1" ] && return 0; case "$1/" in "$2"/*) return 1 ;; esac; return 0; }
 # Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
-no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
+no_db_yet() { [ "$DB_UNSURE" = 0 ] && ! away "$(dirname "$1")" "$SELF_DIR" && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
 find_db "$SELF_DIR"; DBF="$FOUND_DB"
 if [ "$DRY" = 1 ]; then say "   (dry run) copy $DBF to backups/"
 elif [ -f "$DBF" ]; then backup_db "$DBF"
 elif no_db_yet "$DBF"; then say "   No database at $DBF yet, so there is nothing to copy."
 elif [ "$DB_UNSURE" = 1 ]; then no_backup "The .env says the database is $DBF, but it is not there. If that is a path inside a container, compose.local.yml does not say which folder it is on this computer."
-else no_backup "The database $DBF cannot be reached from this account."
+elif [ -d "$(dirname "$DBF")" ] && [ -x "$(dirname "$DBF")" ]; then no_backup "There is no database at $DBF, where this install keeps it. If that folder is on another disk, connect it first."
+else no_backup "The database $DBF cannot be reached from this account, or its disk is not connected."
 fi
 
 git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Run:  git checkout main  and try again."
