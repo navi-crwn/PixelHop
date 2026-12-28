@@ -53,6 +53,9 @@ func (a *App) imageJSON(im *db.Image) map[string]any {
 	if im.ExpiresAt > 0 {
 		m["expires_at"] = im.ExpiresAt
 	}
+	if im.Hidden { // only its owner gets to read this
+		m["hidden"], m["hidden_reason"] = true, im.HiddenReason
+	}
 	if im.AlbumID.Valid {
 		m["album_url"] = a.albumURL(im.AlbumID.String)
 	}

@@ -971,10 +971,15 @@ func (a *App) hopContentAction(w http.ResponseWriter, r *http.Request) {
 		case "mark_sensitive":
 			err = a.db.SetAlbumWarning(ctx, al.ID, "sensitive", q.Reason)
 		case "delete", "takedown":
-			ims, _, _ := a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Limit: 200})
-			for _, im := range ims {
-				if err = a.removeImage(ctx, im); err != nil {
+			for err == nil { // the query lists 200 at a time
+				var ims []*db.Image
+				if ims, _, err = a.db.Images(ctx, db.ImageQuery{AlbumID: al.ID, Limit: 200}); len(ims) == 0 {
 					break
+				}
+				for _, im := range ims {
+					if err = a.removeImage(ctx, im); err != nil {
+						break
+					}
 				}
 			}
 			if err == nil {

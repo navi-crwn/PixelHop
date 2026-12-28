@@ -235,7 +235,7 @@ curl -H "Authorization: Bearer YOUR_KEY" -F "file=@holiday.jpg" https://pixel.he
 |---|---|
 | `POST /api/v1/upload` | Upload files (`file`, repeatable) or links (`url`). Options: `expire` (`10m`, `1h`, `1d`, `7d`, `30d`, `90d`), `slug` (`0` keeps the file name out of the link), `title`, `alt`, `album_id`, `album` (`force` or `0`), `listed`, `content_warning` (`sensitive` or `adult`), `warning_reason` |
 | `POST /api/v1/uploads`, `PUT /api/v1/uploads/{id}`, `POST /api/v1/uploads/{id}/finish` | Upload a big file in 8 MB pieces |
-| `GET /api/v1/images` | Your images (`page`, `limit`, `q`, `sort`) |
+| `GET /api/v1/images` | Your images (`page`, `limit`, `q`, `sort`, `kind`, `not_album`) |
 | `GET`, `PATCH`, `DELETE /api/v1/images/{id}` | Read, change or delete one. `PATCH` takes `title`, `alt`, `listed`, `visibility` (`unlisted`, `private`, or `password` with `password`), `tags`, `content_warning` and `warning_reason`. `DELETE` moves your own file to the trash (again: nothing changes); add `?permanent=1` to remove it for good |
 | `POST /api/v1/images/{id}/restore` | Bring a file back from the trash |
 | `GET /api/v1/images/{id}/stats` | Views per day and referring sites |

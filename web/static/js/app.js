@@ -1046,7 +1046,7 @@
             c.addEventListener('change', function () { if (c.checked) root.picked[im.id] = true; else delete root.picked[im.id]; root.dispatchEvent(new Event('picked')); });
             it.appendChild(c);
           }
-          var img = document.createElement('img'); img.src = im.thumb_url; img.alt = ''; img.loading = 'lazy'; img.style.background = im.color || '';
+          var img = document.createElement('img'); if (!im.hidden) img.src = im.thumb_url; img.alt = ''; img.loading = 'lazy'; img.style.background = im.color || '';
           var name = document.createElement('span'); name.textContent = im.title || im.filename || im.id;
           it.appendChild(img); it.appendChild(name); grid.appendChild(it);
         });

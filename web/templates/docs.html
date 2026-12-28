@@ -113,7 +113,7 @@
       <section id="list">
         <h2>List your images</h2>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/images?page=1&amp;limit=50&amp;q=&amp;sort=new</div>
-        <p><code>sort</code> is <code>new</code>, <code>old</code>, <code>views</code> or <code>size</code>. The answer has <code>images</code>, <code>total</code>, <code>page</code> and <code>limit</code>.</p>
+        <p><code>sort</code> is <code>new</code>, <code>old</code>, <code>views</code> or <code>size</code>. <code>kind</code> is <code>image</code>, <code>video</code> or <code>pdf</code>, and <code>not_album</code> leaves out the files of one album. The answer has <code>images</code>, <code>total</code>, <code>page</code> and <code>limit</code>. A file the moderators removed has <code>"hidden": true</code>, and one whose warning a moderator set has <code>"content_warning_locked": true</code>: you can't change that warning.</p>
       </section>
 
       <section id="image">

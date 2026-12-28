@@ -476,11 +476,13 @@ func (d *DB) UpdateAlbum(ctx context.Context, a *Album) error {
 	return err
 }
 
-// Albums lists someone's albums, newest first, with how many images each has.
+// Albums lists someone's albums, newest first, with how many files each has (as My files counts them: not the
+// ones in the trash) and a cover that can be shown: the chosen one, or else the first file not hidden.
 func (d *DB) Albums(ctx context.Context, userID int64) ([]AlbumRow, error) {
-	rows, err := d.QueryContext(ctx, `SELECT a.id, a.title, a.cover_id, a.created_at, COUNT(i.id),
-		COALESCE((SELECT id FROM images WHERE album_id=a.id ORDER BY position, created_at LIMIT 1), '')
-		FROM albums a LEFT JOIN images i ON i.album_id=a.id WHERE a.user_id=? GROUP BY a.id ORDER BY a.created_at DESC`, userID)
+	rows, err := d.QueryContext(ctx, `SELECT a.id, a.title,
+		COALESCE((SELECT id FROM images WHERE id=a.cover_id AND album_id=a.id AND hidden=0), ''), a.created_at, COUNT(i.id),
+		COALESCE((SELECT id FROM images WHERE album_id=a.id AND hidden=0 ORDER BY position, created_at LIMIT 1), '')
+		FROM albums a LEFT JOIN images i ON i.album_id=a.id AND i.deleted_at=0 WHERE a.user_id=? GROUP BY a.id ORDER BY a.created_at DESC`, userID)
 	if err != nil {
 		return nil, err
 	}

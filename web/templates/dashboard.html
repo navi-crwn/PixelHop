@@ -198,7 +198,7 @@
         {{range $d.Images}}
         <tr class="tile" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}">
           <td class="w-chk"><input class="tick" type="checkbox" value="{{.ID}}" data-kind="{{.Kind}}" aria-label="{{$.L.T "dash.select_title" "title" .Title}}"></td>
-          <td class="w-thumb"><a href="/{{.ID}}" tabindex="-1"><img src="{{thumb .}}" alt="" loading="lazy" width="40" height="40" style="background:{{.Color}}"></a></td>
+          <td class="w-thumb"><a href="/{{.ID}}" tabindex="-1">{{if .Hidden}}<span style="display:block;width:40px;height:40px;border-radius:6px;background:{{.Color}}"></span>{{else}}<img src="{{thumb .}}" alt="" loading="lazy" width="40" height="40" style="background:{{.Color}}">{{end}}</a></td>
           <td class="name"><a href="/{{.ID}}" title="{{.OrigName}}">{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</a>{{if .OrigName}}<small class="muted">{{.OrigName}}</small>{{end}}{{with .TagList}}<span class="tile-tags" aria-label="{{$.L.T "view.tags"}}">{{range .}}<a class="tag-chip" href="{{$d.URL "tag" .}}">{{.}}</a>{{end}}</span>{{end}}</td>
           <td class="num nw">{{bytes .Size}}</td>
           <td class="num nw">{{if .Width}}{{dims .Width .Height}}{{else}}—{{end}}</td>
@@ -217,7 +217,7 @@
     <div class="gallery{{if eq $d.Lib.View "large"}} large{{else if eq $d.Lib.View "small"}} small{{end}}" id="my-gallery" data-view="{{$d.Lib.View}}" {{if not $d.Images}}hidden{{end}}>
       {{range $d.Images}}
       <div class="tile" style="background:{{.Color}}" data-id="{{.ID}}" data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" title="{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}} · {{bytes .Size}}{{if .Width}} · {{dims .Width .Height}}{{end}} · {{date .CreatedAt}}">
-        <a href="/{{.ID}}"><img src="{{thumb .}}" alt="{{.Title}}" loading="lazy"></a>
+        <a href="/{{.ID}}"{{if .Hidden}} aria-label="{{.Title}}"{{end}}>{{if not .Hidden}}<img src="{{thumb .}}" alt="{{.Title}}" loading="lazy">{{end}}</a>
         {{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}
         {{if .ExpiresAt}}<span class="pill warn badge"><svg width="11" height="11"><use href="#i-clock"/></svg>{{$.L.Until .ExpiresAt}}</span>{{end}}
         {{if .Hidden}}<span class="pill bad badge">{{$.L.T "dash.hidden"}}</span>{{end}}
