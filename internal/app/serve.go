@@ -583,7 +583,7 @@ func albumDesc(n int, by *owner, site string) string {
 // fileAllowed stops private and password-protected files for visitors who
 // may not see them (404 for private, 403 for "needs a password").
 func (a *App) fileAllowed(w http.ResponseWriter, r *http.Request, im *db.Image) bool {
-	if im.UserID.Valid && a.hotlinkRefused(w, r, im.UserID.Int64) {
+	if im.UserID.Valid && a.hotlinkRefused(w, r, im.UserID.Int64, false) {
 		http.Error(w, a.tr(r, "The owner does not allow this image to be shown on other websites."), http.StatusForbidden)
 		return false
 	}

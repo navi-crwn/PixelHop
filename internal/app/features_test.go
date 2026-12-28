@@ -290,9 +290,12 @@ func TestOwnerCanBlockHotlinking(t *testing.T) {
 	a, h := ssoApp(t)
 	u, key := member(t, a, "hot@example.com")
 	id := upload(t, h, key, 1)[0]
-	get := func(referer string) int {
+	get := func(referer string, headers ...string) int {
 		req := httptest.NewRequest("GET", "/i/"+id+".png", nil)
 		req.Host = "p.example.com"
+		for i := 0; i < len(headers); i += 2 {
+			req.Header.Set(headers[i], headers[i+1])
+		}
 		if referer != "" {
 			req.Header.Set("Referer", referer)
 		}
@@ -309,6 +312,22 @@ func TestOwnerCanBlockHotlinking(t *testing.T) {
 	a.hotlinks.set(u.ID, true)
 	if get("https://forum.example.org/thread/1") != http.StatusForbidden {
 		t.Fatal("another website must not show the image")
+	}
+	forum, html := "https://forum.example.org/thread/1", "text/html,application/xhtml+xml,*/*;q=0.8"
+	for _, c := range []struct {
+		what    string
+		want    int
+		headers []string
+	}{
+		{"a followed link", 200, []string{"Sec-Fetch-Dest", "document", "Accept", html}},
+		{"a followed link, site without https", 200, []string{"Accept", html}},
+		{"a picture in a page", 403, []string{"Sec-Fetch-Dest", "image", "Accept", "image/avif,image/webp,*/*;q=0.8"}},
+		{"a picture in a page, site without https", 403, []string{"Accept", "image/avif,image/webp,*/*;q=0.8"}},
+		{"a frame", 403, []string{"Sec-Fetch-Dest", "iframe", "Accept", html}},
+	} {
+		if got := get(forum, c.headers...); got != c.want {
+			t.Errorf("%s from another website: %d, want %d", c.what, got, c.want)
+		}
 	}
 	if get("") != 200 {
 		t.Fatal("a direct visit (no Referer) must still work")
@@ -472,6 +491,7 @@ func TestAlbumEmbed(t *testing.T) {
 	req := httptest.NewRequest("GET", "/a/"+al.ID+"/embed", nil)
 	req.Host = "p.example.com"
 	req.Header.Set("Referer", "https://forum.example.org/")
+	req.Header.Set("Accept", "text/html,*/*;q=0.8")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if body := rec.Body.String(); rec.Code != 200 || strings.Contains(body, "<img") || !strings.Contains(body, "/a/"+al.ID) {

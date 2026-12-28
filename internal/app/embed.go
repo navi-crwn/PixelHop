@@ -48,7 +48,7 @@ func (a *App) albumEmbed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// An owner who does not let other sites show their images gets a frame with only the link to the album.
-	refused := al.UserID.Valid && a.hotlinkRefused(w, r, al.UserID.Int64)
+	refused := al.UserID.Valid && a.hotlinkRefused(w, r, al.UserID.Int64, true)
 	ims, _, _ := a.db.Images(r.Context(), db.ImageQuery{AlbumID: id, Sort: "album", Limit: embedMax})
 	var list []embedImage
 	now := time.Now().Unix()
