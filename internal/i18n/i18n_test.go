@@ -140,3 +140,24 @@ func TestHomepageTemplateKeys(t *testing.T) {
 		}
 	}
 }
+
+// The app speaks to people informally: "kamu" in Indonesian, "du" in German. Only the legal pages may be formal, and
+// then from start to end.
+func TestFormOfAddress(t *testing.T) {
+	anda, kamu := regexp.MustCompile(`(?i)\banda\b`), regexp.MustCompile(`(?i)\bkamu\b`)
+	for k, v := range raw(t, "id") {
+		if strings.HasPrefix(k, "legal.") {
+			if kamu.MatchString(v) {
+				t.Errorf("id: %q says kamu on a legal page: %q", k, v)
+			}
+		} else if anda.MatchString(v) {
+			t.Errorf("id: %q says Anda: %q", k, v)
+		}
+	}
+	formal := regexp.MustCompile(`\b(Ihnen|Ihrem|Ihren|Ihrer|Ihres)\b`)
+	for k, v := range raw(t, "de") {
+		if formal.MatchString(v) {
+			t.Errorf("de: %q is formal: %q", k, v)
+		}
+	}
+}

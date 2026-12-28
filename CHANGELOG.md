@@ -23,6 +23,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Command line, pixelhop login.** It accepts keys from HOP ID, and keys that can only upload. Before, an upload-only key was refused although pushing files with it worked.
 - **Uploading the same file again.** You get the old link only when the new upload asks for the same things. With another expiry, album, content warning or profile setting, or when the old one is private or has a password, the file gets a new link. Before, "Delete after 1 hour" on a file you already had gave you the old link, which never expired.
 - **API, deleting a file twice.** Deleting a file that is already in the trash now changes nothing and answers 200, so a script that repeats a call does not lose it. Before, the second call removed the file for good. Add permanent=1 to do that.
+- **All pages in Indonesian.** Every page, message and help text now says "kamu". Before, some said "Anda" and some "kamu", at times on the same page. The legal page stays formal.
 
 ### Fixed
 

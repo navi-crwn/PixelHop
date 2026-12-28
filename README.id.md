@@ -208,7 +208,7 @@ Rahasia HEL.ink juga bisa bernama `HOP_SSO_SECRET_PIXELHOP` atau `HOP_SSO_SECRET
 
 Tekan `?` di halaman mana pun untuk melihat pintasan keyboard.
 
-**ShareX.** Buka Pengaturan, Kunci API, lalu buat kunci. Jika kamu punya HOP ID, tombolnya membuka HOP ID: tempel kunci dari sana di bagian Konfigurasi ShareX dengan kunci Anda, lalu tekan Unduh. Tanpa HOP ID, tekan Unduh konfigurasi ShareX dengan kunci ini. Setelah itu buka filenya.
+**ShareX.** Buka Pengaturan, Kunci API, lalu buat kunci. Jika kamu punya HOP ID, tombolnya membuka HOP ID: tempel kunci dari sana di bagian Konfigurasi ShareX dengan kuncimu, lalu tekan Unduh. Tanpa HOP ID, tekan Unduh konfigurasi ShareX dengan kunci ini. Setelah itu buka filenya.
 
 **Baris perintah.** Program `pixelhop` yang sama mengunggah ke server PixelHop mana pun. `pixelhop login` menyimpan alamat dan kunci di `~/.config/pixelhop/client.json`; `PIXELHOP_SERVER` dan `PIXELHOP_KEY` menimpanya.
 
