@@ -170,6 +170,10 @@ main { flex: 1; padding: 28px 0 64px; }
   .nav-links a { padding: 10px 12px; }
   .burger { display: inline-grid; }
 }
+/* On a phone the buttons need the room: without this rule they lie over the name. The mark stays, and the name is still read out. */
+@media (max-width: 520px) {
+  .nav .brand .hop-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .announce { background: color-mix(in srgb, var(--violet) 18%, var(--bg)); border-bottom: 1px solid var(--line); text-align: center; padding: 8px 16px; font-size: .9rem; }
 
 /* ---------- buttons & forms ---------- */
@@ -258,6 +262,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16
   .hero-grid { grid-template-columns: minmax(0, 1fr); }
   .drop-in { padding-left: 16px; padding-right: 16px; }
 }
+/* On a narrow phone the long labels (German, French, Russian) need a second row. */
+@media (max-width: 380px) { .drop .btn-row { flex-wrap: wrap; } }
 @media (min-width: 961px) {
   .hero-grid.has-results { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hero-grid.has-results .results { position: sticky; top: 84px; max-height: calc(100vh - 110px); overflow: auto; }
