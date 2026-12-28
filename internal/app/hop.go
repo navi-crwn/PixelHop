@@ -266,6 +266,17 @@ var hopSettingSchema = []map[string]any{
 	{"key": "seo_description", "type": "string", "description": "Description of the home page for search engines", "restart_required": false},
 }
 
+// hopActions are the actions PixelHop carries out for the control center, which offers only what the manifest names.
+// The manifest and the item pages take their lists from here. "ban_until" is no action of its own: it says that a ban
+// can have an end (params.expires_at).
+var hopActions = map[string][]string{
+	"user":   {"suspend", "lock", "activate", "revoke_sessions", "revoke_keys", "set_quota", "warn", "purge"},
+	"report": {"dismiss", "resolve", "delete"},
+	"image":  {"hide", "unhide", "delete", "takedown", "ban_ip", "transfer", "mark_nsfw", "mark_sensitive", "unmark_nsfw"},
+	"album":  {"delete", "transfer", "mark_nsfw", "mark_sensitive", "unmark_nsfw"},
+	"ip":     {"ban", "unban", "ban_until"},
+}
+
 func (a *App) hopManifest(w http.ResponseWriter, r *http.Request) {
 	caps := []string{"admin_api", "events", "account_api", "metrics"}
 	if a.cfg.StoreClientsConfigured() {
@@ -275,15 +286,16 @@ func (a *App) hopManifest(w http.ResponseWriter, r *http.Request) {
 		"app": "pixelhop", "name": a.cfg.SiteName, "icon": "image", "base_url": a.cfg.BaseURL, "version": Version,
 		"capabilities": caps,
 		"content_types": []map[string]any{
-			{"type": "image", "label": "Images", "actions": []string{"hide", "unhide", "delete", "ban_ip", "transfer"}},
-			{"type": "album", "label": "Albums", "actions": []string{"delete", "transfer"}},
+			{"type": "image", "label": "Images", "actions": hopActions["image"]},
+			{"type": "album", "label": "Albums", "actions": hopActions["album"]},
 		},
 		"settings_schema": hopSettingSchema,
 		"extensions":      []string{"ip"},
 		"actions": map[string]any{
-			"user":    []string{"suspend", "lock", "activate", "revoke_sessions", "revoke_keys", "set_quota", "warn", "purge"},
-			"report":  []string{"dismiss", "resolve", "delete"},
-			"content": []string{"hide", "unhide", "delete", "ban_ip", "transfer"},
+			"user":    hopActions["user"],
+			"report":  hopActions["report"],
+			"content": hopActions["image"],
+			"ip":      hopActions["ip"],
 		},
 	})
 }
@@ -874,7 +886,7 @@ func (a *App) hopContentDetail(w http.ResponseWriter, r *http.Request) {
 		row["backend"] = im.Backend
 		row["stripped"] = im.Stripped
 		row["last_viewed"] = isoTime(im.LastViewed)
-		row["actions"] = []string{"hide", "unhide", "delete", "ban_ip", "transfer", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+		row["actions"] = hopActions["image"]
 		hopOK(w, row)
 	case "album":
 		al, err := a.db.Album(ctx, id)
@@ -897,7 +909,7 @@ func (a *App) hopContentDetail(w http.ResponseWriter, r *http.Request) {
 		}
 		row := a.hopAlbumRow(ctx, db.HopAlbum{Album: *al, Count: total, Bytes: bytes})
 		row["images"] = list
-		row["actions"] = []string{"delete", "transfer", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+		row["actions"] = hopActions["album"]
 		hopOK(w, row)
 	default:
 		hopFail(w, http.StatusBadRequest, "bad_type", "type must be image or album.")

@@ -58,7 +58,7 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.
 - **"pixelhop help".** It now also lists the commands login and push.
 - **Running PixelHop with systemd.** The service starts again after two seconds however often it stopped, and a video converter that runs out of memory no longer takes the site down. If you copied deploy/pixelhop.service by hand, copy it again.
-- **IP bans from Imperium.** A ban with an end date now ends on that date, and the list shows it. Before, PixelHop ignored the date and the address stayed blocked until somebody lifted the ban. A date that is not in the future is refused.
+- **IP bans from Imperium.** A ban with an end date now ends on that date, and the list shows it. Before, PixelHop ignored the date and the address stayed blocked until somebody lifted the ban. A date that is not in the future is refused. PixelHop now also tells the control center that it knows end dates, so the form asks for one, and names the content warnings and "Take down" among what it can do.
 - **IP bans.** A visitor who cut the connection at the wrong moment could switch off every ban for up to 30 seconds. Bans now stay on.
 - **Suspended accounts.** When HOP ID lifts a suspension and that message gets lost, signing in now repairs it. Messages that arrive late or in the wrong order no longer undo newer ones, and a database error no longer makes PixelHop miss one.
 - **Signing in with an e-mail address someone else used before.** You now get your own new account. Before, you were refused when the earlier owner's change of address had not reached PixelHop. Their files stay with them.
