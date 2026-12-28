@@ -217,8 +217,12 @@ func (d *DB) Images(ctx context.Context, q ImageQuery) ([]*Image, int, error) {
 	if s := strings.TrimSpace(q.Search); s != "" {
 		// ESCAPE makes the \% and \_ below literal: without it a search for "my_file" matched "myXfile" too.
 		where = append(where, `(id LIKE ? ESCAPE '\' OR title LIKE ? ESCAPE '\' OR orig_name LIKE ? ESCAPE '\' OR tags LIKE ? ESCAPE '\')`)
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
-		args = append(args, like, like, like, like)
+		esc := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
+		like, tagLike := "%"+esc.Replace(s)+"%", "%"+esc.Replace(s)+"%"
+		if t := strings.TrimRight(s, "-"); t != "" {
+			tagLike = "%" + esc.Replace(t) + "%" // no tag ends in a dash, but one copied from an old list may
+		}
+		args = append(args, like, like, like, tagLike)
 	}
 	w := ""
 	if len(where) > 0 {

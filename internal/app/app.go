@@ -79,6 +79,9 @@ func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 	}
 
 	a.backfillUsernames(context.Background())
+	if err := d.TidyTags(context.Background()); err != nil {
+		return nil, fmt.Errorf("tidy tags: %w", err)
+	}
 	if a.pages, err = loadPages(a); err != nil {
 		return nil, err
 	}
