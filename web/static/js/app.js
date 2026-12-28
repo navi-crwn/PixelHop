@@ -587,7 +587,7 @@
     function fail(r, msg) {
       r.el.classList.add('err');
       if (r.bar.parentNode) r.bar.parentNode.remove();
-      var e = document.createElement('div'); e.className = 'small'; e.style.color = 'var(--red)'; e.textContent = msg;
+      var e = document.createElement('div'); e.className = 'small up-err'; e.style.color = 'var(--red)'; e.textContent = msg;
       r.meta.appendChild(e);
       settle(r);
     }
@@ -744,13 +744,39 @@
           fd.append('warning_reason', $('#upload-warning-reason').value);
           fd.append('slug', $('#slug').checked ? '1' : '0');
           if (albumId) fd.append('album_id', albumId);
-          return fetch('/api/v1/uploads/' + start.id + '/finish', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (x) { return x.json(); });
+          // The server has the whole file now. When it cannot store it at this moment (or the line breaks), only
+          // this last step is done again, a few times by itself and then with a button.
+          function finish(n) {
+            return fetch('/api/v1/uploads/' + start.id + '/finish', { method: 'POST', body: fd, headers: { Accept: 'application/json' } }).then(function (x) {
+              return x.json().catch(function () { return {}; }).then(function (j) {
+                if (j.success) return j.data;
+                var err = new Error(j.error || T('The server answered {status}. Try again in a moment.', { status: x.status }));
+                err.again = x.status >= 500; throw err;
+              });
+            }, function () { var err = new Error(T('Network error')); err.again = true; throw err; }).catch(function (e) {
+              if (!e.again) throw e;
+              if (n >= 5) { e.finish = finish; throw e; }
+              r.name.textContent = f.name + ' · ' + e.message;
+              return new Promise(function (ok) { setTimeout(ok, 2000 * n); }).then(function () { return finish(n + 1); });
+            });
+          }
+          return finish(1);
         });
-      }).then(function (j) {
-        if (!j.success) throw new Error(j.error || T('Upload failed'));
-        done(r, j.data);
+      }).then(function (im) {
+        done(r, im);
         job.done = true; upTick();
-      }).catch(function (e) { fail(r, e.message || T('Upload failed')); job.done = true; upTick(); });
+      }).catch(function (e) {
+        r.name.textContent = f.name;
+        fail(r, e.message || T('Upload failed')); job.done = true; upTick();
+        if (!e.finish) return;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = T('upload.try_again');
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          e.finish(5).then(function (im) { r.el.classList.remove('err'); $('.up-err', r.meta).remove(); done(r, im); },
+            function (e2) { b.disabled = !e2.finish; toast(e2.message, true); });
+        });
+        r.act.appendChild(b);
+      });
     }
   }
 

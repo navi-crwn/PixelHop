@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -60,7 +61,7 @@ type App struct {
 
 func New(cfg *config.Config, d *db.DB, log *slog.Logger) (*App, error) {
 	a := &App{cfg: cfg, db: d, log: log, limits: newLimiter(), views: newSeen(time.Hour),
-		mediaQueue: make(chan string, 256), chunks: newChunkStore(), started: time.Now()}
+		mediaQueue: make(chan string, 256), chunks: openChunks(filepath.Join(cfg.DataDir, "uploads")), started: time.Now()}
 	a.space = diskSpace
 	if cfg.SSOEnabled() {
 		a.hubUp = newHubProbe(cfg.HelinkURL).Up

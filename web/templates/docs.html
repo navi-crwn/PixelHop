@@ -82,7 +82,7 @@
         <div class="endpoint"><span class="method patch">PUT</span>/api/v1/uploads/{id}?offset=N</div>
         <p>The raw bytes from <code>N</code>, at most <code>chunk_size</code>. If the offset is wrong you get <code>409</code> with <code>"received"</code>: continue from there.</p>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/uploads/{id}/finish</div>
-        <p>Optional form fields <code>expire</code>, <code>album_id</code>, <code>slug</code>. Answers with the file, like an upload.</p>
+        <p>Optional form fields <code>expire</code>, <code>album_id</code>, <code>slug</code>. Answers with the file, like an upload. After a <code>5xx</code> answer or a broken connection, call it again: the pieces are kept for 6 hours, also when the server restarts, and a file that was stored already gives the same answer.</p>
       </section>
 
       <section id="phone">
