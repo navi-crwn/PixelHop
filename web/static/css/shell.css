@@ -26,7 +26,6 @@
 .pal-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; padding: 6px 4px; border: 1px solid var(--line-2); border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: .72rem; cursor: pointer; }
 .pal-row button:hover { color: var(--text); background: var(--panel-2); }
 .pal-row button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
-.pal-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pal-row i { width: 18px; height: 18px; border-radius: 50%; flex: none; }
 .pal-row span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-classic { background: linear-gradient(135deg, #a3e635, #22d3ee, #8b5cf6); }
@@ -53,8 +52,8 @@
 .shell-scrim { position: fixed; inset: 0; z-index: 55; background: rgba(2, 6, 23, .55); }
 @media (max-width: 1023px) {
   .shell { --side: 0px; }
-  .shell-side { width: min(300px, calc(100vw - 24px)); transform: translateX(calc(-100% - 24px)); }
-  .shell.open .shell-side { transform: none; }
+  .shell-side { width: min(300px, calc(100vw - 24px)); transform: translateX(calc(-100% - 24px)); visibility: hidden; transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility .28s; } /* hidden: the keyboard must not walk through a closed menu */
+  .shell.open .shell-side { transform: none; visibility: visible; }
   .shell-burger { display: inline-grid; }
   .shell-body { margin-inline-start: 0; }
   .shell-tools .btn.primary span { display: none; }
@@ -64,4 +63,4 @@
 /* The studio inside the dashboard frame has 264px less room than the public page, so its three columns
    (tools, canvas, settings) give way to one column sooner and trim their side columns before that. */
 @media (min-width: 1360px) { .shell .studio { grid-template-columns: 220px minmax(0, 1fr) 270px; } }
-@media (max-width: 1359px) { .shell .studio { grid-template-columns: 1fr; } }
+@media (max-width: 1359px) { .shell .studio { grid-template-columns: 1fr; } .shell .tool-list { position: static; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }

@@ -68,11 +68,11 @@
           <tr><td><code>content_warning</code></td><td>{{.L.H "docs.f_warning"}}</td></tr>
           <tr><td><code>warning_reason</code></td><td>{{.L.T "docs.f_reason"}}</td></tr>
         </table>
-<pre><code>curl -H "Authorization: Bearer YOUR_KEY" \
+<pre tabindex="0"><code>curl -H "Authorization: Bearer YOUR_KEY" \
      -F "file=@holiday.jpg" \
      {{.Base}}/api/v1/upload</code></pre>
         <p>{{.L.T "docs.answer"}}</p>
-<pre><code>{
+<pre tabindex="0"><code>{
   "success": true,
   "data": {
     "id": "holiday-x7Kp2Q",
@@ -125,11 +125,11 @@
         <h2>{{.L.T "docs.image_h"}}</h2>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/images/{id}</div>
         <div class="endpoint"><span class="method patch">PATCH</span>/api/v1/images/{id}</div>
-<pre><code>{"title": "New name", "alt": "A beach at dusk", "tags": ["beach", "2026"],
+<pre tabindex="0"><code>{"title": "New name", "alt": "A beach at dusk", "tags": ["beach", "2026"],
  "listed": true, "content_warning": "sensitive", "warning_reason": "Blood"}</code></pre>
         <p>{{.L.H "docs.image_patch"}}</p>
         <div class="endpoint"><span class="method del">DELETE</span>/api/v1/images/{id}</div>
-<pre><code>curl -X DELETE -H "Authorization: Bearer YOUR_KEY" {{.Base}}/api/v1/images/holiday-x7Kp2Q</code></pre>
+<pre tabindex="0"><code>curl -X DELETE -H "Authorization: Bearer YOUR_KEY" {{.Base}}/api/v1/images/holiday-x7Kp2Q</code></pre>
         <p>{{.L.H "docs.image_del" "days" .Data.TrashDays}}</p>
         <div class="endpoint"><span class="method post">POST</span>/api/v1/images/{id}/restore</div>
         <p>{{.L.H "docs.image_restore"}}</p>
@@ -138,7 +138,7 @@
       <section id="privacy">
         <h2>{{.L.T "docs.privacy_h"}}</h2>
         <p>{{.L.H "docs.privacy_1"}}</p>
-<pre><code>{"visibility": "private"}
+<pre tabindex="0"><code>{"visibility": "private"}
 {"visibility": "password", "password": "open-sesame"}
 {"visibility": "unlisted"}</code></pre>
         <p>{{.L.H "docs.privacy_2"}}</p>
@@ -149,7 +149,7 @@
       <section id="transform">
         <h2>{{.L.T "docs.transform_h"}}</h2>
         <p>{{.L.T "docs.transform_1"}}</p>
-<pre><code>{{.Link}}/i/holiday-x7Kp2Q.jpg?w=800
+<pre tabindex="0"><code>{{.Link}}/i/holiday-x7Kp2Q.jpg?w=800
 {{.Link}}/i/holiday-x7Kp2Q.jpg?w=400&amp;h=400&amp;fit=cover
 {{.Link}}/i/holiday-x7Kp2Q.jpg?w=1200&amp;format=webp&amp;q=75</code></pre>
         <p>{{.L.H "docs.transform_2"}}</p>
@@ -171,16 +171,16 @@
       <section id="webhooks">
         <h2>{{.L.T "settings.webhooks"}}</h2>
         <p>{{.L.H "docs.wh_1"}}</p>
-<pre><code>{"event": "image.uploaded", "created_at": 1760600000, "data": { … }}</code></pre>
+<pre tabindex="0"><code>{"event": "image.uploaded", "created_at": 1760600000, "data": { … }}</code></pre>
         <p>{{.L.H "docs.wh_2" "n" .Data.MaxWebhooks}}</p>
-<pre><code>expected = "sha256=" + hmac_sha256_hex(secret, raw_body)</code></pre>
+<pre tabindex="0"><code>expected = "sha256=" + hmac_sha256_hex(secret, raw_body)</code></pre>
       </section>
 
       <section id="embed">
         <h2>{{.L.T "docs.embed_h"}}</h2>
         <div class="endpoint"><span class="method get">GET</span>/a/{id}/embed</div>
         <p>{{.L.H "docs.embed_1" "n" .Data.EmbedMax}}</p>
-        <pre>&lt;iframe src="{{.Link}}/a/ALBUM_ID/embed" width="100%" height="480" style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</pre>
+        <pre tabindex="0">&lt;iframe src="{{.Link}}/a/ALBUM_ID/embed" width="100%" height="480" style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</pre>
         <div class="endpoint"><span class="method get">GET</span>/oembed?url={{.Base}}/{id}</div>
         <p>{{.L.T "docs.embed_2"}}</p>
         <div class="endpoint"><span class="method get">GET</span>/api/v1/users/{username}/images</div>
@@ -190,7 +190,7 @@
       <section id="cli">
         <h2>{{.L.T "docs.cli_h"}}</h2>
         <p>{{.L.H "docs.cli_1"}}</p>
-<pre><code>pixelhop login --server {{.Base}} --key YOUR_KEY
+<pre tabindex="0"><code>pixelhop login --server {{.Base}} --key YOUR_KEY
 pixelhop push screenshot.png photos/*.jpg --expire 7d --format markdown
 grim - | pixelhop push -</code></pre>
         <p>{{.L.H "docs.cli_2"}}</p>

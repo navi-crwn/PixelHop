@@ -58,6 +58,12 @@ One API key from HOP ID now works in PixelHop too, limits count for the whole ac
 - **Links of deleted and locked files.** Browsers and CDNs now ask PixelHop before they show a copy of a file, so a file that is deleted, made private, locked, expired or taken down is gone at the next look, in every size. Before, a copy could stay visible for up to 30 days. Files that did not change are still not sent again.
 - **My albums.** The number of files no longer counts files in the trash, and the cover is a file that can be shown. Before, an album could show a deleted picture, or a broken one.
 - **My files and the album editor.** A file the moderators removed is marked as hidden without a broken picture.
+- **My files, tiles.** The marks for videos, PDFs, your profile and locked files now stand in a row at the top, and the name stays readable at the bottom. Before, they lay on each other.
+- **Content warnings.** The card in front of a file or an album can now be read in the light theme too.
+- **Studio on a laptop.** When you are signed in, the tools now stand in columns above the picture on screens up to 1360 pixels wide. Before, the picture started below the edge of the screen and slid over the buttons.
+- **All pages, colours.** Links, small grey text and labels are darker in the light theme and lighter in the dark one, so they are easier to read. Links inside a sentence are underlined.
+- **All pages, with the keyboard.** A clear ring now shows which button, link or field is chosen, in every theme and colour set and in the high contrast mode of Windows.
+- **Screen readers.** Small pictures that are links now say the name of the file, and the upload box no longer calls itself a button that holds buttons.
 - **Top bar on a phone.** The buttons lay over the PixelHop name, most of all on a site connected to HOP ID. A phone now shows only the logo.
 - **Home page on a narrow phone.** In German, French, Portuguese and Russian the upload buttons stuck out of their box and the page could slide sideways. They now take two rows.
 - **My files on a phone, Details view.** The page no longer slides sideways. Only the table does.

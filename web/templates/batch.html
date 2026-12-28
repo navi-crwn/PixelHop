@@ -7,7 +7,7 @@
 
   <div class="batch" id="batch" data-signed-in="{{if .User}}1{{end}}" data-server="{{if .RembgServer}}1{{end}}" data-max-batch="{{.MaxBatch}}">
     <div>
-      <div class="drop-in batch-drop" id="b-drop" role="button" tabindex="0">
+      <div class="drop-in batch-drop" id="b-drop">
         <div class="drop-icon" aria-hidden="true">{{range seq 16}}<i></i>{{end}}</div>
         <h2 style="font-size:1.15rem">{{$.L.T "batch.drop"}}</h2>
         <p class="muted small">{{$.L.T "form.or"}} <button class="btn sm" type="button" id="b-pick">{{$.L.T "batch.choose"}}</button> · {{$.L.T "batch.stay"}}</p>

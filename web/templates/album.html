@@ -28,40 +28,16 @@
 </div>
 
   {{if and $d.Album.HasWarning (not $d.GatePassed)}}
-  <div style="margin:24px auto;background:var(--card,#1a1d27);border:1px solid var(--border,#2b3040);border-radius:16px;padding:32px 24px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.3);max-width:520px;">
-    {{if $d.Album.IsAdult}}
-    <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(239,68,68,0.15);color:#ef4444;font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      {{.L.T "Adult 18+"}}
-    </div>
-    <h2 style="font-size:22px;font-weight:700;margin:0 0 8px;color:var(--text,#f1f5f9)">{{.L.T "Age Verification Required"}}</h2>
-    <p style="font-size:14px;color:var(--muted,#94a3b8);margin:0 0 16px;line-height:1.5;">{{.L.T "Adult 18+"}}</p>
-    {{else}}
-    <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(245,158,11,0.15);color:#f59e0b;font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      {{.L.T "Content warning"}}
-    </div>
-    <h2 style="font-size:22px;font-weight:700;margin:0 0 8px;color:var(--text,#f1f5f9)">{{.L.T "Sensitive Content Warning"}}</h2>
-    <p style="font-size:14px;color:var(--muted,#94a3b8);margin:0 0 16px;line-height:1.5;">{{.L.T "Sensitive content"}}</p>
-    {{end}}
-
-    {{if $d.Album.WarningReason}}
-    <div style="background:var(--bg,#0f1117);border-left:3px solid var(--accent,#a855f7);padding:10px 14px;border-radius:6px;text-align:left;margin-bottom:18px;">
-      <span style="font-size:11px;font-weight:600;color:var(--muted,#94a3b8);text-transform:uppercase;display:block;margin-bottom:2px;">{{.L.T "Note from creator:"}}</span>
-      <span style="font-size:13px;color:var(--text,#f1f5f9);">{{$d.Album.WarningReason}}</span>
-    </div>
-    {{end}}
-
-    <form method="POST" action="/gate/a/{{$d.Album.ID}}" style="display:flex;flex-direction:column;gap:12px;">
-      <label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted,#94a3b8);cursor:pointer;justify-content:center;">
-        <input type="checkbox" name="remember" value="1" style="accent-color:var(--accent,#a855f7);">
-        {{.L.T "Remember for 24 hours on this device"}}
-      </label>
-      <div style="display:flex;gap:10px;justify-content:center;">
+  <div class="gate" role="group" aria-labelledby="gate-title">
+    <span class="pill {{if $d.Album.IsAdult}}bad{{else}}warn{{end}}"><svg width="12" height="12"><use href="#i-flag"/></svg>{{if $d.Album.IsAdult}}{{.L.T "Adult 18+"}}{{else}}{{.L.T "Content warning"}}{{end}}</span>
+    <h2 id="gate-title">{{if $d.Album.IsAdult}}{{.L.T "Age Verification Required"}}{{else}}{{.L.T "Sensitive Content Warning"}}{{end}}</h2>
+    <p>{{if $d.Album.IsAdult}}{{.L.T "Adult 18+"}}{{else}}{{.L.T "Sensitive content"}}{{end}}</p>
+    {{with $d.Album.WarningReason}}<div class="gate-note"><b>{{$.L.T "Note from creator:"}}</b>{{.}}</div>{{end}}
+    <form method="POST" action="/gate/a/{{$d.Album.ID}}">
+      <label><input type="checkbox" name="remember" value="1">{{.L.T "Remember for 24 hours on this device"}}</label>
+      <div class="btn-row">
         <a href="/" class="btn ghost sm">{{.L.T "Go Back"}}</a>
-        <button type="submit" class="btn primary sm">
-          {{if $d.Album.IsAdult}}{{.L.T "I am 18+ — Continue"}}{{else}}{{.L.T "I understand — Continue"}}{{end}}
-        </button>
+        <button type="submit" class="btn primary sm">{{if $d.Album.IsAdult}}{{.L.T "I am 18+ — Continue"}}{{else}}{{.L.T "I understand — Continue"}}{{end}}</button>
       </div>
     </form>
   </div>
@@ -94,7 +70,7 @@
   <button class="btn sm" type="button" data-copy-all="html">HTML</button>
 </div>
   <div class="masonry" data-more-list style="{{if and $d.Album.HasWarning (not $d.GatePassed)}}filter:blur(30px);pointer-events:none;user-select:none;{{end}}">
-    {{range $d.Images}}<a href="/{{.ID}}" style="background:{{.Color}}" data-link data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" data-title="{{.Title}}">{{if and $d.GatePassed (not .HasWarning)}}<img src="{{thumb .}}" alt="{{.Title}}" loading="lazy" width="{{.Width}}" height="{{.Height}}">{{else}}<div style="min-height:180px;background:linear-gradient(135deg,#334155,#64748b)">{{$.L.T "Content warning"}}</div>{{end}}{{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}</a>{{end}}
+    {{range $d.Images}}<a href="/{{.ID}}" style="background:{{.Color}}" data-link data-direct="{{$.Link}}{{direct .}}" data-page="{{$.Link}}/{{.ID}}" data-title="{{.Title}}">{{if and $d.GatePassed (not .HasWarning)}}<img src="{{thumb .}}" alt="{{.Label}}" loading="lazy" width="{{.Width}}" height="{{.Height}}">{{else}}<div style="min-height:180px;background:linear-gradient(135deg,#334155,#64748b)">{{$.L.T "Content warning"}}</div>{{end}}{{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}</a>{{end}}
   </div>
   {{template "more" (withL .L $d.More)}}
   </div>

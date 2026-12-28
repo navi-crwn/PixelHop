@@ -24,7 +24,7 @@
     <div class="order-grid" id="ae-order" data-more-list>
       {{range $d.Images}}
       <div class="order-item {{if eq .ID $al.CoverID}}is-cover{{end}}" draggable="true" data-id="{{.ID}}">
-        {{if .Hidden}}<span style="display:grid;place-items:center;aspect-ratio:1;background:{{.Color}}"><span class="pill bad">{{$.L.T "dash.hidden"}}</span></span>{{else}}<img src="{{thumb .}}" alt="" loading="lazy">{{end}}
+        {{if .Hidden}}<span style="display:grid;place-items:center;aspect-ratio:1;background:{{.Color}}"><span class="pill bad">{{$.L.T "dash.hidden"}}</span></span>{{else}}<img src="{{thumb .}}" alt="{{.Label}}" loading="lazy">{{end}}
         <div class="order-actions">
           <button type="button" class="icon-btn" data-act="left" aria-label="{{$.L.T "albumedit.left"}}">‹</button>
           <button type="button" class="icon-btn" data-act="cover" aria-label="{{$.L.T "albumedit.cover"}}">★</button>

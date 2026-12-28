@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -68,6 +69,11 @@ func (im *Image) IsImage() bool { return im.Kind() == "image" }
 
 // Locked reports whether visitors need a password (or must be the owner).
 func (im *Image) Locked() bool { return im.Private || im.PassHash != "" }
+
+// Label is what a screen reader says for the picture: never empty, because it is often all a link holds.
+func (im *Image) Label() string {
+	return cmp.Or(im.Alt, im.Title, im.ID)
+}
 
 func (im *Image) IsAdult() bool     { return im.ContentWarning == "adult" }
 func (im *Image) IsSensitive() bool { return im.ContentWarning == "sensitive" }

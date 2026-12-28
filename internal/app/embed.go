@@ -15,6 +15,7 @@ var embedPage = template.Must(template.New("embed").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{{.Title}}</title>
 <style>
+:root{color-scheme:light dark} /* a light website around it then gives the dark frame a dark ground of its own */
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:#10121a;background:transparent}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;padding:6px}
 .g a{display:block;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#e8eaf2}
@@ -56,7 +57,7 @@ func (a *App) albumEmbed(w http.ResponseWriter, r *http.Request) {
 		if im.Hidden || (im.ExpiresAt != 0 && im.ExpiresAt <= now) || im.Locked() || im.HasWarning() || refused {
 			continue
 		}
-		list = append(list, embedImage{Page: a.pageURL(im.ID), Thumb: a.thumbURL(im), Alt: im.Alt, W: 150, H: 150})
+		list = append(list, embedImage{Page: a.pageURL(im.ID), Thumb: a.thumbURL(im), Alt: im.Label(), W: 150, H: 150})
 	}
 	if len(list) == 0 && !al.HasWarning() && !refused {
 		a.notFound(w, r)

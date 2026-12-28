@@ -32,7 +32,7 @@
       <li class="result-item err"><div class="result-meta"><b>{{.Name}}</b><span class="small" style="color:var(--red)">{{.Error}}</span></div></li>
       {{else}}
       <li class="result-item" data-link data-id="{{.ID}}" data-page="{{.Page}}" data-direct="{{.Direct}}" data-title="{{.Name}}">
-        <a class="result-thumb" href="{{.Page}}"><img src="{{.Thumb}}" alt="" loading="lazy">{{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}</a>
+        <a class="result-thumb" href="{{.Page}}"><img src="{{.Thumb}}" alt="{{.Name}}" loading="lazy">{{if eq .Kind "video"}}<span class="kind-badge">▶ {{$.L.T "kind.video"}}</span>{{else if eq .Kind "pdf"}}<span class="kind-badge">PDF</span>{{end}}</a>
         <div class="result-meta">
           {{if and (eq .Kind "image") (gt (len $d.Items) 3)}}<div class="result-title"><b>{{.Name}}</b><a class="btn sm ghost" href="/tools?src={{.ID}}" title="{{$.L.T "Edit in studio"}}" aria-label="{{$.L.T "Edit in studio"}}"><svg><use href="#i-adjust"/></svg></a></div>{{else}}<b>{{.Name}}</b>{{end}}
           <input type="text" readonly value="{{.Page}}" aria-label="{{$.L.T "home2.f_link"}}">

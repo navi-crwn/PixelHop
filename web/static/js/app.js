@@ -308,7 +308,7 @@
         grid = document.createElement('div'); grid.className = 'gallery history-grid'; box.appendChild(grid);
       }
       var tile = document.createElement('div'); tile.className = 'tile';
-      var a = document.createElement('a'); a.href = x.page;
+      var a = document.createElement('a'); a.href = x.page; a.setAttribute('aria-label', x.title || x.id);
       var img = document.createElement('img'); img.src = x.thumb; img.alt = ''; img.loading = 'lazy';
       img.onerror = function () { tile.remove(); };
       a.appendChild(img); tile.appendChild(a);
@@ -403,7 +403,6 @@
       if (e.target.closest('#opts,#url-form,#paste-box,#chips,#ticket-box,button,select,input,textarea,label,details')) return;
       fileInput.click();
     });
-    $('#drop-in').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'drop-in') { e.preventDefault(); fileInput.click(); } });
     $('#show-url').addEventListener('click', function (e) { e.stopPropagation(); $('#url-form').classList.toggle('hide'); $('#url').focus(); });
     fileInput.addEventListener('change', function () { send(Array.prototype.slice.call(fileInput.files)); fileInput.value = ''; });
     $('#url-form').addEventListener('submit', function (e) {
@@ -548,7 +547,7 @@
       r.name.textContent = im.title || im.id;
       r.bar.parentNode.remove();
       var link = document.createElement('div'); link.className = 'link';
-      var inp = document.createElement('input'); inp.type = 'text'; inp.readOnly = true; inp.value = im.view_url;
+      var inp = document.createElement('input'); inp.type = 'text'; inp.readOnly = true; inp.value = im.view_url; inp.setAttribute('aria-label', T('home2.f_link'));
       inp.addEventListener('focus', function () { inp.select(); });
       link.appendChild(inp); r.meta.appendChild(link);
       if (im.removed && im.removed.length) { var rm = document.createElement('div'); rm.className = 'small muted'; rm.textContent = T('Removed hidden data: {list}', { list: im.removed.map(function (w) { return T(w); }).join(', ') }); r.meta.appendChild(rm); }
@@ -626,7 +625,7 @@
       var tile = document.createElement('div'); tile.className = 'tile fresh'; tile.dataset.id = im.id;
       tile.dataset.direct = im.url; tile.dataset.page = im.view_url;
       var a = document.createElement('a'); a.href = im.view_url;
-      var img = document.createElement('img'); img.src = im.thumb_url; img.alt = im.title || ''; img.loading = 'lazy';
+      var img = document.createElement('img'); img.src = im.thumb_url; img.alt = im.title || im.id; img.loading = 'lazy';
       a.appendChild(img); tile.appendChild(a);
       var tick = document.createElement('input'); tick.type = 'checkbox'; tick.className = 'tick'; tick.value = im.id; tick.setAttribute('aria-label', T('Select {title}', { title: im.title || im.id }));
       tile.appendChild(tick);
